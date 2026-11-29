@@ -89,16 +89,30 @@ enum MapIcons {
         }
     }
 
-    static func speedCamera() -> UIImage {
-        badge(UIColor(hex: 0xEF6C00)) { amber in
+    static func speedCamera() -> UIImage { roadShield() }
+
+    /// Blue tile with a white shield, the mark Apple puts on a reported camera or police.
+    static func roadShield() -> UIImage {
+        let s: CGFloat = 30
+        return UIGraphicsImageRenderer(size: CGSize(width: s, height: s)).image { ctx in
+            let rect = CGRect(x: 1, y: 1, width: s - 2, height: s - 2)
+            ctx.cgContext.setShadow(offset: CGSize(width: 0, height: 1.5), blur: 2.5, color: UIColor.black.withAlphaComponent(0.35).cgColor)
             UIColor.white.setFill()
-            UIBezierPath(roundedRect: CGRect(x: 15, y: 12, width: 16, height: 20), cornerRadius: 3).fill()
-            amber.setFill()
-            UIBezierPath(ovalIn: CGRect(x: 23 - 4.6, y: 20 - 4.6, width: 9.2, height: 9.2)).fill()
+            UIBezierPath(roundedRect: rect, cornerRadius: 8).fill()
+            ctx.cgContext.setShadow(offset: .zero, blur: 0, color: nil)
+            UIColor(hex: 0x1A73E8).setFill()
+            UIBezierPath(roundedRect: rect.insetBy(dx: 2.2, dy: 2.2), cornerRadius: 6.5).fill()
+            let x: CGFloat = 8.5, y: CGFloat = 6.5, w: CGFloat = 13, h: CGFloat = 16
+            let sh = UIBezierPath()
+            sh.move(to: CGPoint(x: x + w / 2, y: y))
+            sh.addLine(to: CGPoint(x: x + w, y: y + 2.5))
+            sh.addLine(to: CGPoint(x: x + w, y: y + h * 0.55))
+            sh.addQuadCurve(to: CGPoint(x: x + w / 2, y: y + h), controlPoint: CGPoint(x: x + w - 1, y: y + h - 2))
+            sh.addQuadCurve(to: CGPoint(x: x, y: y + h * 0.55), controlPoint: CGPoint(x: x + 1, y: y + h - 2))
+            sh.addLine(to: CGPoint(x: x, y: y + 2.5))
+            sh.close()
             UIColor.white.setFill()
-            UIBezierPath(ovalIn: CGRect(x: 21, y: 18, width: 4, height: 4)).fill()
-            amber.setFill()
-            UIBezierPath(rect: CGRect(x: 18, y: 26.5, width: 10, height: 3)).fill()
+            sh.fill()
         }
     }
 
@@ -155,7 +169,7 @@ enum MapIcons {
         }
         let symbol: String
         switch k {
-        case .police: symbol = "shield.fill"
+        case .police: return roadShield()
         case .accident: symbol = "burst.fill"
         case .hazard: symbol = "exclamationmark.triangle.fill"
         case .weather: symbol = "cloud.fog.fill"
