@@ -684,7 +684,7 @@ struct VelaMapView: UIViewRepresentable {
             let ids = Set(wazeAlerts.map(\.id))
             let all = wazeAlerts + live.filter { !ids.contains($0.id) }
             let shown = s.wazeOn && (s.wazeOnMap || s.wazeHeatmap) && gates[2] ? all.filter { s.shows($0) && ($0.kind == .police || s.wazeOnMap) } : []
-            var anns: [KiteAnnotation] = shown.map { a in
+            let anns: [KiteAnnotation] = shown.map { a in
                 let m = KiteAnnotation(layer: .waze, id: a.id, coordinate: coord(a.location))
                 let camera = a.subtype.contains("CAMERA")
                 m.icon = camera ? "cam-speed" : "waze-\(a.kind.rawValue)"
@@ -692,28 +692,7 @@ struct VelaMapView: UIViewRepresentable {
                 m.opacity = max(0.55, 1 - Date().timeIntervalSince(a.reportedAt) / 14_400)
                 return m
             }
-            if s.wazeOn && s.wazePolice && gates[2] {
-                let padLat = max((b.ne.latitude - b.sw.latitude) * 0.2, 0.01)
-                let padLng = max((b.ne.longitude - b.sw.longitude) * 0.2, 0.01)
-                let recent = history.filter {
-                    $0.lat > b.sw.latitude - padLat && $0.lat < b.ne.latitude + padLat
-                        && $0.lng > b.sw.longitude - padLng && $0.lng < b.ne.longitude + padLng
-                }.sorted { $0.t > $1.t }
-                var placed = anns.map { LatLng($0.coordinate.latitude, $0.coordinate.longitude) }
-                var extra = 0
-                for sgt in recent {
-                    let p = LatLng(sgt.lat, sgt.lng)
-                    if placed.contains(where: { $0.distance(to: p) < 80 }) { continue }
-                    let m = KiteAnnotation(layer: .waze, id: "heat-\(sgt.id)", coordinate: coord(p))
-                    m.icon = "waze-police"
-                    m.big = Date().timeIntervalSince(sgt.t) < 6 * 3600
-                    m.opacity = m.big ? 1 : 0.85
-                    anns.append(m)
-                    placed.append(p)
-                    extra += 1
-                    if extra >= 24 { break }
-                }
-            }
+            // Ikony policji tylko live; WazeHistory służy wyłącznie do heatmapy i PoliceRisk.
             replaceAnnotations(&wazeAnns, anns, map)
 
             let heatOn = s.wazeOn && s.wazeHeatmap && s.wazePolice
