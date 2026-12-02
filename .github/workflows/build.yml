@@ -64,10 +64,11 @@ jobs:
         run: |
           mkdir -p Payload
           ditto build/Build/Products/Release-iphoneos/Navapp.app Payload/Navapp.app
-          zip -qr -X Navapp.ipa Payload
-          unzip -tq Navapp.ipa
+          IPA="Navi-Apex-${{ github.run_number }}.ipa"
+          zip -qr -X "$IPA" Payload
+          unzip -tq "$IPA"
       - name: Upload .ipa
         uses: actions/upload-artifact@v4
         with:
-          name: Navapp-${{ github.run_number }}
-          path: Navapp.ipa
+          name: Navi-Apex-${{ github.run_number }}
+          path: Navi-Apex-${{ github.run_number }}.ipa
