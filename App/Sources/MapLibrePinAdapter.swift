@@ -54,7 +54,7 @@ enum MapLibrePinAdapter {
             case .closure: kind = .closure
             case .jam: kind = .wazeTraffic
             }
-            append("waze:\(alert.id)", alert.location, kind, alert.plTitle)
+            append("waze:\(alert.id)", alert.location, kind, alert.title)
         }
 
         for camera in cameras {
