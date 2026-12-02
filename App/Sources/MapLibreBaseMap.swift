@@ -75,6 +75,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
     final class Coordinator: NSObject, MLNMapViewDelegate {
         weak var map: MLNMapView?
         private var routes: [[CLLocationCoordinate2D]] = []
+        private var hasSelectedRoute = false
         private let routePrefix = "navi-route"
         private var styleLoaded = false
 
@@ -84,9 +85,11 @@ struct MapLibreBaseMap: UIViewRepresentable {
 
         func setRoutes(selected: [CLLocationCoordinate2D], alternatives: [[CLLocationCoordinate2D]]) {
             // Keep the selected route last so it is rendered above alternatives.
-            let next = alternatives.filter { $0.count > 1 } + (selected.count > 1 ? [selected] : [])
-            guard !sameRoutes(routes, next) else { return }
+            let validAlternatives = Array(alternatives.filter { $0.count > 1 }.prefix(7))
+            let next = validAlternatives + (selected.count > 1 ? [selected] : [])
+            guard !sameRoutes(routes, next), hasSelectedRoute != (selected.count > 1) else { return }
             routes = next
+            hasSelectedRoute = selected.count > 1
             guard styleLoaded, let map, let style = map.style else { return }
             installRoutes(in: style)
         }
@@ -132,7 +135,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
                 )
                 style.addSource(source)
 
-                let selected = index == routes.count - 1
+                let selected = hasSelectedRoute && index == routes.count - 1
                 let casing = MLNLineStyleLayer(
                     identifier: "\(routePrefix)-casing-\(index)",
                     source: source
