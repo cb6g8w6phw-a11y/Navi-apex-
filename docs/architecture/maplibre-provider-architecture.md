@@ -2,7 +2,7 @@
 
 ## Decisions
 
-- Map renderer: MapLibre Native for iOS. The current `VelaMapView` is still an `MKMapView` implementation; migration must be incremental because annotations, overlays, camera control, gestures, and `AppModel.map` currently depend on MapKit.
+- Map renderer target: MapLibre Native for iOS (Swift Package Manager, package product `MapLibre`, version floor 7.1.0). `App/Sources/MapLibreBaseMap.swift` now contains the isolated MapLibre host and keyless OpenFreeMap style registry. The current production `VelaMapView` is still an `MKMapView` implementation; migration must be incremental because annotations, overlays, camera control, gestures, and `AppModel.map` currently depend on MapKit.
 - Primary vector basemap: OpenFreeMap Liberty style (`https://tiles.openfreemap.org/styles/liberty`). It is based on OpenStreetMap/OpenMapTiles, requires no API key, permits commercial use, and provides a public instance without per-view charges. It has no SLA, so the app must support a second style/tile provider and graceful map-error handling.
 - Optional visual styles: OpenFreeMap Bright for daytime/high-contrast roads and Dark for night mode. Keep style URLs in one provider registry rather than scattering them through views.
 - Routing: retain the existing FOSSGIS OSRM car router as the first open-data provider and Valhalla as an alternate/fallback. Keep the existing route parser and `Route` model as the stable boundary.
@@ -21,7 +21,7 @@ Provider selection belongs in services, not SwiftUI views. Each adapter needs a 
 
 ## MapLibre migration sequence
 
-1. Add MapLibre Native as an XcodeGen package dependency and build a minimal MapLibre map screen using OpenFreeMap Liberty.
+1. [Done in this branch] Add MapLibre Native as an XcodeGen package dependency and build an isolated `MLNMapView` host using the OpenFreeMap Liberty/Bright/Dark style registry. This is SDK integration groundwork, not yet the production map switch.
 2. Introduce a map-engine interface for camera, visible bounds, gestures, and user location. Keep the current MapKit implementation behind the same boundary during migration.
 3. Port the route ribbon and route alternatives first; validate contrast in light and dark styles.
 4. Port annotations (search results, cameras, closures, fuel, user reports) and hit testing.
