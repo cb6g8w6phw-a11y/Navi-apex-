@@ -32,11 +32,6 @@ struct LayersSheet: View {
                 tile("Alerty", waze: Waze.shares.contains(.police) ? .police : .closure, on: settings.wazeOn && settings.wazeOnMap) {
                     if settings.waze && settings.wazeOnMap { settings.wazeOnMap = false } else { settings.waze = true; settings.wazeOnMap = true }
                 }
-                if Waze.shares.contains(.police) {
-                    tile("Mapa policji", icon: "flame.fill", on: settings.wazeOn && settings.wazeHeatmap) {
-                        if settings.waze && settings.wazeHeatmap { settings.wazeHeatmap = false } else { settings.waze = true; settings.wazeHeatmap = true }
-                    }
-                }
             }
             Spacer()
         }
@@ -724,14 +719,13 @@ struct WazeSettingsView: View {
                 }
                 if Waze.shares.contains(.police) {
                     Section {
-                        Toggle("Mapa policji", isOn: $settings.wazeHeatmap)
                         Toggle("Ryzyko policyjne w trakcie jazdy", isOn: $settings.policeRisk)
                         LabeledContent("Zapamiętane zgłoszenia policji", value: "\(remembered)")
                         if remembered > 0 {
                             Button("Zapomnij wszystkie", role: .destructive) { confirmClear = true }
                         }
                     } footer: {
-                        Text("A glow where police get reported most, and a low, medium or high risk for the road ahead (counting reports made at this time of day most). Waze only shares what's live now, so Navapp remembers the reports it sees on this phone, for 90 days and never anywhere else, and both fill in the more you use it.")
+                        Text("Na mapie wyświetlane są pojedyncze, aktualne zgłoszenia. Historia zgłoszeń służy wyłącznie do obliczania ryzyka policyjnego na trasie i jest przechowywana lokalnie przez 90 dni.")
                     }
                 }
             }
