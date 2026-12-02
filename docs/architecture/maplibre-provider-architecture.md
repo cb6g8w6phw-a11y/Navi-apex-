@@ -2,12 +2,12 @@
 
 ## Decisions
 
-- Map renderer target: MapLibre Native for iOS (Swift Package Manager, package product `MapLibre`, version floor 7.1.0). `App/Sources/MapLibreBaseMap.swift` now contains the isolated MapLibre host and keyless OpenFreeMap style registry. The current production `VelaMapView` is still an `MKMapView` implementation; migration must be incremental because annotations, overlays, camera control, gestures, and `AppModel.map` currently depend on MapKit.
-- Primary vector basemap: OpenFreeMap Liberty style (`https://tiles.openfreemap.org/styles/liberty`). It is based on OpenStreetMap/OpenMapTiles, requires no API key, permits commercial use, and provides a public instance without per-view charges. It has no SLA, so the app must support a second style/tile provider and graceful map-error handling.
+- Map renderer target: MapLibre Native for iOS (Swift Package Manager, package product `MapLibre`, version floor 7.1.0). `App/Sources/MapLibreBaseMap.swift` contains the isolated MapLibre host and keyless OpenFreeMap style registry. The current production `VelaMapView` is still an `MKMapView` implementation; migration must be incremental because annotations, overlays, camera control, gestures, and `AppModel.map` currently depend on MapKit.
+- Primary vector basemap: OpenFreeMap Liberty style (`https://tiles.openfreemap.org/styles/liberty`). It is based on OpenStreetMap/OpenMapTiles, requires no API key, and provides a public instance without per-view charges. It has no SLA, so the app must support a second style/tile provider and graceful map-error handling.
 - Optional visual styles: OpenFreeMap Bright for daytime/high-contrast roads and Dark for night mode. Keep style URLs in one provider registry rather than scattering them through views.
 - Routing: retain the existing FOSSGIS OSRM car router as the first open-data provider and Valhalla as an alternate/fallback. Keep the existing route parser and `Route` model as the stable boundary.
 - Speed limits: retain the existing Valhalla trace-attributes matcher and cached OSM road tags.
-- Road events: use country-specific adapters. Germany: Autobahn API for motorway warnings, roadworks, and closures. Poland: GDDKiA/open-data adapter when a supported feed is available. Do not present an empty feed as proof that a road is clear.
+- Road events: Germany uses the Autobahn API for motorway warnings, roadworks, and closures. No GDDKiA integration is planned. Do not present an unavailable Polish feed or an empty feed as proof that a road is clear.
 
 ## Provider boundaries
 
@@ -39,4 +39,5 @@ Provider selection belongs in services, not SwiftUI views. Each adapter needs a 
 ## Current repository status
 
 - Existing routing already uses FOSSGIS OSRM and Valhalla, and the route model already carries traffic spans and speed limits.
+- Germany has live motorway events through Autobahn API. This is not a Polish nationwide traffic feed.
 - Existing map rendering is still MapKit. This document records the target architecture; the MapLibre engine switch is not complete in this commit.
