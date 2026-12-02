@@ -314,7 +314,8 @@ struct VelaMapView: UIViewRepresentable {
         map.isRotateEnabled = true
         map.selectableMapFeatures = [.pointsOfInterest]
         map.overrideUserInterfaceStyle = dark ? .dark : .light
-        map.region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 40.7484, longitude: -73.9857),
+        // Start over central Europe rather than New York before GPS obtains the first fix.
+        map.region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 51.1657, longitude: 10.4515),
                                         latitudinalMeters: 25_000, longitudinalMeters: 25_000)
 
         let tap = UITapGestureRecognizer(target: c, action: #selector(Coordinator.tapped(_:)))
