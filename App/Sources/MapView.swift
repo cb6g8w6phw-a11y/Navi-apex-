@@ -301,6 +301,7 @@ struct VelaMapView: UIViewRepresentable {
         }
 
         c.dark = dark
+        c.startWazeRefresh(on: map)
         model.map = map
         // Reports found by the background sweep show on the heat map straight away.
         WazeHistory.shared.onChange = { [weak c, weak map] in if let c, let map { c.render(map) } }
@@ -327,14 +328,37 @@ struct VelaMapView: UIViewRepresentable {
         c.loadFuel(map)
     }
 
+    static func dismantleUIView(_ map: MKMapView, coordinator: Coordinator) {
+        coordinator.stopWazeRefresh()
+        WazeHistory.shared.onChange = nil
+        RoadEvents.shared.onChange = nil
+        ClosureBoard.shared.onChange = nil
+        FuelPrices.shared.onChange = nil
+        CityAtlas.shared.onChange = nil
+    }
+
     @MainActor
     final class Coordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
         let model: AppModel
+        private var wazeRefreshTimer: Timer?
         var dark = false
         private var movedToUser = false
         private var pinDroppedAt = Date.distantPast
         /** When the map itself last picked something (a place, a pin, a report), so the empty-map tap stays out of it. */
         private var lastPickAt = Date.distantPast
+
+        func startWazeRefresh(on map: MKMapView) {
+            stopWazeRefresh()
+            wazeRefreshTimer = Timer.scheduledTimer(withTimeInterval: 90, repeats: true) { [weak self, weak map] _ in
+                guard let self, let map, self.model.settings.wazeOn else { return }
+                self.loadWaze(map)
+            }
+        }
+
+        func stopWazeRefresh() {
+            wazeRefreshTimer?.invalidate()
+            wazeRefreshTimer = nil
+        }
 
         private var lastResultsKey = ""
         private var lastRouteKey = ""
