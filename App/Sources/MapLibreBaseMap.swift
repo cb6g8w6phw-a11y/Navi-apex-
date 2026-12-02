@@ -30,6 +30,62 @@ enum NaviMapStyle: String, CaseIterable, Identifiable {
     }
 }
 
+/// A map marker rendered in a native MapLibre style layer.
+struct MapLibrePin: Identifiable, Hashable {
+    enum Kind: String {
+        case result, selected, saved, wazePolice, wazeAccident, wazeHazard, wazeTraffic
+        case camera, roadwork, closure, fuel
+    }
+
+    let id: String
+    let coordinate: CLLocationCoordinate2D
+    let kind: Kind
+    var title: String = ""
+
+    static func == (lhs: MapLibrePin, rhs: MapLibrePin) -> Bool {
+        lhs.id == rhs.id && lhs.coordinate.latitude == rhs.coordinate.latitude &&
+        lhs.coordinate.longitude == rhs.coordinate.longitude && lhs.kind == rhs.kind && lhs.title == rhs.title
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+        hasher.combine(coordinate.latitude)
+        hasher.combine(coordinate.longitude)
+        hasher.combine(kind.rawValue)
+        hasher.combine(title)
+    }
+
+    var glyph: String {
+        switch kind {
+        case .result: return "•"
+        case .selected: return "●"
+        case .saved: return "★"
+        case .wazePolice: return "P"
+        case .wazeAccident: return "!"
+        case .wazeHazard: return "⚠"
+        case .wazeTraffic: return "≋"
+        case .camera: return "⌁"
+        case .roadwork: return "⚒"
+        case .closure: return "×"
+        case .fuel: return "€"
+        }
+    }
+
+    var color: UIColor {
+        switch kind {
+        case .result: return UIColor(red: 0.12, green: 0.43, blue: 0.88, alpha: 1)
+        case .selected: return UIColor(red: 0.04, green: 0.67, blue: 0.48, alpha: 1)
+        case .saved: return UIColor(red: 0.50, green: 0.28, blue: 0.78, alpha: 1)
+        case .wazePolice: return UIColor(red: 0.15, green: 0.38, blue: 0.86, alpha: 1)
+        case .wazeAccident, .closure: return UIColor(red: 0.82, green: 0.12, blue: 0.16, alpha: 1)
+        case .wazeHazard, .roadwork: return UIColor(red: 0.95, green: 0.55, blue: 0.06, alpha: 1)
+        case .wazeTraffic: return UIColor(red: 0.85, green: 0.32, blue: 0.10, alpha: 1)
+        case .camera: return UIColor(red: 0.45, green: 0.24, blue: 0.68, alpha: 1)
+        case .fuel: return UIColor(red: 0.05, green: 0.57, blue: 0.37, alpha: 1)
+        }
+    }
+}
+
 /// MapLibre map surface. Route alternatives are drawn first and the selected route is
 /// drawn last, so its higher-contrast casing and green stroke remain visible above them.
 struct MapLibreBaseMap: UIViewRepresentable {
@@ -39,6 +95,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
     var showsUserLocation = true
     var routeCoordinates: [CLLocationCoordinate2D] = []
     var alternativeRoutes: [[CLLocationCoordinate2D]] = []
+    var pins: [MapLibrePin] = []
     var followsUser = false
     var userCoordinate: CLLocationCoordinate2D?
 
@@ -53,6 +110,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
         map.setCenter(initialCenter, zoomLevel: initialZoom, animated: false)
         context.coordinator.map = map
         context.coordinator.setRoutes(selected: routeCoordinates, alternatives: alternativeRoutes)
+        context.coordinator.setPins(pins)
         return map
     }
 
@@ -65,6 +123,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
             map.styleURL = style.styleURL
         }
         coordinator.setRoutes(selected: routeCoordinates, alternatives: alternativeRoutes)
+        coordinator.setPins(pins)
         if followsUser, let userCoordinate {
             map.setCenter(userCoordinate, zoomLevel: max(map.zoomLevel, 15), direction: map.direction, animated: true)
         }
@@ -108,6 +167,8 @@ struct MapLibreBaseMap: UIViewRepresentable {
         private var routes: [[CLLocationCoordinate2D]] = []
         private var hasSelectedRoute = false
         private let routePrefix = "navi-route"
+        private let pinSourceID = "navi-pins-source"
+        private var pins: [MapLibrePin] = []
         private var styleLoaded = false
 
         func beginStyleReload() {
@@ -139,6 +200,49 @@ struct MapLibreBaseMap: UIViewRepresentable {
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
             styleLoaded = true
             installRoutes(in: style)
+            installPins(in: style)
+        }
+
+        func setPins(_ next: [MapLibrePin]) {
+            guard pins != next else { return }
+            pins = next
+            guard styleLoaded, let map, let style = map.style else { return }
+            installPins(in: style)
+        }
+
+        private func installPins(in style: MLNStyle) {
+            if let layer = style.layer(withIdentifier: "navi-pins-circles") { style.removeLayer(layer) }
+            if let layer = style.layer(withIdentifier: "navi-pins-glyphs") { style.removeLayer(layer) }
+            if let source = style.source(withIdentifier: pinSourceID) { style.removeSource(source) }
+            let features: [MLNPointFeature] = pins.map { pin in
+                let feature = MLNPointFeature()
+                feature.coordinate = pin.coordinate
+                feature.attributes = ["id": pin.id, "kind": pin.kind.rawValue,
+                                       "glyph": pin.glyph, "title": pin.title,
+                                       "color": pin.color]
+                return feature
+            }
+            guard !features.isEmpty else { return }
+            let source = MLNShapeSource(identifier: pinSourceID, features: features, options: nil)
+            style.addSource(source)
+
+            let circles = MLNCircleStyleLayer(identifier: "navi-pins-circles", source: source)
+            circles.circleColor = NSExpression(forKeyPath: "color")
+            circles.circleRadius = NSExpression(forConstantValue: 12)
+            circles.circleStrokeColor = NSExpression(forConstantValue: UIColor.white)
+            circles.circleStrokeWidth = NSExpression(forConstantValue: 2.5)
+            circles.circleOpacity = NSExpression(forConstantValue: 0.98)
+            style.addLayer(circles)
+
+            let glyphs = MLNSymbolStyleLayer(identifier: "navi-pins-glyphs", source: source)
+            glyphs.text = NSExpression(forKeyPath: "glyph")
+            glyphs.textFontSize = NSExpression(forConstantValue: 12)
+            glyphs.textColor = NSExpression(forConstantValue: UIColor.white)
+            glyphs.textHaloColor = NSExpression(forConstantValue: UIColor.black.withAlphaComponent(0.15))
+            glyphs.textHaloWidth = NSExpression(forConstantValue: 0.5)
+            glyphs.textAllowsOverlap = NSExpression(forConstantValue: true)
+            glyphs.textIgnoresPlacement = NSExpression(forConstantValue: true)
+            style.addLayer(glyphs)
         }
 
         private func installRoutes(in style: MLNStyle) {
