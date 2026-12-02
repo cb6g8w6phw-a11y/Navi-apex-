@@ -70,6 +70,37 @@ struct MapLibreBaseMap: UIViewRepresentable {
         }
     }
 
+    /// Builds the MapLibre route surface directly from the app's existing route model.
+    /// The chosen route is passed separately so the renderer can keep it above alternatives.
+    static func routeSurface(
+        routes: [Route],
+        selectedIndex: Int,
+        style: NaviMapStyle = .liberty,
+        initialCenter: CLLocationCoordinate2D = CLLocationCoordinate2D(latitude: 51.1657, longitude: 10.4515),
+        initialZoom: Double = 5.2,
+        showsUserLocation: Bool = true,
+        followsUser: Bool = false,
+        userCoordinate: CLLocationCoordinate2D? = nil
+    ) -> MapLibreBaseMap {
+        let validRoutes = routes.filter { $0.polyline.count > 1 }
+        let selected = validRoutes.indices.contains(selectedIndex) ? validRoutes[selectedIndex] : validRoutes.first
+        let alternatives = validRoutes.filter { $0.id != selected?.id }
+        return MapLibreBaseMap(
+            style: style,
+            initialCenter: initialCenter,
+            initialZoom: initialZoom,
+            showsUserLocation: showsUserLocation,
+            routeCoordinates: selected.map(coordinates(for:)) ?? [],
+            alternativeRoutes: alternatives.map(coordinates(for:)),
+            followsUser: followsUser,
+            userCoordinate: userCoordinate
+        )
+    }
+
+    private static func coordinates(for route: Route) -> [CLLocationCoordinate2D] {
+        route.polyline.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) }
+    }
+
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     final class Coordinator: NSObject, MLNMapViewDelegate {
