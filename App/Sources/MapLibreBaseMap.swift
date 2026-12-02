@@ -181,7 +181,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
             // Keep the selected route last so it is rendered above alternatives.
             let validAlternatives = Array(alternatives.filter { $0.count > 1 }.prefix(7))
             let next = validAlternatives + (selected.count > 1 ? [selected] : [])
-            guard !sameRoutes(routes, next), hasSelectedRoute != (selected.count > 1) else { return }
+            guard !sameRoutes(routes, next) || hasSelectedRoute != (selected.count > 1) else { return }
             routes = next
             hasSelectedRoute = selected.count > 1
             guard styleLoaded, let map, let style = map.style else { return }
