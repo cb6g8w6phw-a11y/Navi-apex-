@@ -26,7 +26,7 @@ enum NaviMapStyle: String, CaseIterable, Identifiable {
         case .bright: name = "bright"
         case .dark: name = "dark"
         }
-        return URL(string: "https://tiles.openfreemap.org/styles/\\(name)")!
+        return URL(string: "https://tiles.openfreemap.org/styles/\(name)")!
     }
 }
 
@@ -61,6 +61,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
         coordinator.map = map
         map.showsUserLocation = showsUserLocation
         if map.styleURL != style.styleURL {
+            coordinator.beginStyleReload()
             map.styleURL = style.styleURL
         }
         coordinator.setRoute(routeCoordinates)
@@ -78,10 +79,23 @@ struct MapLibreBaseMap: UIViewRepresentable {
         private let routeID = "navi-route"
         private var styleLoaded = false
 
+        func beginStyleReload() {
+            styleLoaded = false
+        }
+
         func setRoute(_ coordinates: [CLLocationCoordinate2D]) {
+            guard !sameRoute(routeCoordinates, coordinates) else { return }
             routeCoordinates = coordinates
             guard styleLoaded, let map, let style = map.style else { return }
             installRoute(in: style)
+        }
+
+        private func sameRoute(_ lhs: [CLLocationCoordinate2D], _ rhs: [CLLocationCoordinate2D]) -> Bool {
+            guard lhs.count == rhs.count else { return false }
+            return zip(lhs, rhs).allSatisfy {
+                abs($0.latitude - $1.latitude) < 0.0000001 &&
+                abs($0.longitude - $1.longitude) < 0.0000001
+            }
         }
 
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
