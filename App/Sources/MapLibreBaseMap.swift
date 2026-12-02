@@ -139,7 +139,8 @@ struct MapLibreBaseMap: UIViewRepresentable {
         initialZoom: Double = 5.2,
         showsUserLocation: Bool = true,
         followsUser: Bool = false,
-        userCoordinate: CLLocationCoordinate2D? = nil
+        userCoordinate: CLLocationCoordinate2D? = nil,
+        pins: [MapLibrePin] = []
     ) -> MapLibreBaseMap {
         let validRoutes = routes.filter { $0.polyline.count > 1 }
         let selected = validRoutes.indices.contains(selectedIndex) ? validRoutes[selectedIndex] : validRoutes.first
@@ -151,6 +152,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
             showsUserLocation: showsUserLocation,
             routeCoordinates: selected.map(coordinates(for:)) ?? [],
             alternativeRoutes: alternatives.map(coordinates(for:)),
+            pins: pins,
             followsUser: followsUser,
             userCoordinate: userCoordinate
         )
