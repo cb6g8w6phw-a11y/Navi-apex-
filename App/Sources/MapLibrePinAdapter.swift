@@ -1,0 +1,79 @@
+import CoreLocation
+
+/// Converts the app's existing domain models into MapLibre's native pin model.
+/// Keep filtering (zoom, visibility switches and viewport bounds) at the caller,
+/// where the current MapKit coordinator already applies those rules.
+enum MapLibrePinAdapter {
+    static func makePins(
+        results: [Place] = [],
+        selected: Place? = nil,
+        saved: [Place] = [],
+        home: Place? = nil,
+        work: Place? = nil,
+        parking: Place? = nil,
+        waze: [WazeAlert] = [],
+        cameras: [RoadCamera] = [],
+        roadEvents: [RoadEvent] = [],
+        fuel: [FuelStation] = []
+    ) -> [MapLibrePin] {
+        var pins: [MapLibrePin] = []
+        var seen = Set<String>()
+
+        func append(_ id: String, _ location: LatLng, _ kind: MapLibrePin.Kind, _ title: String) {
+            guard location.lat.isFinite, location.lng.isFinite,
+                  (-90...90).contains(location.lat), (-180...180).contains(location.lng),
+                  seen.insert(id).inserted else { return }
+            pins.append(MapLibrePin(
+                id: id,
+                coordinate: CLLocationCoordinate2D(latitude: location.lat, longitude: location.lng),
+                kind: kind,
+                title: title
+            ))
+        }
+
+        for place in results {
+            guard place.id != selected?.id else { continue }
+            append("result:\(place.id)", place.location, .result, place.name)
+        }
+        if let selected {
+            append("selected:\(selected.id)", selected.location, .selected, selected.name)
+        }
+
+        var savedPlaces = [home, work, parking].compactMap { $0 }
+        savedPlaces.append(contentsOf: saved)
+        for place in savedPlaces {
+            append("saved:\(place.id)", place.location, .saved, place.name)
+        }
+
+        for alert in waze {
+            let kind: MapLibrePin.Kind
+            switch alert.kind {
+            case .police: kind = .wazePolice
+            case .accident: kind = .wazeAccident
+            case .hazard, .weather, .roadworks: kind = .wazeHazard
+            case .closure: kind = .closure
+            case .jam: kind = .wazeTraffic
+            }
+            append("waze:\(alert.id)", alert.location, kind, alert.plTitle)
+        }
+
+        for camera in cameras {
+            append("camera:\(camera.id)", camera.location, .camera, camera.kind.rawValue)
+        }
+
+        for event in roadEvents {
+            let kind: MapLibrePin.Kind
+            switch event.kind {
+            case .roadworks, .warning: kind = .roadwork
+            case .closure: kind = .closure
+            }
+            append("road-event:\(event.id)", event.location, kind, event.title)
+        }
+
+        for station in fuel {
+            append("fuel:\(station.id)", station.location, .fuel,
+                   station.title + (station.price > 0 ? " · " + station.priceText : ""))
+        }
+        return pins
+    }
+}
