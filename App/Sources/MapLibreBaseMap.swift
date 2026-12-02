@@ -76,26 +76,26 @@ struct MapLibreBaseMap: UIViewRepresentable {
         private var routeCoordinates: [CLLocationCoordinate2D] = []
         private let casingID = "navi-route-casing"
         private let routeID = "navi-route"
+        private var styleLoaded = false
 
         func setRoute(_ coordinates: [CLLocationCoordinate2D]) {
             routeCoordinates = coordinates
-            guard let map, let style = map.style, style.isLoaded else { return }
+            guard styleLoaded, let map, let style = map.style else { return }
             installRoute(in: style)
         }
 
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
+            styleLoaded = true
             installRoute(in: style)
         }
 
         private func installRoute(in style: MLNStyle) {
+            if let layer = style.layer(withIdentifier: routeID) { style.removeLayer(layer) }
+            if let layer = style.layer(withIdentifier: casingID) { style.removeLayer(layer) }
             if let old = style.source(withIdentifier: "navi-route-source") {
                 style.removeSource(old)
             }
-            guard routeCoordinates.count > 1 else {
-                if let layer = style.layer(withIdentifier: routeID) { style.removeLayer(layer) }
-                if let layer = style.layer(withIdentifier: casingID) { style.removeLayer(layer) }
-                return
-            }
+            guard routeCoordinates.count > 1 else { return }
 
             var coordinates = routeCoordinates
             let feature = MLNPolylineFeature(coordinates: &coordinates, count: UInt(coordinates.count))
