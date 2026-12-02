@@ -4,7 +4,6 @@ import SwiftUI
 import UIKit
 
 /// Public, keyless vector styles used by the MapLibre renderer.
-/// Keep providers centralized so a regional fallback can be selected without changing views.
 enum NaviMapStyle: String, CaseIterable, Identifiable {
     case liberty
     case bright
@@ -27,18 +26,21 @@ enum NaviMapStyle: String, CaseIterable, Identifiable {
         case .bright: name = "bright"
         case .dark: name = "dark"
         }
-        return URL(string: "https://tiles.openfreemap.org/styles/\(name)")!
+        return URL(string: "https://tiles.openfreemap.org/styles/\\(name)")!
     }
 }
 
-/// A small MapLibre host used by the staged migration. The existing MapKit coordinator
-/// remains the production map until its annotations, overlays, camera and gesture handling
-/// have been ported; this view is deliberately isolated so the new SDK can be built and tested.
+/// MapLibre map surface with a high-contrast route layer.
+/// This is the rendering component for the MapKit migration; app interactions and
+/// annotations are ported into it in the following integration step.
 struct MapLibreBaseMap: UIViewRepresentable {
     var style: NaviMapStyle = .liberty
-    var initialCenter: CLLocationCoordinate2D = CLLocationCoordinate2D(latitude: 51.1657, longitude: 10.4515)
+    var initialCenter = CLLocationCoordinate2D(latitude: 51.1657, longitude: 10.4515)
     var initialZoom: Double = 5.2
     var showsUserLocation = true
+    var routeCoordinates: [CLLocationCoordinate2D] = []
+    var followsUser = false
+    var userCoordinate: CLLocationCoordinate2D?
 
     func makeUIView(context: Context) -> MLNMapView {
         let map = MLNMapView(frame: .zero, styleURL: style.styleURL)
@@ -49,17 +51,70 @@ struct MapLibreBaseMap: UIViewRepresentable {
         map.showsUserLocation = showsUserLocation
         map.compassView.isHidden = false
         map.setCenter(initialCenter, zoomLevel: initialZoom, animated: false)
+        context.coordinator.map = map
+        context.coordinator.setRoute(routeCoordinates)
         return map
     }
 
     func updateUIView(_ map: MLNMapView, context: Context) {
+        let coordinator = context.coordinator
+        coordinator.map = map
+        map.showsUserLocation = showsUserLocation
         if map.styleURL != style.styleURL {
             map.styleURL = style.styleURL
         }
-        map.showsUserLocation = showsUserLocation
+        coordinator.setRoute(routeCoordinates)
+        if followsUser, let userCoordinate {
+            map.setCenter(userCoordinate, zoomLevel: max(map.zoomLevel, 15), direction: map.direction, animated: true)
+        }
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
-    final class Coordinator: NSObject, MLNMapViewDelegate {}
+    final class Coordinator: NSObject, MLNMapViewDelegate {
+        weak var map: MLNMapView?
+        private var routeCoordinates: [CLLocationCoordinate2D] = []
+        private let casingID = "navi-route-casing"
+        private let routeID = "navi-route"
+
+        func setRoute(_ coordinates: [CLLocationCoordinate2D]) {
+            routeCoordinates = coordinates
+            guard let map, let style = map.style, style.isLoaded else { return }
+            installRoute(in: style)
+        }
+
+        func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
+            installRoute(in: style)
+        }
+
+        private func installRoute(in style: MLNStyle) {
+            if let old = style.source(withIdentifier: "navi-route-source") {
+                style.removeSource(old)
+            }
+            guard routeCoordinates.count > 1 else {
+                if let layer = style.layer(withIdentifier: routeID) { style.removeLayer(layer) }
+                if let layer = style.layer(withIdentifier: casingID) { style.removeLayer(layer) }
+                return
+            }
+
+            var coordinates = routeCoordinates
+            let feature = MLNPolylineFeature(coordinates: &coordinates, count: UInt(coordinates.count))
+            let source = MLNShapeSource(identifier: "navi-route-source", features: [feature], options: nil)
+            style.addSource(source)
+
+            let casing = MLNLineStyleLayer(identifier: casingID, source: source)
+            casing.lineColor = NSExpression(forConstantValue: UIColor(red: 0.02, green: 0.20, blue: 0.15, alpha: 1))
+            casing.lineWidth = NSExpression(forConstantValue: 12)
+            casing.lineCap = NSExpression(forConstantValue: "round")
+            casing.lineJoin = NSExpression(forConstantValue: "round")
+            style.addLayer(casing)
+
+            let route = MLNLineStyleLayer(identifier: routeID, source: source)
+            route.lineColor = NSExpression(forConstantValue: UIColor(red: 0.0, green: 0.90, blue: 0.46, alpha: 1))
+            route.lineWidth = NSExpression(forConstantValue: 7)
+            route.lineCap = NSExpression(forConstantValue: "round")
+            route.lineJoin = NSExpression(forConstantValue: "round")
+            style.addLayer(route)
+        }
+    }
 }
