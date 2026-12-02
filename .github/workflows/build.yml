@@ -1,4 +1,9 @@
 name: Build iPhone app
+run-name: Navi-Apex-v${{ github.run_number }}
+
+concurrency:
+  group: navi-apex-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 on:
   push:
