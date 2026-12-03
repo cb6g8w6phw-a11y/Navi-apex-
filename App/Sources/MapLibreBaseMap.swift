@@ -33,7 +33,7 @@ enum NaviMapStyle: String, CaseIterable, Identifiable {
 /// A map marker rendered in a native MapLibre style layer.
 struct MapLibrePin: Identifiable, Hashable {
     enum Kind: String {
-        case result, selected, saved, wazePolice, wazeAccident, wazeHazard, wazeTraffic
+        case result, selected, saved, wazePolice, wazeAccident, wazeHazard, wazeWeather, wazeVehicle, wazeTraffic
         case camera, speedCamera, plateCamera, watchCamera, roadwork, closure, fuel, signal, vehicle, speedLimit, maneuver
     }
 
@@ -59,28 +59,33 @@ struct MapLibrePin: Identifiable, Hashable {
         hasher.combine(glyphText)
     }
 
-    var glyph: String {
-        if let glyphText { return glyphText }
+    var symbolName: String {
         switch kind {
-        case .result: return "•"
-        case .selected: return "●"
-        case .saved: return "★"
-        case .wazePolice: return "P"
-        case .wazeAccident: return "!"
-        case .wazeHazard: return "⚠"
-        case .wazeTraffic: return "≋"
-        case .camera: return "⌁"
-        case .speedCamera: return "50"
-        case .plateCamera: return "L"
-        case .watchCamera: return "C"
-        case .signal: return "T"
-        case .vehicle: return "▲"
-        case .speedLimit: return "50"
-        case .maneuver: return "↱"
-        case .roadwork: return "⚒"
-        case .closure: return "×"
-        case .fuel: return "€"
+        case .result: return "mappin"
+        case .selected: return "mappin.and.ellipse"
+        case .saved: return "star.fill"
+        case .wazePolice: return "policecar.fill"
+        case .wazeAccident: return "car.side.fill"
+        case .wazeHazard: return "exclamationmark.triangle.fill"
+        case .wazeWeather: return "cloud.snow.fill"
+        case .wazeVehicle: return "car.side.fill"
+        case .wazeTraffic: return "car.2.fill"
+        case .camera: return "video.fill"
+        case .speedCamera: return "camera.metering.center.weighted"
+        case .plateCamera: return "rectangle.and.text.magnifyingglass"
+        case .watchCamera: return "video.fill"
+        case .signal: return "trafficlight.fill"
+        case .vehicle: return "location.north.fill"
+        case .speedLimit: return "speedometer"
+        case .maneuver: return "arrow.turn.up.right"
+        case .roadwork: return "cone.fill"
+        case .closure: return "road.barrier"
+        case .fuel: return "fuelpump.fill"
         }
+    }
+
+    var imageName: String {
+        "navi-pin-\\(kind.rawValue)" + (glyphText == nil ? "" : "-custom-\\(glyphText!)")
     }
 
     var color: UIColor {
@@ -90,7 +95,8 @@ struct MapLibrePin: Identifiable, Hashable {
         case .saved: return UIColor(red: 0.50, green: 0.28, blue: 0.78, alpha: 1)
         case .wazePolice: return UIColor(red: 0.15, green: 0.38, blue: 0.86, alpha: 1)
         case .wazeAccident, .closure: return UIColor(red: 0.82, green: 0.12, blue: 0.16, alpha: 1)
-        case .wazeHazard, .roadwork: return UIColor(red: 0.95, green: 0.55, blue: 0.06, alpha: 1)
+        case .wazeHazard, .wazeWeather, .roadwork: return UIColor(red: 0.95, green: 0.55, blue: 0.06, alpha: 1)
+        case .wazeVehicle: return UIColor(red: 0.16, green: 0.48, blue: 0.78, alpha: 1)
         case .wazeTraffic: return UIColor(red: 0.85, green: 0.32, blue: 0.10, alpha: 1)
         case .camera, .speedCamera: return UIColor(red: 0.45, green: 0.24, blue: 0.68, alpha: 1)
         case .plateCamera: return UIColor(red: 0.38, green: 0.28, blue: 0.62, alpha: 1)
@@ -380,7 +386,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
         @objc func handleTap(_ gesture: UITapGestureRecognizer) {
             guard gesture.state == .ended, let map else { return }
             let point = gesture.location(in: map)
-            let hits = map.visibleFeatures(at: point, styleLayerIdentifiers: Set(["navi-pins-circles", "navi-pins-glyphs"]))
+            let hits = map.visibleFeatures(at: point, styleLayerIdentifiers: Set(["navi-pins-icons"]))
             if let pin = hits.first, let id = pin.attribute(forKey: "id") as? String {
                 onPinTap?(id)
                 return
@@ -465,7 +471,8 @@ struct MapLibreBaseMap: UIViewRepresentable {
                         ? UIColor(red: 1.0, green: 0.43, blue: 0.04, alpha: 1)
                         : UIColor(red: 1.0, green: 0.78, blue: 0.08, alpha: 1))
                 layer.lineColor = NSExpression(forConstantValue: color)
-                layer.lineWidth = NSExpression(forConstantValue: 8)
+                layer.lineWidth = NSExpression(forConstantValue: 4.5)
+                layer.lineOpacity = NSExpression(forConstantValue: 0.78)
                 layer.lineCap = NSExpression(forConstantValue: "round")
                 layer.lineJoin = NSExpression(forConstantValue: "round")
                 style.addLayer(layer)
@@ -597,42 +604,80 @@ struct MapLibreBaseMap: UIViewRepresentable {
             installPins(in: style)
         }
 
+        private func markerImage(for pin: MapLibrePin) -> UIImage {
+            let size = CGSize(width: 48, height: 48)
+            let renderer = UIGraphicsImageRenderer(size: size)
+            return renderer.image { _ in
+                let badge = UIBezierPath(roundedRect: CGRect(x: 3, y: 3, width: 42, height: 42), cornerRadius: 14)
+                UIColor.white.setFill()
+                badge.fill()
+                UIColor.black.withAlphaComponent(0.10).setStroke()
+                badge.lineWidth = 1
+                badge.stroke()
+
+                if pin.kind == .speedLimit, let value = pin.glyphText {
+                    let signRect = CGRect(x: 9, y: 9, width: 30, height: 30)
+                    UIColor.white.setFill()
+                    UIBezierPath(ovalIn: signRect).fill()
+                    UIColor(red: 0.86, green: 0.10, blue: 0.14, alpha: 1).setStroke()
+                    let ring = UIBezierPath(ovalIn: signRect.insetBy(dx: 1, dy: 1))
+                    ring.lineWidth = 3.5
+                    ring.stroke()
+                    let attrs: [NSAttributedString.Key: Any] = [
+                        .font: UIFont.systemFont(ofSize: value.count > 2 ? 11 : 13, weight: .heavy),
+                        .foregroundColor: UIColor.black
+                    ]
+                    let text = value as NSString
+                    let rect = text.boundingRect(with: CGSize(width: 26, height: 18), options: .usesLineFragmentOrigin,
+                                                 attributes: attrs, context: nil)
+                    text.draw(at: CGPoint(x: (size.width - rect.width) / 2, y: (size.height - rect.height) / 2), withAttributes: attrs)
+                } else if let text = pin.glyphText {
+                    let attrs: [NSAttributedString.Key: Any] = [
+                        .font: UIFont.systemFont(ofSize: 23, weight: .bold),
+                        .foregroundColor: pin.color
+                    ]
+                    let value = text as NSString
+                    let rect = value.boundingRect(with: size, options: .usesLineFragmentOrigin, attributes: attrs, context: nil)
+                    value.draw(at: CGPoint(x: (size.width - rect.width) / 2, y: (size.height - rect.height) / 2), withAttributes: attrs)
+                } else {
+                    let configuration = UIImage.SymbolConfiguration(pointSize: 23, weight: .semibold)
+                    let symbol = UIImage(systemName: pin.symbolName, withConfiguration: configuration)
+                        ?? UIImage(systemName: "exclamationmark.circle.fill", withConfiguration: configuration)
+                    symbol?.withTintColor(pin.color, renderingMode: .alwaysOriginal)
+                        .draw(in: CGRect(x: 10, y: 10, width: 28, height: 28))
+                }
+            }
+        }
+
         private func installPins(in style: MLNStyle) {
             if let layer = style.layer(withIdentifier: "navi-pins-circles") { style.removeLayer(layer) }
             if let layer = style.layer(withIdentifier: "navi-pins-glyphs") { style.removeLayer(layer) }
+            if let layer = style.layer(withIdentifier: "navi-pins-icons") { style.removeLayer(layer) }
             if let source = style.source(withIdentifier: pinSourceID) { style.removeSource(source) }
+            guard !pins.isEmpty else { return }
+
+            for pin in pins {
+                style.setImage(markerImage(for: pin), forName: pin.imageName)
+            }
             let features: [MLNPointFeature] = pins.map { pin in
                 let feature = MLNPointFeature()
                 feature.coordinate = pin.coordinate
                 feature.attributes = ["id": pin.id, "kind": pin.kind.rawValue,
-                                       "glyph": pin.glyph, "title": pin.title,
-                                       "color": pin.color, "heading": pin.heading]
+                                       "icon": pin.imageName, "title": pin.title,
+                                       "heading": pin.heading]
                 return feature
             }
-            guard !features.isEmpty else { return }
             let source = MLNShapeSource(identifier: pinSourceID, features: features, options: nil)
             style.addSource(source)
 
-            let circles = MLNCircleStyleLayer(identifier: "navi-pins-circles", source: source)
-            circles.circleColor = NSExpression(forKeyPath: "color")
-            circles.circleRadius = NSExpression(forConstantValue: 15)
-            circles.circleStrokeColor = NSExpression(forConstantValue: UIColor.white)
-            circles.circleStrokeWidth = NSExpression(forConstantValue: 3)
-            circles.circleOpacity = NSExpression(forConstantValue: 1)
-            circles.circlePitchAlignment = NSExpression(forConstantValue: "map")
-            style.addLayer(circles)
-
-            let glyphs = MLNSymbolStyleLayer(identifier: "navi-pins-glyphs", source: source)
-            glyphs.text = NSExpression(forKeyPath: "glyph")
-            glyphs.textRotation = NSExpression(forKeyPath: "heading")
-            glyphs.textFontNames = NSExpression(forConstantValue: ["Noto Sans Regular", "Open Sans Regular"])
-            glyphs.textFontSize = NSExpression(forConstantValue: 14)
-            glyphs.textColor = NSExpression(forConstantValue: UIColor.white)
-            glyphs.textHaloColor = NSExpression(forConstantValue: UIColor.black)
-            glyphs.textHaloWidth = NSExpression(forConstantValue: 1.4)
-            glyphs.textAllowsOverlap = NSExpression(forConstantValue: true)
-            glyphs.textIgnoresPlacement = NSExpression(forConstantValue: true)
-            style.addLayer(glyphs)
+            let icons = MLNSymbolStyleLayer(identifier: "navi-pins-icons", source: source)
+            icons.iconImageName = NSExpression(forKeyPath: "icon")
+            icons.iconRotation = NSExpression(forKeyPath: "heading")
+            icons.iconAllowsOverlap = NSExpression(forConstantValue: true)
+            icons.iconIgnoresPlacement = NSExpression(forConstantValue: true)
+            icons.iconAnchor = NSExpression(forConstantValue: "center")
+            icons.iconScale = NSExpression(forConstantValue: 1)
+            style.addLayer(icons)
         }
 
         private func installRoutes(in style: MLNStyle) {
@@ -662,29 +707,14 @@ struct MapLibreBaseMap: UIViewRepresentable {
                 style.addSource(source)
 
                 let selected = hasSelectedRoute && index == routes.count - 1
-                let casing = MLNLineStyleLayer(
-                    identifier: "\(routePrefix)-casing-\(index)",
-                    source: source
-                )
-                casing.lineColor = NSExpression(forConstantValue: UIColor(
-                    red: selected ? 0.02 : 0.08,
-                    green: selected ? 0.20 : 0.25,
-                    blue: selected ? 0.15 : 0.48,
-                    alpha: selected ? 1 : 0.82
-                ))
-                casing.lineWidth = NSExpression(forConstantValue: selected ? 12 : 8)
-                casing.lineCap = NSExpression(forConstantValue: "round")
-                casing.lineJoin = NSExpression(forConstantValue: "round")
-                style.addLayer(casing)
-
                 let route = MLNLineStyleLayer(
                     identifier: "\(routePrefix)-\(index)",
                     source: source
                 )
                 route.lineColor = NSExpression(forConstantValue: selected
-                    ? UIColor(red: 0.0, green: 0.90, blue: 0.46, alpha: 1)
-                    : UIColor(red: 0.24, green: 0.62, blue: 0.96, alpha: 0.88))
-                route.lineWidth = NSExpression(forConstantValue: selected ? 7 : 4)
+                    ? UIColor(red: 0.12, green: 0.72, blue: 0.48, alpha: 0.92)
+                    : UIColor(red: 0.28, green: 0.58, blue: 0.82, alpha: 0.62))
+                route.lineWidth = NSExpression(forConstantValue: selected ? 4.2 : 2.6)
                 route.lineCap = NSExpression(forConstantValue: "round")
                 route.lineJoin = NSExpression(forConstantValue: "round")
                 style.addLayer(route)
