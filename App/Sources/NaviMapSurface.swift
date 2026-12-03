@@ -39,11 +39,14 @@ struct NaviMapSurface: View {
         guard !spans.isEmpty else { return [] }
         let cumulative = Geo.cumulative(route.polyline)
         let total = cumulative.last ?? 0
+        let progress = model.nav?.progress?.alongMeters ?? 0
         return spans.enumerated().compactMap { index, span in
-            guard span.level > 0, span.lengthMeters > 25, span.startMeters < total else { return nil }
+            let start = max(span.startMeters, progress)
+            guard span.level > 0, span.lengthMeters > 25, start < total,
+                  span.startMeters + span.lengthMeters > progress else { return nil }
             let slice = Geo.routeSlice(
                 route.polyline,
-                from: span.startMeters,
+                from: start,
                 to: min(total, span.startMeters + span.lengthMeters),
                 cumulative: cumulative
             )
@@ -144,8 +147,10 @@ struct NaviMapSurface: View {
 
     private var routeSignals: [LatLng] {
         guard let route = selectedRoute, route.polyline.count > 1 else { return [] }
-        if let nav = model.nav { return nav.routeSignals }
-        return RoadCache.shared.along(route.polyline).signals
+        let signals = model.nav?.routeSignals ?? RoadCache.shared.along(route.polyline).signals
+        guard let progress = model.nav?.progress?.alongMeters else { return signals }
+        let cumulative = Geo.cumulative(route.polyline)
+        return signals.filter { Geo.project($0, on: route.polyline, cumulative: cumulative).along >= progress - 20 }
     }
 
     private var pins: [MapLibrePin] {
@@ -168,7 +173,8 @@ struct NaviMapSurface: View {
             user: model.nav == nil ? nil : model.userLatLng,
             userHeading: model.nav?.progress?.routeBearing ?? model.mapHeading,
             route: selectedRoute?.polyline ?? [],
-            speedLimits: selectedRoute?.speedLimits ?? [],
+            speedLimits: selectedRoute?.speedLimits.filter { $0.startMeters >= (model.nav?.progress?.alongMeters ?? 0) - 30 } ?? [],
+            maneuver: model.nav?.nextManeuver,
             fuel: visibleFuel
         )
     }
@@ -204,9 +210,7 @@ struct NaviMapSurface: View {
                 initialCenter: initialCenter,
                 initialZoom: initialZoom,
                 showsUserLocation: model.nav == nil,
-                routeCoordinates: selectedRoute?.polyline.map {
-                    CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng)
-                } ?? [],
+                routeCoordinates: remainingRouteCoordinates,
                 alternativeRoutes: alternativeRoutes.map { route in
                     route.polyline.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) }
                 },
@@ -249,7 +253,7 @@ struct NaviMapSurface: View {
                             ? "Fotoradar" + (camera.maxspeedKmh.map { " · \(Int($0)) km/h" } ?? "")
                             : (camera.kind == .plate ? "Czytnik tablic" : "Monitoring")
                         model.notice = detail + (camera.operatorName.map { " · \($0)" } ?? "")
-                    } else if id.hasPrefix("signal:") || id.hasPrefix("speed-limit:") {
+                    } else if id.hasPrefix("signal:") || id.hasPrefix("speed-limit:") || id.hasPrefix("maneuver:") {
                         model.notice = pins.first(where: { $0.id == id })?.title
                     } else {
                         let places = model.results + model.stopPreviews + model.parkingHits
@@ -290,6 +294,14 @@ struct NaviMapSurface: View {
     private var selectedRoute: Route? {
         guard activeRoutes.indices.contains(selectedRouteIndex) else { return activeRoutes.first }
         return activeRoutes[selectedRouteIndex]
+    }
+
+    private var remainingRouteCoordinates: [CLLocationCoordinate2D] {
+        guard let route = selectedRoute else { return [] }
+        let line = model.nav?.progress.map {
+            Geo.routeSlice(route.polyline, from: $0.alongMeters, to: Geo.length(route.polyline))
+        } ?? route.polyline
+        return line.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) }
     }
 
     private var alternativeRoutes: [Route] {

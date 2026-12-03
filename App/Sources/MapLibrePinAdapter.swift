@@ -24,6 +24,7 @@ enum MapLibrePinAdapter {
         userHeading: Double = 0,
         route: [LatLng] = [],
         speedLimits: [SpeedLimit] = [],
+        maneuver: Maneuver? = nil,
         fuel: [FuelStation] = []
     ) -> [MapLibrePin] {
         var pins: [MapLibrePin] = []
@@ -136,6 +137,27 @@ enum MapLibrePinAdapter {
 
         for (index, signal) in signals.prefix(80).enumerated() {
             append("signal:\(index):\(signal.lat):\(signal.lng)", signal, .signal, "Sygnalizacja świetlna")
+        }
+
+        if let maneuver, maneuver.type != .arrive, maneuver.type != .depart {
+            let arrow: String
+            switch maneuver.type {
+            case .turnLeft, .slightLeft, .keepLeft, .forkLeft, .rampLeft: arrow = "↰"
+            case .turnRight, .slightRight, .keepRight, .forkRight, .rampRight: arrow = "↱"
+            case .sharpLeft: arrow = "⤺"
+            case .sharpRight: arrow = "⤻"
+            case .uturn: arrow = "↶"
+            case .roundabout: arrow = "↻"
+            case .merge: arrow = "⇄"
+            default: arrow = "↑"
+            }
+            pins.append(MapLibrePin(
+                id: "maneuver:next",
+                coordinate: CLLocationCoordinate2D(latitude: maneuver.location.lat, longitude: maneuver.location.lng),
+                kind: .maneuver,
+                title: maneuver.instruction,
+                glyphText: arrow
+            ))
         }
 
         for station in fuel {

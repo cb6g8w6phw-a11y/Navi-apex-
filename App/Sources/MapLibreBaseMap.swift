@@ -34,7 +34,7 @@ enum NaviMapStyle: String, CaseIterable, Identifiable {
 struct MapLibrePin: Identifiable, Hashable {
     enum Kind: String {
         case result, selected, saved, wazePolice, wazeAccident, wazeHazard, wazeTraffic
-        case camera, speedCamera, plateCamera, watchCamera, roadwork, closure, fuel, signal, vehicle, speedLimit
+        case camera, speedCamera, plateCamera, watchCamera, roadwork, closure, fuel, signal, vehicle, speedLimit, maneuver
     }
 
     let id: String
@@ -76,6 +76,7 @@ struct MapLibrePin: Identifiable, Hashable {
         case .signal: return "T"
         case .vehicle: return "▲"
         case .speedLimit: return "50"
+        case .maneuver: return "↱"
         case .roadwork: return "⚒"
         case .closure: return "×"
         case .fuel: return "€"
@@ -97,6 +98,7 @@ struct MapLibrePin: Identifiable, Hashable {
         case .signal: return UIColor(red: 0.12, green: 0.45, blue: 0.38, alpha: 1)
         case .vehicle: return UIColor(red: 0.06, green: 0.38, blue: 0.92, alpha: 1)
         case .speedLimit: return UIColor(red: 0.90, green: 0.12, blue: 0.14, alpha: 1)
+        case .maneuver: return UIColor(red: 0.02, green: 0.43, blue: 0.40, alpha: 1)
         case .fuel: return UIColor(red: 0.05, green: 0.57, blue: 0.37, alpha: 1)
         }
     }
@@ -268,14 +270,20 @@ struct MapLibreBaseMap: UIViewRepresentable {
         if coordinator.lastCameraRevision != cameraRevision {
             coordinator.lastCameraRevision = cameraRevision
             if let cameraCenter {
-                map.setCenter(cameraCenter, zoomLevel: min(max(cameraZoom, 2), 20),
-                              direction: cameraDirection, animated: true)
+                let moved = CLLocation(latitude: map.centerCoordinate.latitude, longitude: map.centerCoordinate.longitude)
+                    .distance(from: CLLocation(latitude: cameraCenter.latitude, longitude: cameraCenter.longitude)) > 10
+                let zoomChanged = abs(map.zoomLevel - cameraZoom) > 0.12
+                let directionChanged = abs(map.direction - cameraDirection) > 1.5
+                if moved || zoomChanged || directionChanged {
+                    map.setCenter(cameraCenter, zoomLevel: min(max(cameraZoom, 2), 20),
+                                  direction: cameraDirection, animated: true)
+                }
             } else if followsUser, let userCoordinate {
                 map.setCenter(userCoordinate, zoomLevel: max(map.zoomLevel, 15),
                               direction: map.direction, animated: true)
             }
-        } else if followsUser, let userCoordinate {
-            // Avoid restarting the camera animation on every SwiftUI update.
+        } else if followsUser, let userCoordinate, cameraCenter == nil {
+            // Only use the raw GPS point when there is no route-camera target.
             let moved = CLLocation(latitude: map.centerCoordinate.latitude, longitude: map.centerCoordinate.longitude)
                 .distance(from: CLLocation(latitude: userCoordinate.latitude, longitude: userCoordinate.longitude)) > 8
             if moved {
