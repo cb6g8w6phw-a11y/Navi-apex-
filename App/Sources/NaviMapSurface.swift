@@ -188,7 +188,7 @@ struct NaviMapSurface: View {
 
     private var initialZoom: Double { model.map?.zoomLevel ?? 5.2 }
 
-    /// Changes made by search, selecting a destination or starting navigation move the MapLibre camera.
+    /// Changes made by search, selecting a destination, explicit recentering or framing move the MapLibre camera.
     private var cameraRevision: Int {
         // mapTick also changes after every legacy MapKit region update. It must not
         // drive MapLibre's camera, or a pan gesture is immediately overwritten by
