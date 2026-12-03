@@ -11,6 +11,7 @@ struct NaviMapSurface: View {
     let dark: Bool
 
     @State private var highwayCameras: [HighwayCamera] = []
+    @State private var pickedHighwayCamera: HighwayCamera?
 
     private var activeRoutes: [Route] {
         if let nav = model.nav { return [nav.route] }
@@ -246,7 +247,7 @@ struct NaviMapSurface: View {
                         model.fuelInfo = station
                     } else if id.hasPrefix("highway-camera:"),
                               let camera = highwayCameras.first(where: { "highway-camera:\($0.id)" == id }) {
-                        model.notice = "\(camera.title) · \(camera.road)"
+                        pickedHighwayCamera = camera
                     } else if id.hasPrefix("road-camera:"),
                               let camera = model.mapRoadCameras.first(where: { "road-camera:\($0.id)" == id }) {
                         let detail = camera.kind == .speed
@@ -288,6 +289,9 @@ struct NaviMapSurface: View {
         }
         .task {
             highwayCameras = await HighwayCameras.load(near: model.userLatLng)
+        }
+        .sheet(item: $pickedHighwayCamera) { camera in
+            LiveCameraShot(camera: camera)
         }
     }
 
