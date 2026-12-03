@@ -25,7 +25,7 @@ public enum OSRM {
         let pts = [a] + via + [b]
         let coords = pts.map { "\($0.lng),\($0.lat)" }.joined(separator: ";")
         var s = "https://routing.openstreetmap.de/\(mode.osrmBackend)/route/v1/\(profile)/\(coords)" +
-            "?overview=full&geometries=polyline6&steps=true&alternatives=\(mode == .drive && via.isEmpty)"
+            "?overview=full&geometries=polyline6&steps=true&alternatives=\(mode == .drive && via.isEmpty ? 3 : 0)"
         if let heading {
             s += "&bearings=\(Int(heading.rounded()) % 360),60" + String(repeating: ";", count: pts.count - 1)
         }
