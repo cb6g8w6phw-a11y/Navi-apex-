@@ -106,6 +106,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
     /// Map interaction callbacks; the app can route these into its existing place/report flows.
     var onMapTap: ((CLLocationCoordinate2D) -> Void)?
     var onMapLongPress: ((CLLocationCoordinate2D) -> Void)?
+    var onCameraChange: ((CLLocationCoordinate2D, Double, CLLocationDirection) -> Void)?
 
     func makeUIView(context: Context) -> MLNMapView {
         let map = MLNMapView(frame: .zero, styleURL: style.styleURL)
@@ -119,6 +120,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
         context.coordinator.map = map
         context.coordinator.onMapTap = onMapTap
         context.coordinator.onMapLongPress = onMapLongPress
+        context.coordinator.onCameraChange = onCameraChange
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTap(_:)))
         let press = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleLongPress(_:)))
         tap.require(toFail: press)
@@ -134,6 +136,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
         coordinator.map = map
         coordinator.onMapTap = onMapTap
         coordinator.onMapLongPress = onMapLongPress
+        coordinator.onCameraChange = onCameraChange
         map.showsUserLocation = showsUserLocation
         if map.styleURL != style.styleURL {
             coordinator.beginStyleReload()
@@ -207,6 +210,11 @@ struct MapLibreBaseMap: UIViewRepresentable {
         var lastCameraRevision = -1
         var onMapTap: ((CLLocationCoordinate2D) -> Void)?
         var onMapLongPress: ((CLLocationCoordinate2D) -> Void)?
+        var onCameraChange: ((CLLocationCoordinate2D, Double, CLLocationDirection) -> Void)?
+
+        func mapView(_ mapView: MLNMapView, regionDidChangeAnimated animated: Bool) {
+            onCameraChange?(mapView.centerCoordinate, mapView.zoomLevel, mapView.direction)
+        }
 
         @objc func handleTap(_ gesture: UITapGestureRecognizer) {
             guard gesture.state == .ended, let map else { return }

@@ -1402,6 +1402,7 @@ struct VelaMapView: UIViewRepresentable {
             renderFuel(map)
             noteHeading(map)
             CityAtlas.shared.consider(map)
+            model.mapTick += 1
         }
 
         /** The compass button shows while the map isn't facing north. */

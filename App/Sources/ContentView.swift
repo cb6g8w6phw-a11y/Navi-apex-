@@ -45,7 +45,7 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            VelaMapView(model: model, settings: settings, dark: dark)
+            NaviMapSurface(model: model, settings: settings, dark: dark)
                 .ignoresSafeArea()
             // The pages are drawn again when the Black theme comes on or goes off (the map is left alone).
             Group {

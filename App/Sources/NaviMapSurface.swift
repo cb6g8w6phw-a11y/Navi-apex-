@@ -1,0 +1,144 @@
+import CoreLocation
+import MapKit
+import SwiftUI
+
+/// The production map surface. MapLibre draws the visible basemap, route alternatives and live pins.
+/// The transparent MapKit compatibility view remains mounted underneath for existing location,
+/// camera, road-event and legacy selection services while those integrations are migrated.
+struct NaviMapSurface: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var settings: AppSettings
+    let dark: Bool
+
+    @State private var highwayCameras: [HighwayCamera] = []
+
+    private var activeRoutes: [Route] {
+        if let nav = model.nav { return [nav.route] }
+        return model.directions?.current ?? []
+    }
+
+    private var selectedRouteIndex: Int {
+        model.nav == nil ? (model.directions?.selected ?? 0) : 0
+    }
+
+    private var liveWaze: [WazeAlert] {
+        guard settings.waze, settings.wazeOnMap else { return [] }
+        return model.wazeLiveAlerts.filter { alert in
+            settings.shows(alert) &&
+            (settings.wazeMaxAge == 0 || Date().timeIntervalSince(alert.reportedAt) <= Double(settings.wazeMaxAge * 60))
+        }
+    }
+
+    private var pins: [MapLibrePin] {
+        MapLibrePinAdapter.makePins(
+            results: model.visibleResults + model.stopPreviews + model.parkingHits,
+            selected: model.selected ?? model.directions?.destination,
+            saved: settings.saved,
+            home: settings.home,
+            work: settings.work,
+            parking: settings.parking,
+            waze: liveWaze,
+            cameras: highwayCameras,
+            roadEvents: RoadEvents.shared.events,
+            fuel: settings.fuelOn ? FuelPrices.shared.stations : []
+        )
+    }
+
+    private var initialCenter: CLLocationCoordinate2D {
+        model.map?.centerCoordinate ??
+            model.location.last?.coordinate ??
+            CLLocationCoordinate2D(latitude: 51.1657, longitude: 10.4515)
+    }
+
+    private var initialZoom: Double { model.map?.zoomLevel ?? 5.2 }
+
+    /// Changes made by search, selecting a destination or starting navigation move the MapLibre camera.
+    private var cameraRevision: Int {
+        model.mapTick
+            &+ (model.selected?.id.hashValue ?? 0)
+            &+ (model.directions?.destination.id.hashValue ?? 0)
+            &+ (model.nav?.destination.id.hashValue ?? 0)
+            &+ (model.directions?.selected ?? 0)
+    }
+
+    var body: some View {
+        ZStack {
+            // Keep the mature location and data-loading pipeline alive during the staged renderer migration.
+            VelaMapView(model: model, settings: settings, dark: dark)
+                .ignoresSafeArea()
+                .opacity(0.001)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+
+            MapLibreBaseMap(
+                style: dark ? .dark : .liberty,
+                initialCenter: initialCenter,
+                initialZoom: initialZoom,
+                showsUserLocation: true,
+                routeCoordinates: selectedRoute?.polyline.map {
+                    CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng)
+                } ?? [],
+                alternativeRoutes: alternativeRoutes.map { route in
+                    route.polyline.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) }
+                },
+                pins: pins,
+                followsUser: model.nav?.following ?? false,
+                userCoordinate: model.userLatLng.map {
+                    CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng)
+                },
+                cameraCenter: initialCenter,
+                cameraZoom: initialZoom,
+                cameraDirection: model.map?.camera.heading ?? 0,
+                cameraRevision: cameraRevision,
+                onMapTap: { coordinate in
+                    guard model.nav == nil, model.directions == nil else { return }
+                    if model.selected != nil {
+                        model.closePlace()
+                    } else {
+                        model.dropPin(at: LatLng(coordinate.latitude, coordinate.longitude))
+                    }
+                },
+                onMapLongPress: { coordinate in
+                    guard model.nav == nil, model.directions == nil else { return }
+                    model.dropPin(at: LatLng(coordinate.latitude, coordinate.longitude))
+                },
+                onCameraChange: { center, zoom, _ in
+                    syncLegacyViewport(center: center, zoom: zoom)
+                }
+            )
+            .ignoresSafeArea()
+        }
+        .task {
+            highwayCameras = await HighwayCameras.load(near: model.userLatLng)
+        }
+    }
+
+    private var selectedRoute: Route? {
+        guard activeRoutes.indices.contains(selectedRouteIndex) else { return activeRoutes.first }
+        return activeRoutes[selectedRouteIndex]
+    }
+
+    private var alternativeRoutes: [Route] {
+        guard let selectedRoute else { return activeRoutes.filter { $0.polyline.count > 1 } }
+        return activeRoutes.filter { $0.id != selectedRoute.id && $0.polyline.count > 1 }
+    }
+
+    /// Keeps the existing AppModel viewport, Waze refresh and route framing logic aligned with MapLibre.
+    private func syncLegacyViewport(center: CLLocationCoordinate2D, zoom: Double) {
+        guard let map = model.map, map.bounds.width > 0 else { return }
+        let latitude = min(max(center.latitude, -85), 85)
+        let worldMeters = 40_075_016.686 * cos(latitude * .pi / 180)
+        let spanMeters = max(250, worldMeters * Double(map.bounds.width) / (512 * pow(2, min(max(zoom, 2), 20))))
+        let region = MKCoordinateRegion(
+            center: center,
+            latitudinalMeters: spanMeters,
+            longitudinalMeters: spanMeters
+        )
+        let current = map.region
+        let moved = CLLocation(latitude: current.center.latitude, longitude: current.center.longitude)
+            .distance(from: CLLocation(latitude: center.latitude, longitude: center.longitude)) > 8
+        if moved || abs(map.zoomLevel - zoom) > 0.08 {
+            map.setRegion(region, animated: false)
+        }
+    }
+}
