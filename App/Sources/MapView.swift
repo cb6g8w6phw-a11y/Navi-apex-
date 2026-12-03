@@ -306,9 +306,9 @@ struct VelaMapView: UIViewRepresentable {
         // Reports found by the background sweep show on the heat map straight away.
         WazeHistory.shared.onChange = { [weak c, weak map] in if let c, let map { c.render(map) } }
         RoadEvents.shared.onChange = { [weak c, weak map, weak model = model] in if let c, let map { c.render(map); model?.mapTick += 1 } }
-        ClosureBoard.shared.onChange = { [weak c, weak map, weak model] in if let c, let map { c.render(map); model?.mapTick += 1 } }
-        FuelPrices.shared.onChange = { [weak c, weak map, weak model] in if let c, let map { c.render(map); model?.mapTick += 1 } }
-        CityAtlas.shared.onChange = { [weak c, weak map, weak model] in if let c, let map { c.render(map); model?.mapTick += 1 } }
+        ClosureBoard.shared.onChange = { [weak c, weak map, weak model = model] in if let c, let map { c.render(map); model?.mapTick += 1 } }
+        FuelPrices.shared.onChange = { [weak c, weak map, weak model = model] in if let c, let map { c.render(map); model?.mapTick += 1 } }
+        CityAtlas.shared.onChange = { [weak c, weak map, weak model = model] in if let c, let map { c.render(map); model?.mapTick += 1 } }
         CityAtlas.shared.warm()
         // On a first launch, location is asked for after the welcome, not on top of it.
         if (settings.welcomed && !settings.needsWazeChoice) || DemoScript.active { model.location.start() }

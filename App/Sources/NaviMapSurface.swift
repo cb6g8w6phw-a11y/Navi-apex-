@@ -23,17 +23,23 @@ struct NaviMapSurface: View {
 
     private var liveWaze: [WazeAlert] {
         guard settings.waze, settings.wazeOnMap else { return [] }
-        return model.wazeLiveAlerts.filter { alert in
+        let all = model.wazeLiveAlerts + (model.nav?.liveAlerts ?? []).filter { extra in
+            !model.wazeLiveAlerts.contains(where: { $0.id == extra.id })
+        }
+        guard model.map?.zoomLevel ?? 0 >= 11 else { return [] }
+        return all.filter { alert in
             settings.shows(alert) &&
             (settings.wazeMaxAge == 0 || Date().timeIntervalSince(alert.reportedAt) <= Double(settings.wazeMaxAge * 60))
         }
     }
 
     private var trafficSegments: [MapLibreTrafficSegment] {
-        guard let route = selectedRoute, route.polyline.count > 1, !route.trafficSpans.isEmpty else { return [] }
+        guard settings.traffic, let route = selectedRoute, route.polyline.count > 1 else { return [] }
+        let spans = route.trafficSpans + (model.nav?.jamSpans ?? [])
+        guard !spans.isEmpty else { return [] }
         let cumulative = Geo.cumulative(route.polyline)
         let total = cumulative.last ?? 0
-        return route.trafficSpans.enumerated().compactMap { index, span in
+        return spans.enumerated().compactMap { index, span in
             guard span.level > 0, span.lengthMeters > 25, span.startMeters < total else { return nil }
             let slice = Geo.routeSlice(
                 route.polyline,
@@ -62,6 +68,7 @@ struct NaviMapSurface: View {
     }
 
     private var visibleRoadEvents: [RoadEvent] {
+        guard settings.traffic, (model.map?.zoomLevel ?? 0) >= 8 else { return [] }
         guard let bounds = model.map?.visibleCoordinateBounds else { return RoadEvents.shared.events }
         return RoadEvents.shared.events.filter { event in
             let p = event.location
@@ -75,6 +82,7 @@ struct NaviMapSurface: View {
     }
 
     private var visibleRoadCameras: [RoadCamera] {
+        guard (model.map?.zoomLevel ?? 0) >= 12 else { return [] }
         guard let bounds = model.map?.visibleCoordinateBounds else { return model.mapRoadCameras }
         return model.mapRoadCameras.filter { camera in
             camera.location.lat >= bounds.sw.latitude - 0.05 && camera.location.lat <= bounds.ne.latitude + 0.05 &&
@@ -82,7 +90,22 @@ struct NaviMapSurface: View {
         }
     }
 
+    private var visibleFuel: [FuelStation] {
+        guard settings.fuelOn, !settings.fuelKey.isEmpty,
+              let map = model.map, map.zoomLevel >= 10, RoadEvents.covers(map.centerCoordinate) else { return [] }
+        let bounds = map.visibleCoordinateBounds
+        return (FuelPrices.shared.stations + FuelPrices.shared.ahead)
+            .filter { $0.open && $0.location.lat >= bounds.sw.latitude - 0.02 &&
+                $0.location.lat <= bounds.ne.latitude + 0.02 &&
+                $0.location.lng >= bounds.sw.longitude - 0.02 &&
+                $0.location.lng <= bounds.ne.longitude + 0.02 }
+            .sorted { $0.price < $1.price }
+            .prefix(max(1, settings.fuelCount))
+            .map { $0 }
+    }
+
     private var visibleHighwayCameras: [HighwayCamera] {
+        guard (model.map?.zoomLevel ?? 0) >= 12 else { return [] }
         guard let bounds = model.map?.visibleCoordinateBounds else { return highwayCameras }
         return highwayCameras.filter { camera in
             camera.lat >= bounds.sw.latitude - 0.05 && camera.lat <= bounds.ne.latitude + 0.05 &&
@@ -129,10 +152,10 @@ struct NaviMapSurface: View {
         MapLibrePinAdapter.makePins(
             results: model.visibleResults + model.stopPreviews + model.parkingHits + (model.directions?.stops ?? []) + (model.nav?.stops ?? []),
             selected: model.selected ?? model.directions?.destination ?? model.nav?.destination,
-            saved: settings.saved,
-            home: settings.home,
-            work: settings.work,
-            parking: settings.parking,
+            saved: model.nav == nil && model.directions == nil ? settings.saved : [],
+            home: model.nav == nil && model.directions == nil ? settings.home : nil,
+            work: model.nav == nil && model.directions == nil ? settings.work : nil,
+            parking: model.nav == nil && model.directions == nil ? settings.parking : nil,
             waze: liveWaze,
             cameras: visibleHighwayCameras,
             roadCameras: visibleRoadCameras,
@@ -146,7 +169,7 @@ struct NaviMapSurface: View {
             userHeading: model.nav?.progress?.routeBearing ?? model.mapHeading,
             route: selectedRoute?.polyline ?? [],
             speedLimits: selectedRoute?.speedLimits ?? [],
-            fuel: settings.fuelOn ? FuelPrices.shared.stations : []
+            fuel: visibleFuel
         )
     }
 
