@@ -68,24 +68,23 @@ enum MapIcons {
 
     /** The head of the turn arrow drawn on the road: chunky white with a dark teal edge and a soft shadow, pointing up. */
     static func turnHead() -> UIImage {
-        let size = CGSize(width: 44, height: 40)
+        // Compact directional head: a small champagne-gold chevron, not a large warning-like arrow.
+        let size = CGSize(width: 24, height: 22)
         return UIGraphicsImageRenderer(size: size).image { ctx in
             let p = UIBezierPath()
-            p.move(to: CGPoint(x: 22, y: 6))
-            p.addLine(to: CGPoint(x: 38, y: 32))
-            p.addLine(to: CGPoint(x: 6, y: 32))
+            p.move(to: CGPoint(x: 12, y: 2))
+            p.addLine(to: CGPoint(x: 21, y: 19))
+            p.addLine(to: CGPoint(x: 12, y: 15))
+            p.addLine(to: CGPoint(x: 3, y: 19))
             p.close()
             p.lineJoinStyle = .round
-            ctx.cgContext.setShadow(offset: CGSize(width: 0, height: 2), blur: 3, color: UIColor.black.withAlphaComponent(0.4).cgColor)
-            UIColor(hex: 0x0F766E).setStroke()
-            p.lineWidth = 8
+            ctx.cgContext.setShadow(offset: CGSize(width: 0, height: 1), blur: 1.5,
+                                   color: UIColor.black.withAlphaComponent(0.28).cgColor)
+            UIColor(hex: 0x8B6B35).setStroke()
+            p.lineWidth = 2
             p.stroke()
-            ctx.cgContext.setShadow(offset: .zero, blur: 0, color: nil)
-            UIColor.white.setFill()
-            UIColor.white.setStroke()
-            p.lineWidth = 2.5
+            UIColor(hex: 0xE2BC73).setFill()
             p.fill()
-            p.stroke()
         }
     }
 
