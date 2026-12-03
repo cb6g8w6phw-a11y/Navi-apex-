@@ -210,6 +210,9 @@ struct MapLibreBaseMap: UIViewRepresentable {
     var cameraZoom: Double = 15
     var cameraDirection: CLLocationDirection = 0
     var cameraRevision: Int = 0
+    /// Independent command for the location button; bypasses the legacy MapKit camera.
+    var userRecenterCoordinate: CLLocationCoordinate2D?
+    var userRecenterRevision: Int = 0
     /// Map interaction callbacks; the app can route these into its existing place/report flows.
     var onMapTap: ((CLLocationCoordinate2D) -> Void)?
     var onPinTap: ((String) -> Void)?
@@ -309,6 +312,12 @@ struct MapLibreBaseMap: UIViewRepresentable {
                               direction: map.direction, animated: true)
             }
         }
+        if coordinator.lastUserRecenterRevision != userRecenterRevision {
+            coordinator.lastUserRecenterRevision = userRecenterRevision
+            if let target = userRecenterCoordinate {
+                map.setCenter(target, zoomLevel: 15.5, direction: 0, animated: true)
+            }
+        }
     }
 
     /// Builds the MapLibre route surface directly from the app's existing route model.
@@ -363,6 +372,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
         private var pins: [MapLibrePin] = []
         private var styleLoaded = false
         var lastCameraRevision = -1
+        var lastUserRecenterRevision = 0
         var onMapTap: ((CLLocationCoordinate2D) -> Void)?
         var onPinTap: ((String) -> Void)?
         var onRouteTap: ((Int) -> Void)?
@@ -605,10 +615,10 @@ struct MapLibreBaseMap: UIViewRepresentable {
         }
 
         private func markerImage(for pin: MapLibrePin) -> UIImage {
-            let size = CGSize(width: 48, height: 48)
+            let size = CGSize(width: 34, height: 34)
             let renderer = UIGraphicsImageRenderer(size: size)
             return renderer.image { _ in
-                let badge = UIBezierPath(roundedRect: CGRect(x: 3, y: 3, width: 42, height: 42), cornerRadius: 14)
+                let badge = UIBezierPath(roundedRect: CGRect(x: 2, y: 2, width: 30, height: 30), cornerRadius: 10)
                 UIColor.white.setFill()
                 badge.fill()
                 UIColor.black.withAlphaComponent(0.10).setStroke()
@@ -616,35 +626,35 @@ struct MapLibreBaseMap: UIViewRepresentable {
                 badge.stroke()
 
                 if pin.kind == .speedLimit, let value = pin.glyphText {
-                    let signRect = CGRect(x: 9, y: 9, width: 30, height: 30)
+                    let signRect = CGRect(x: 6, y: 6, width: 22, height: 22)
                     UIColor.white.setFill()
                     UIBezierPath(ovalIn: signRect).fill()
                     UIColor(red: 0.86, green: 0.10, blue: 0.14, alpha: 1).setStroke()
                     let ring = UIBezierPath(ovalIn: signRect.insetBy(dx: 1, dy: 1))
-                    ring.lineWidth = 3.5
+                    ring.lineWidth = 2.5
                     ring.stroke()
                     let attrs: [NSAttributedString.Key: Any] = [
-                        .font: UIFont.systemFont(ofSize: value.count > 2 ? 11 : 13, weight: .heavy),
+                        .font: UIFont.systemFont(ofSize: value.count > 2 ? 9 : 11, weight: .heavy),
                         .foregroundColor: UIColor.black
                     ]
                     let text = value as NSString
-                    let rect = text.boundingRect(with: CGSize(width: 26, height: 18), options: .usesLineFragmentOrigin,
+                    let rect = text.boundingRect(with: CGSize(width: 22, height: 14), options: .usesLineFragmentOrigin,
                                                  attributes: attrs, context: nil)
                     text.draw(at: CGPoint(x: (size.width - rect.width) / 2, y: (size.height - rect.height) / 2), withAttributes: attrs)
                 } else if let text = pin.glyphText {
                     let attrs: [NSAttributedString.Key: Any] = [
-                        .font: UIFont.systemFont(ofSize: 23, weight: .bold),
+                        .font: UIFont.systemFont(ofSize: 16, weight: .bold),
                         .foregroundColor: pin.color
                     ]
                     let value = text as NSString
                     let rect = value.boundingRect(with: size, options: .usesLineFragmentOrigin, attributes: attrs, context: nil)
                     value.draw(at: CGPoint(x: (size.width - rect.width) / 2, y: (size.height - rect.height) / 2), withAttributes: attrs)
                 } else {
-                    let configuration = UIImage.SymbolConfiguration(pointSize: 23, weight: .semibold)
+                    let configuration = UIImage.SymbolConfiguration(pointSize: 16, weight: .semibold)
                     let symbol = UIImage(systemName: pin.symbolName, withConfiguration: configuration)
                         ?? UIImage(systemName: "exclamationmark.circle.fill", withConfiguration: configuration)
                     symbol?.withTintColor(pin.color, renderingMode: .alwaysOriginal)
-                        .draw(in: CGRect(x: 10, y: 10, width: 28, height: 28))
+                        .draw(in: CGRect(x: 7, y: 7, width: 20, height: 20))
                 }
             }
         }
