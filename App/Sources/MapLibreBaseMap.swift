@@ -152,7 +152,8 @@ struct MapLibreBaseMap: UIViewRepresentable {
             }
         } else if followsUser, let userCoordinate {
             // Avoid restarting the camera animation on every SwiftUI update.
-            let moved = map.centerCoordinate.distance(to: userCoordinate) > 8
+            let moved = CLLocation(latitude: map.centerCoordinate.latitude, longitude: map.centerCoordinate.longitude)
+                .distance(from: CLLocation(latitude: userCoordinate.latitude, longitude: userCoordinate.longitude)) > 8
             if moved {
                 map.setCenter(userCoordinate, zoomLevel: max(map.zoomLevel, 15),
                               direction: map.direction, animated: true)
