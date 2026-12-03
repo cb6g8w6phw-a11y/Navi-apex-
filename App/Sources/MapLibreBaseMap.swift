@@ -86,6 +86,29 @@ struct MapLibrePin: Identifiable, Hashable {
     }
 }
 
+/// A traffic-coloured section of the selected route, in route order.
+struct MapLibreTrafficSegment: Identifiable, Hashable {
+    let id: String
+    let coordinates: [CLLocationCoordinate2D]
+    let level: Int
+
+    static func == (lhs: MapLibreTrafficSegment, rhs: MapLibreTrafficSegment) -> Bool {
+        lhs.id == rhs.id && lhs.level == rhs.level && lhs.coordinates.count == rhs.coordinates.count &&
+        zip(lhs.coordinates, rhs.coordinates).allSatisfy {
+            abs($0.latitude - $1.latitude) < 0.0000001 && abs($0.longitude - $1.longitude) < 0.0000001
+        }
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+        hasher.combine(level)
+        for point in coordinates {
+            hasher.combine(point.latitude)
+            hasher.combine(point.longitude)
+        }
+    }
+}
+
 /// MapLibre map surface. Route alternatives are drawn first and the selected route is
 /// drawn last, so its higher-contrast casing and green stroke remain visible above them.
 struct MapLibreBaseMap: UIViewRepresentable {
@@ -95,6 +118,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
     var showsUserLocation = true
     var routeCoordinates: [CLLocationCoordinate2D] = []
     var alternativeRoutes: [[CLLocationCoordinate2D]] = []
+    var trafficSegments: [MapLibreTrafficSegment] = []
     var pins: [MapLibrePin] = []
     var followsUser = false
     var userCoordinate: CLLocationCoordinate2D?
@@ -127,6 +151,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
         map.addGestureRecognizer(press)
         map.addGestureRecognizer(tap)
         context.coordinator.setRoutes(selected: routeCoordinates, alternatives: alternativeRoutes)
+        context.coordinator.setTrafficSegments(trafficSegments)
         context.coordinator.setPins(pins)
         return map
     }
@@ -143,6 +168,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
             map.styleURL = style.styleURL
         }
         coordinator.setRoutes(selected: routeCoordinates, alternatives: alternativeRoutes)
+        coordinator.setTrafficSegments(trafficSegments)
         coordinator.setPins(pins)
         if coordinator.lastCameraRevision != cameraRevision {
             coordinator.lastCameraRevision = cameraRevision
@@ -205,6 +231,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
         private var hasSelectedRoute = false
         private let routePrefix = "navi-route"
         private let pinSourceID = "navi-pins-source"
+        private var trafficSegments: [MapLibreTrafficSegment] = []
         private var pins: [MapLibrePin] = []
         private var styleLoaded = false
         var lastCameraRevision = -1
@@ -255,7 +282,44 @@ struct MapLibreBaseMap: UIViewRepresentable {
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
             styleLoaded = true
             installRoutes(in: style)
+            installTraffic(in: style)
             installPins(in: style)
+        }
+
+        func setTrafficSegments(_ next: [MapLibreTrafficSegment]) {
+            guard trafficSegments != next else { return }
+            trafficSegments = next
+            guard styleLoaded, let map, let style = map.style else { return }
+            installTraffic(in: style)
+        }
+
+        private func installTraffic(in style: MLNStyle) {
+            for index in 0..<24 {
+                let suffix = String(index)
+                if let layer = style.layer(withIdentifier: "navi-traffic-\\(suffix)") { style.removeLayer(layer) }
+                if let source = style.source(withIdentifier: "navi-traffic-source-\\(suffix)") { style.removeSource(source) }
+            }
+            for (index, segment) in trafficSegments.prefix(24).enumerated() where segment.coordinates.count > 1 {
+                var coordinates = segment.coordinates
+                let feature = MLNPolylineFeature(coordinates: &coordinates, count: UInt(coordinates.count))
+                let source = MLNShapeSource(
+                    identifier: "navi-traffic-source-\\(index)",
+                    features: [feature],
+                    options: nil
+                )
+                style.addSource(source)
+                let layer = MLNLineStyleLayer(identifier: "navi-traffic-\\(index)", source: source)
+                let color: UIColor = segment.level >= 3
+                    ? UIColor(red: 0.86, green: 0.10, blue: 0.12, alpha: 1)
+                    : (segment.level == 2
+                        ? UIColor(red: 1.0, green: 0.43, blue: 0.04, alpha: 1)
+                        : UIColor(red: 1.0, green: 0.78, blue: 0.08, alpha: 1))
+                layer.lineColor = NSExpression(forConstantValue: color)
+                layer.lineWidth = NSExpression(forConstantValue: 8)
+                layer.lineCap = NSExpression(forConstantValue: "round")
+                layer.lineJoin = NSExpression(forConstantValue: "round")
+                style.addLayer(layer)
+            }
         }
 
         func setPins(_ next: [MapLibrePin]) {

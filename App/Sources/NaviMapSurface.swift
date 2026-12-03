@@ -29,6 +29,27 @@ struct NaviMapSurface: View {
         }
     }
 
+    private var trafficSegments: [MapLibreTrafficSegment] {
+        guard let route = selectedRoute, route.polyline.count > 1, !route.trafficSpans.isEmpty else { return [] }
+        let cumulative = Geo.cumulative(route.polyline)
+        let total = cumulative.last ?? 0
+        return route.trafficSpans.enumerated().compactMap { index, span in
+            guard span.level > 0, span.lengthMeters > 25, span.startMeters < total else { return nil }
+            let slice = Geo.routeSlice(
+                route.polyline,
+                from: span.startMeters,
+                to: min(total, span.startMeters + span.lengthMeters),
+                cumulative: cumulative
+            )
+            guard slice.count > 1 else { return nil }
+            return MapLibreTrafficSegment(
+                id: "\\(route.id.uuidString)-\\(index)",
+                coordinates: slice.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) },
+                level: span.level
+            )
+        }
+    }
+
     private var pins: [MapLibrePin] {
         MapLibrePinAdapter.makePins(
             results: model.visibleResults + model.stopPreviews + model.parkingHits,
@@ -81,6 +102,7 @@ struct NaviMapSurface: View {
                 alternativeRoutes: alternativeRoutes.map { route in
                     route.polyline.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) }
                 },
+                trafficSegments: trafficSegments,
                 pins: pins,
                 followsUser: model.nav?.following ?? false,
                 userCoordinate: model.userLatLng.map {
