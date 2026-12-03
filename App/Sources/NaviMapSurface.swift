@@ -190,8 +190,10 @@ struct NaviMapSurface: View {
 
     /// Changes made by search, selecting a destination or starting navigation move the MapLibre camera.
     private var cameraRevision: Int {
-        model.mapTick
-            &+ (model.selected?.id.hashValue ?? 0)
+        // mapTick also changes after every legacy MapKit region update. It must not
+        // drive MapLibre's camera, or a pan gesture is immediately overwritten by
+        // the compatibility map and can produce an apparent runaway zoom.
+        (model.selected?.id.hashValue ?? 0)
             &+ (model.directions?.destination.id.hashValue ?? 0)
             &+ (model.nav?.destination.id.hashValue ?? 0)
             &+ (model.directions?.selected ?? 0)
