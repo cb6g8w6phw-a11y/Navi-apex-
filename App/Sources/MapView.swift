@@ -1411,7 +1411,7 @@ struct VelaMapView: UIViewRepresentable {
         func mapView(_ map: MKMapView, regionDidChangeAnimated animated: Bool) {
             // Zooming across a layer's limit shows or hides it.
             let z = map.zoomLevel
-            let now = [z >= 11, z >= 14, z >= 11, z >= 9]
+            let now = [z >= 11, z >= 14, z >= 10, z >= 9]
             if now != gates { render(map) }
             loadCameras(map)
             loadWaze(map)
