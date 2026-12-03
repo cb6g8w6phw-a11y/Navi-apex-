@@ -272,7 +272,16 @@ struct MapLibreBaseMap: UIViewRepresentable {
         coordinator.setPins(pins)
         if coordinator.lastCameraRevision != cameraRevision {
             coordinator.lastCameraRevision = cameraRevision
-            if let cameraCenter {
+            // A newly calculated route should be framed from origin to destination.
+            // Use screen padding for the top maneuver/search area and bottom route sheet.
+            if !followsUser, routeCoordinates.count > 1 {
+                map.setVisibleCoordinates(
+                    routeCoordinates,
+                    count: UInt(routeCoordinates.count),
+                    edgePadding: UIEdgeInsets(top: 145, left: 42, bottom: 285, right: 42),
+                    animated: true
+                )
+            } else if let cameraCenter {
                 let moved = CLLocation(latitude: map.centerCoordinate.latitude, longitude: map.centerCoordinate.longitude)
                     .distance(from: CLLocation(latitude: cameraCenter.latitude, longitude: cameraCenter.longitude)) > 10
                 let zoomChanged = abs(map.zoomLevel - cameraZoom) > 0.12
@@ -606,19 +615,21 @@ struct MapLibreBaseMap: UIViewRepresentable {
 
             let circles = MLNCircleStyleLayer(identifier: "navi-pins-circles", source: source)
             circles.circleColor = NSExpression(forKeyPath: "color")
-            circles.circleRadius = NSExpression(forConstantValue: 12)
+            circles.circleRadius = NSExpression(forConstantValue: 15)
             circles.circleStrokeColor = NSExpression(forConstantValue: UIColor.white)
-            circles.circleStrokeWidth = NSExpression(forConstantValue: 2.5)
-            circles.circleOpacity = NSExpression(forConstantValue: 0.98)
+            circles.circleStrokeWidth = NSExpression(forConstantValue: 3)
+            circles.circleOpacity = NSExpression(forConstantValue: 1)
+            circles.circlePitchAlignment = NSExpression(forConstantValue: "map")
             style.addLayer(circles)
 
             let glyphs = MLNSymbolStyleLayer(identifier: "navi-pins-glyphs", source: source)
             glyphs.text = NSExpression(forKeyPath: "glyph")
             glyphs.textRotation = NSExpression(forKeyPath: "heading")
-            glyphs.textFontSize = NSExpression(forConstantValue: 12)
+            glyphs.textFontNames = NSExpression(forConstantValue: ["Open Sans Regular", "Arial Unicode MS Regular"])
+            glyphs.textFontSize = NSExpression(forConstantValue: 14)
             glyphs.textColor = NSExpression(forConstantValue: UIColor.white)
-            glyphs.textHaloColor = NSExpression(forConstantValue: UIColor.black.withAlphaComponent(0.15))
-            glyphs.textHaloWidth = NSExpression(forConstantValue: 0.5)
+            glyphs.textHaloColor = NSExpression(forConstantValue: UIColor.black)
+            glyphs.textHaloWidth = NSExpression(forConstantValue: 1.4)
             glyphs.textAllowsOverlap = NSExpression(forConstantValue: true)
             glyphs.textIgnoresPlacement = NSExpression(forConstantValue: true)
             style.addLayer(glyphs)
