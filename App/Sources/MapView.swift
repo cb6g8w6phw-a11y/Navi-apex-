@@ -963,10 +963,12 @@ struct VelaMapView: UIViewRepresentable {
                     if shaft.count >= 2 {
                         let tip = shaft[shaft.count - 1]
                         let prev = Geo.point(along: line, meters: max(a, b - 4), cumulative: cum)
-                        let paint = slip.contains(m.type) ? UIColor(hex: 0xF59E0B) : UIColor(hex: 0x0F766E)
-                        addMove(shaft, LineStyle(color: .black, width: 17, alpha: 0.35, relative: 0.85))
-                        addMove(shaft, LineStyle(color: paint, width: 15, relative: 0.72))
-                        addMove(shaft, LineStyle(color: .white, width: 9, relative: 0.42))
+                        // A restrained gold maneuver highlight: keep it narrow so it reads
+                        // as route guidance, not a row of oversized orange incident markers.
+                        let paint = UIColor(hex: 0xD6AD62)
+                        addMove(shaft, LineStyle(color: .black, width: 9, alpha: 0.22, relative: 0.85))
+                        addMove(shaft, LineStyle(color: paint, width: 7, relative: 0.72))
+                        addMove(shaft, LineStyle(color: UIColor.white.withAlphaComponent(0.82), width: 3.5, relative: 0.42))
                         let head = KiteAnnotation(layer: .turnHead, id: "turn-head", coordinate: coord(tip))
                         head.icon = "turn-head"
                         head.bearing = Geo.bearing(prev, tip)
