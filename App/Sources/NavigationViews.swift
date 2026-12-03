@@ -266,12 +266,7 @@ struct NavigationOverlay: View {
                 .transition(.move(edge: .top).combined(with: .opacity))
         }
         if let zone = nav.averageZoneAhead {
-            let limit: String
-            if let value = zone.limitKmh {
-                limit = "Limit " + String(Int(value.rounded())) + " km/h"
-            } else {
-                limit = ""
-            }
+            let limit = zone.limitKmh.map { "Limit " + String(Int($0.rounded())) + " km/h" } ?? ""
             TopPing(icon: "speedometer", tint: Color(hex: 0xDC2626),
                     title: "Odcinkowy pomiar za " + Fmt.distance(zone.meters), detail: limit)
                 .transition(.move(edge: .top).combined(with: .opacity))
