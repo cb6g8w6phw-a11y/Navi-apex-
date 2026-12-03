@@ -34,7 +34,7 @@ enum NaviMapStyle: String, CaseIterable, Identifiable {
 struct MapLibrePin: Identifiable, Hashable {
     enum Kind: String {
         case result, selected, saved, wazePolice, wazeAccident, wazeHazard, wazeTraffic
-        case camera, speedCamera, plateCamera, watchCamera, roadwork, closure, fuel
+        case camera, speedCamera, plateCamera, watchCamera, roadwork, closure, fuel, signal
     }
 
     let id: String
@@ -68,6 +68,7 @@ struct MapLibrePin: Identifiable, Hashable {
         case .speedCamera: return "50"
         case .plateCamera: return "L"
         case .watchCamera: return "C"
+        case .signal: return "T"
         case .roadwork: return "⚒"
         case .closure: return "×"
         case .fuel: return "€"
@@ -86,6 +87,7 @@ struct MapLibrePin: Identifiable, Hashable {
         case .camera, .speedCamera: return UIColor(red: 0.45, green: 0.24, blue: 0.68, alpha: 1)
         case .plateCamera: return UIColor(red: 0.38, green: 0.28, blue: 0.62, alpha: 1)
         case .watchCamera: return UIColor(red: 0.28, green: 0.40, blue: 0.52, alpha: 1)
+        case .signal: return UIColor(red: 0.12, green: 0.45, blue: 0.38, alpha: 1)
         case .fuel: return UIColor(red: 0.05, green: 0.57, blue: 0.37, alpha: 1)
         }
     }
@@ -114,6 +116,30 @@ struct MapLibreTrafficSegment: Identifiable, Hashable {
     }
 }
 
+/// A motorway event line from the live Autobahn feed.
+struct MapLibreRoadLine: Identifiable, Hashable {
+    enum Kind: String { case works, warning, closure }
+    let id: String
+    let coordinates: [CLLocationCoordinate2D]
+    let kind: Kind
+
+    static func == (lhs: MapLibreRoadLine, rhs: MapLibreRoadLine) -> Bool {
+        lhs.id == rhs.id && lhs.kind == rhs.kind && lhs.coordinates.count == rhs.coordinates.count &&
+        zip(lhs.coordinates, rhs.coordinates).allSatisfy {
+            abs($0.latitude - $1.latitude) < 0.0000001 && abs($0.longitude - $1.longitude) < 0.0000001
+        }
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+        hasher.combine(kind.rawValue)
+        for point in coordinates {
+            hasher.combine(point.latitude)
+            hasher.combine(point.longitude)
+        }
+    }
+}
+
 /// MapLibre map surface. Route alternatives are drawn first and the selected route is
 /// drawn last, so its higher-contrast casing and green stroke remain visible above them.
 struct MapLibreBaseMap: UIViewRepresentable {
@@ -124,6 +150,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
     var routeCoordinates: [CLLocationCoordinate2D] = []
     var alternativeRoutes: [[CLLocationCoordinate2D]] = []
     var trafficSegments: [MapLibreTrafficSegment] = []
+    var roadLines: [MapLibreRoadLine] = []
     var pins: [MapLibrePin] = []
     var followsUser = false
     var userCoordinate: CLLocationCoordinate2D?
@@ -159,6 +186,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
         map.addGestureRecognizer(tap)
         context.coordinator.setRoutes(selected: routeCoordinates, alternatives: alternativeRoutes)
         context.coordinator.setTrafficSegments(trafficSegments)
+        context.coordinator.setRoadLines(roadLines)
         context.coordinator.setPins(pins)
         return map
     }
@@ -177,6 +205,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
         }
         coordinator.setRoutes(selected: routeCoordinates, alternatives: alternativeRoutes)
         coordinator.setTrafficSegments(trafficSegments)
+        coordinator.setRoadLines(roadLines)
         coordinator.setPins(pins)
         if coordinator.lastCameraRevision != cameraRevision {
             coordinator.lastCameraRevision = cameraRevision
@@ -240,6 +269,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
         private let routePrefix = "navi-route"
         private let pinSourceID = "navi-pins-source"
         private var trafficSegments: [MapLibreTrafficSegment] = []
+        private var roadLines: [MapLibreRoadLine] = []
         private var pins: [MapLibrePin] = []
         private var styleLoaded = false
         var lastCameraRevision = -1
@@ -298,6 +328,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
             styleLoaded = true
             installRoutes(in: style)
             installTraffic(in: style)
+            installRoadLines(in: style)
             installPins(in: style)
         }
 
@@ -331,6 +362,44 @@ struct MapLibreBaseMap: UIViewRepresentable {
                         : UIColor(red: 1.0, green: 0.78, blue: 0.08, alpha: 1))
                 layer.lineColor = NSExpression(forConstantValue: color)
                 layer.lineWidth = NSExpression(forConstantValue: 8)
+                layer.lineCap = NSExpression(forConstantValue: "round")
+                layer.lineJoin = NSExpression(forConstantValue: "round")
+                style.addLayer(layer)
+            }
+        }
+
+        func setRoadLines(_ next: [MapLibreRoadLine]) {
+            guard roadLines != next else { return }
+            roadLines = next
+            guard styleLoaded, let map, let style = map.style else { return }
+            installRoadLines(in: style)
+        }
+
+        private func installRoadLines(in style: MLNStyle) {
+            for index in 0..<100 {
+                let suffix = String(index)
+                if let layer = style.layer(withIdentifier: "navi-road-event-\\(suffix)") { style.removeLayer(layer) }
+                if let source = style.source(withIdentifier: "navi-road-event-source-\\(suffix)") { style.removeSource(source) }
+            }
+            for (index, event) in roadLines.prefix(100).enumerated() where event.coordinates.count > 1 {
+                var coordinates = event.coordinates
+                let feature = MLNPolylineFeature(coordinates: &coordinates, count: UInt(coordinates.count))
+                let source = MLNShapeSource(
+                    identifier: "navi-road-event-source-\\(index)",
+                    features: [feature],
+                    options: nil
+                )
+                style.addSource(source)
+                let layer = MLNLineStyleLayer(identifier: "navi-road-event-\\(index)", source: source)
+                let color: UIColor
+                switch event.kind {
+                case .closure: color = UIColor(red: 0.78, green: 0.08, blue: 0.12, alpha: 1)
+                case .warning: color = UIColor(red: 0.92, green: 0.22, blue: 0.10, alpha: 1)
+                case .works: color = UIColor(red: 0.98, green: 0.58, blue: 0.04, alpha: 1)
+                }
+                layer.lineColor = NSExpression(forConstantValue: color)
+                layer.lineWidth = NSExpression(forConstantValue: 7)
+                layer.lineOpacity = NSExpression(forConstantValue: 0.94)
                 layer.lineCap = NSExpression(forConstantValue: "round")
                 layer.lineJoin = NSExpression(forConstantValue: "round")
                 style.addLayer(layer)

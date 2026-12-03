@@ -18,6 +18,8 @@ enum MapLibrePinAdapter {
         plateCameras: Bool = true,
         watchCameras: Bool = false,
         roadEvents: [RoadEvent] = [],
+        closures: [UserClosure] = [],
+        signals: [LatLng] = [],
         fuel: [FuelStation] = []
     ) -> [MapLibrePin] {
         var pins: [MapLibrePin] = []
@@ -94,6 +96,15 @@ enum MapLibrePinAdapter {
             case .closure: kind = .closure
             }
             append("road-event:\(event.id)", event.location, kind, event.title)
+        }
+
+        for closure in closures {
+            append("user-closure:\(closure.id)", closure.location, .closure,
+                   closure.mode == "bike" ? "Zamknięta ścieżka" : "Zamknięta droga")
+        }
+
+        for (index, signal) in signals.enumerated() {
+            append("signal:\(index):\(signal.lat):\(signal.lng)", signal, .signal, "Sygnalizacja świetlna")
         }
 
         for station in fuel {

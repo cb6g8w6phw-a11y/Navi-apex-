@@ -50,6 +50,41 @@ struct NaviMapSurface: View {
         }
     }
 
+    private var roadLines: [MapLibreRoadLine] {
+        guard settings.traffic, let map = model.map,
+              RoadEvents.covers(map.centerCoordinate), map.zoomLevel >= 8 else { return [] }
+        let bounds = map.visibleCoordinateBounds
+        func inView(_ point: LatLng) -> Bool {
+            point.lat >= bounds.sw.latitude - 0.15 && point.lat <= bounds.ne.latitude + 0.15 &&
+            point.lng >= bounds.sw.longitude - 0.15 && point.lng <= bounds.ne.longitude + 0.15
+        }
+        return RoadEvents.shared.events
+            .filter { event in inView(event.location) || event.line.contains(where: inView) }
+            .sorted { $0.location.distance(to: LatLng(map.centerCoordinate.latitude, map.centerCoordinate.longitude)) <
+                      $1.location.distance(to: LatLng(map.centerCoordinate.latitude, map.centerCoordinate.longitude)) }
+            .prefix(80)
+            .compactMap { event in
+                guard event.line.count > 1 else { return nil }
+                let kind: MapLibreRoadLine.Kind
+                switch event.kind {
+                case .closure: kind = .closure
+                case .warning: kind = .warning
+                case .roadworks: kind = .works
+                }
+                return MapLibreRoadLine(
+                    id: event.id,
+                    coordinates: event.line.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) },
+                    kind: kind
+                )
+            }
+    }
+
+    private var routeSignals: [LatLng] {
+        guard let route = selectedRoute, route.polyline.count > 1 else { return [] }
+        if let nav = model.nav { return nav.routeSignals }
+        return RoadCache.shared.along(route.polyline).signals
+    }
+
     private var pins: [MapLibrePin] {
         MapLibrePinAdapter.makePins(
             results: model.visibleResults + model.stopPreviews + model.parkingHits,
@@ -65,6 +100,8 @@ struct NaviMapSurface: View {
             plateCameras: settings.plateCameras,
             watchCameras: settings.watchCameras,
             roadEvents: RoadEvents.shared.events,
+            closures: ClosureBoard.shared.items,
+            signals: routeSignals,
             fuel: settings.fuelOn ? FuelPrices.shared.stations : []
         )
     }
@@ -107,6 +144,7 @@ struct NaviMapSurface: View {
                     route.polyline.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) }
                 },
                 trafficSegments: trafficSegments,
+                roadLines: roadLines,
                 pins: pins,
                 followsUser: model.nav?.following ?? false,
                 userCoordinate: model.userLatLng.map {
@@ -122,6 +160,9 @@ struct NaviMapSurface: View {
                         model.wazeInfo = alert
                     } else if id.hasPrefix("road-event:"),
                               let event = RoadEvents.shared.events.first(where: { "road-event:\($0.id)" == id }) {
+                        model.roadInfo = event
+                    } else if id.hasPrefix("user-closure:"),
+                              let event = ClosureBoard.shared.event(id: String(id.dropFirst("user-closure:".count))) {
                         model.roadInfo = event
                     } else if id.hasPrefix("fuel:"),
                               let station = FuelPrices.shared.stations.first(where: { "fuel:\($0.id)" == id }) {
