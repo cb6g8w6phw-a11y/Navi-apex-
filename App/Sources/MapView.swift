@@ -1162,6 +1162,7 @@ struct VelaMapView: UIViewRepresentable {
                 }
                 for id in staleIDs { self.cameras[id] = nil }
                 for c in found { self.cameras[c.id] = c }
+                self.model.mapRoadCameras = Array(self.cameras.values)
                 guard let map else { return }
                 self.render(map)
                 // The map may have moved on while this one was loading.

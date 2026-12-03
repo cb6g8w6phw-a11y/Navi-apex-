@@ -60,6 +60,10 @@ struct NaviMapSurface: View {
             parking: settings.parking,
             waze: liveWaze,
             cameras: highwayCameras,
+            roadCameras: model.mapRoadCameras,
+            speedCameras: settings.speedCameras,
+            plateCameras: settings.plateCameras,
+            watchCameras: settings.watchCameras,
             roadEvents: RoadEvents.shared.events,
             fuel: settings.fuelOn ? FuelPrices.shared.stations : []
         )
@@ -112,6 +116,33 @@ struct NaviMapSurface: View {
                 cameraZoom: initialZoom,
                 cameraDirection: model.map?.camera.heading ?? 0,
                 cameraRevision: cameraRevision,
+                onPinTap: { id in
+                    if id.hasPrefix("waze:"),
+                       let alert = model.wazeLiveAlerts.first(where: { "waze:\($0.id)" == id }) {
+                        model.wazeInfo = alert
+                    } else if id.hasPrefix("road-event:"),
+                              let event = RoadEvents.shared.events.first(where: { "road-event:\($0.id)" == id }) {
+                        model.roadInfo = event
+                    } else if id.hasPrefix("fuel:"),
+                              let station = FuelPrices.shared.stations.first(where: { "fuel:\($0.id)" == id }) {
+                        model.fuelInfo = station
+                    } else if id.hasPrefix("highway-camera:"),
+                              let camera = highwayCameras.first(where: { "highway-camera:\($0.id)" == id }) {
+                        model.notice = "\(camera.title) · \(camera.road)"
+                    } else if id.hasPrefix("road-camera:"),
+                              let camera = model.mapRoadCameras.first(where: { "road-camera:\($0.id)" == id }) {
+                        let detail = camera.kind == .speed
+                            ? "Fotoradar" + (camera.maxspeedKmh.map { " · \(Int($0)) km/h" } ?? "")
+                            : (camera.kind == .plate ? "Czytnik tablic" : "Monitoring")
+                        model.notice = detail + (camera.operatorName.map { " · \($0)" } ?? "")
+                    } else {
+                        let places = model.results + model.stopPreviews + model.parkingHits
+                            + settings.saved + [settings.home, settings.work, settings.parking].compactMap { $0 }
+                        if let place = places.first(where: { "result:\($0.id)" == id || "saved:\($0.id)" == id || "selected:\($0.id)" == id }) {
+                            model.select(place)
+                        }
+                    }
+                },
                 onMapTap: { coordinate in
                     guard model.nav == nil, model.directions == nil else { return }
                     if model.selected != nil {

@@ -13,6 +13,10 @@ enum MapLibrePinAdapter {
         parking: Place? = nil,
         waze: [WazeAlert] = [],
         cameras: [HighwayCamera] = [],
+        roadCameras: [RoadCamera] = [],
+        speedCameras: Bool = true,
+        plateCameras: Bool = true,
+        watchCameras: Bool = false,
         roadEvents: [RoadEvent] = [],
         fuel: [FuelStation] = []
     ) -> [MapLibrePin] {
@@ -59,7 +63,28 @@ enum MapLibrePinAdapter {
 
         for camera in cameras {
             let coordinate = LatLng(camera.lat, camera.lng)
-            append("camera:\(camera.id)", coordinate, .camera, camera.title)
+            append("highway-camera:\(camera.id)", coordinate, .camera, camera.title + " · " + camera.road)
+        }
+
+        for camera in roadCameras {
+            let enabled: Bool
+            let kind: MapLibrePin.Kind
+            let title: String
+            switch camera.kind {
+            case .speed:
+                enabled = speedCameras
+                kind = .speedCamera
+                title = "Fotoradar" + (camera.maxspeedKmh.map { " · \(Int($0)) km/h" } ?? "")
+            case .plate:
+                enabled = plateCameras
+                kind = .plateCamera
+                title = camera.operatorName.map { "Czytnik tablic · \($0)" } ?? "Czytnik tablic"
+            case .watch:
+                enabled = watchCameras
+                kind = .watchCamera
+                title = "Monitoring"
+            }
+            if enabled { append("road-camera:\(camera.id)", camera.location, kind, title) }
         }
 
         for event in roadEvents {

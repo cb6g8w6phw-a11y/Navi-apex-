@@ -34,7 +34,7 @@ enum NaviMapStyle: String, CaseIterable, Identifiable {
 struct MapLibrePin: Identifiable, Hashable {
     enum Kind: String {
         case result, selected, saved, wazePolice, wazeAccident, wazeHazard, wazeTraffic
-        case camera, roadwork, closure, fuel
+        case camera, speedCamera, plateCamera, watchCamera, roadwork, closure, fuel
     }
 
     let id: String
@@ -65,6 +65,9 @@ struct MapLibrePin: Identifiable, Hashable {
         case .wazeHazard: return "⚠"
         case .wazeTraffic: return "≋"
         case .camera: return "⌁"
+        case .speedCamera: return "50"
+        case .plateCamera: return "L"
+        case .watchCamera: return "C"
         case .roadwork: return "⚒"
         case .closure: return "×"
         case .fuel: return "€"
@@ -80,7 +83,9 @@ struct MapLibrePin: Identifiable, Hashable {
         case .wazeAccident, .closure: return UIColor(red: 0.82, green: 0.12, blue: 0.16, alpha: 1)
         case .wazeHazard, .roadwork: return UIColor(red: 0.95, green: 0.55, blue: 0.06, alpha: 1)
         case .wazeTraffic: return UIColor(red: 0.85, green: 0.32, blue: 0.10, alpha: 1)
-        case .camera: return UIColor(red: 0.45, green: 0.24, blue: 0.68, alpha: 1)
+        case .camera, .speedCamera: return UIColor(red: 0.45, green: 0.24, blue: 0.68, alpha: 1)
+        case .plateCamera: return UIColor(red: 0.38, green: 0.28, blue: 0.62, alpha: 1)
+        case .watchCamera: return UIColor(red: 0.28, green: 0.40, blue: 0.52, alpha: 1)
         case .fuel: return UIColor(red: 0.05, green: 0.57, blue: 0.37, alpha: 1)
         }
     }
@@ -129,6 +134,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
     var cameraRevision: Int = 0
     /// Map interaction callbacks; the app can route these into its existing place/report flows.
     var onMapTap: ((CLLocationCoordinate2D) -> Void)?
+    var onPinTap: ((String) -> Void)?
     var onMapLongPress: ((CLLocationCoordinate2D) -> Void)?
     var onCameraChange: ((CLLocationCoordinate2D, Double, CLLocationDirection) -> Void)?
 
@@ -143,6 +149,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
         map.setCenter(initialCenter, zoomLevel: initialZoom, animated: false)
         context.coordinator.map = map
         context.coordinator.onMapTap = onMapTap
+        context.coordinator.onPinTap = onPinTap
         context.coordinator.onMapLongPress = onMapLongPress
         context.coordinator.onCameraChange = onCameraChange
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTap(_:)))
@@ -160,6 +167,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
         let coordinator = context.coordinator
         coordinator.map = map
         coordinator.onMapTap = onMapTap
+        coordinator.onPinTap = onPinTap
         coordinator.onMapLongPress = onMapLongPress
         coordinator.onCameraChange = onCameraChange
         map.showsUserLocation = showsUserLocation
@@ -236,6 +244,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
         private var styleLoaded = false
         var lastCameraRevision = -1
         var onMapTap: ((CLLocationCoordinate2D) -> Void)?
+        var onPinTap: ((String) -> Void)?
         var onMapLongPress: ((CLLocationCoordinate2D) -> Void)?
         var onCameraChange: ((CLLocationCoordinate2D, Double, CLLocationDirection) -> Void)?
 
@@ -245,7 +254,13 @@ struct MapLibreBaseMap: UIViewRepresentable {
 
         @objc func handleTap(_ gesture: UITapGestureRecognizer) {
             guard gesture.state == .ended, let map else { return }
-            onMapTap?(map.convert(gesture.location(in: map), toCoordinateFrom: map))
+            let point = gesture.location(in: map)
+            let hits = map.visibleFeatures(at: point, inStyleLayersWithIdentifiers: ["navi-pins-circles", "navi-pins-glyphs"])
+            if let pin = hits.first, let id = pin.attribute(forKey: "id") as? String {
+                onPinTap?(id)
+                return
+            }
+            onMapTap?(map.convert(point, toCoordinateFrom: map))
         }
 
         @objc func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
