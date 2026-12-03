@@ -207,7 +207,8 @@ struct NaviMapSurface: View {
                 .accessibilityHidden(true)
 
             MapLibreBaseMap(
-                style: dark ? .dark : .liberty,
+                // Keep the road network readable even when the app chrome is in dark mode.
+                style: .liberty,
                 initialCenter: initialCenter,
                 initialZoom: initialZoom,
                 showsUserLocation: model.nav == nil,
