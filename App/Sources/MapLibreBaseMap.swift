@@ -85,7 +85,7 @@ struct MapLibrePin: Identifiable, Hashable {
     }
 
     var imageName: String {
-        "navi-pin-\\(kind.rawValue)" + (glyphText == nil ? "" : "-custom-\\(glyphText!)")
+        "navi-pin-" + kind.rawValue + (glyphText.map { "-custom-" + $0 } ?? "")
     }
 
     var color: UIColor {
