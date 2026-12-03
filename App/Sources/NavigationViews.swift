@@ -265,6 +265,12 @@ struct NavigationOverlay: View {
                 .onTapGesture { withAnimation { nav.acceptDetour() } }
                 .transition(.move(edge: .top).combined(with: .opacity))
         }
+        if let zone = nav.averageZoneAhead {
+            let limit = zone.limitKmh.map { "limit \\(Int($0.rounded())) km/h" } ?? ""
+            TopPing(icon: "speedometer", tint: Color(hex: 0xDC2626),
+                    title: "Odcinkowy pomiar za \\(Fmt.distance(zone.meters))", detail: limit)
+                .transition(.move(edge: .top).combined(with: .opacity))
+        }
         if let cam = nav.cameraAhead {
             let title = cam.kind == .speed ? "Fotoradar" : "Kamera tablic"
             let limit = cam.limitKmh.map { "\(Int($0.rounded())) km/h" } ?? ""

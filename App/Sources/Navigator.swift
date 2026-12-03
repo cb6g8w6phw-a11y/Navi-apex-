@@ -39,6 +39,8 @@ final class Navigator: ObservableObject {
     @Published private(set) var aircraftNear: (aircraft: PoliceAircraft, meters: Double)?
     /** An average speed check the user is driving through, with their average so far. */
     @Published private(set) var averageCheck: AverageCheck?
+    /** A mapped average-speed section on this route, before its entrance. */
+    @Published private(set) var averageZoneAhead: AverageZoneAhead?
     /** Traffic lights on the route, one per junction, drawn on the map like Waze. */
     @Published private(set) var routeSignals: [LatLng] = []
     /** The next light ahead, with an estimated red or green and a speed that meets it. */
@@ -711,6 +713,13 @@ final class Navigator: ObservableObject {
         guard !demoAlerts else { return }
         let at = p.alongMeters
         let inside = zones.firstIndex { at >= $0.startMeters && at <= $0.endMeters }
+        if inside == nil, let next = zones.first(where: { $0.startMeters > at + 20 && $0.startMeters - at <= 5_000 }) {
+            averageZoneAhead = AverageZoneAhead(meters: next.startMeters - at,
+                                                length: next.endMeters - next.startMeters,
+                                                limitKmh: next.kmh ?? route.speedLimit(at: next.startMeters))
+        } else {
+            averageZoneAhead = nil
+        }
         if let entry = zoneEntry, entry.index != inside {
             zoneEntry = nil
             averageCheck = nil
@@ -1445,4 +1454,10 @@ struct AverageCheck: Equatable {
     var limitKmh: Double?
     var averageKmh: Double
     var metersLeft: Double
+}
+
+struct AverageZoneAhead: Equatable {
+    var meters: Double
+    var length: Double
+    var limitKmh: Double?
 }
