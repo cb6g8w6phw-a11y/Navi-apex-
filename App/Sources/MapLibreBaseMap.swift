@@ -494,21 +494,34 @@ struct MapLibreBaseMap: UIViewRepresentable {
         }
 
         private func installTraffic(in style: MLNStyle) {
-            for index in 0..<24 {
+            let active = Array(trafficSegments.prefix(24))
+            // Reuse MapLibre sources/layers between feed refreshes. Removing and recreating
+            // two dozen layers on every traffic tick caused visible stutter while panning.
+            for index in active.count..<24 {
                 let suffix = String(index)
                 if let layer = style.layer(withIdentifier: "navi-traffic-\(suffix)") { style.removeLayer(layer) }
                 if let source = style.source(withIdentifier: "navi-traffic-source-\(suffix)") { style.removeSource(source) }
             }
-            for (index, segment) in trafficSegments.prefix(24).enumerated() where segment.coordinates.count > 1 {
+            for (index, segment) in active.enumerated() where segment.coordinates.count > 1 {
                 var coordinates = segment.coordinates
                 let feature = MLNPolylineFeature(coordinates: &coordinates, count: UInt(coordinates.count))
-                let source = MLNShapeSource(
-                    identifier: "navi-traffic-source-\(index)",
-                    features: [feature],
-                    options: nil
-                )
-                style.addSource(source)
-                let layer = MLNLineStyleLayer(identifier: "navi-traffic-\(index)", source: source)
+                let sourceID = "navi-traffic-source-\(index)"
+                let layerID = "navi-traffic-\(index)"
+                let source: MLNShapeSource
+                if let existing = style.source(withIdentifier: sourceID) as? MLNShapeSource {
+                    existing.shape = feature
+                    source = existing
+                } else {
+                    source = MLNShapeSource(identifier: sourceID, features: [feature], options: nil)
+                    style.addSource(source)
+                }
+                let layer: MLNLineStyleLayer
+                if let existing = style.layer(withIdentifier: layerID) as? MLNLineStyleLayer {
+                    layer = existing
+                } else {
+                    layer = MLNLineStyleLayer(identifier: layerID, source: source)
+                    style.addLayer(layer)
+                }
                 let color: UIColor = segment.level >= 3
                     ? UIColor(red: 0.86, green: 0.10, blue: 0.12, alpha: 1)
                     : (segment.level == 2
@@ -519,7 +532,6 @@ struct MapLibreBaseMap: UIViewRepresentable {
                 layer.lineOpacity = NSExpression(forConstantValue: 0.78)
                 layer.lineCap = NSExpression(forConstantValue: "round")
                 layer.lineJoin = NSExpression(forConstantValue: "round")
-                style.addLayer(layer)
             }
         }
 
@@ -610,21 +622,34 @@ struct MapLibreBaseMap: UIViewRepresentable {
         }
 
         private func installRoadLines(in style: MLNStyle) {
-            for index in 0..<100 {
+            let active = Array(roadLines.prefix(100))
+            // Keep event geometry attached to existing sources. This avoids a burst of
+            // MapLibre style mutations whenever the live road feed refreshes.
+            for index in active.count..<100 {
                 let suffix = String(index)
                 if let layer = style.layer(withIdentifier: "navi-road-event-\(suffix)") { style.removeLayer(layer) }
                 if let source = style.source(withIdentifier: "navi-road-event-source-\(suffix)") { style.removeSource(source) }
             }
-            for (index, event) in roadLines.prefix(100).enumerated() where event.coordinates.count > 1 {
+            for (index, event) in active.enumerated() where event.coordinates.count > 1 {
                 var coordinates = event.coordinates
                 let feature = MLNPolylineFeature(coordinates: &coordinates, count: UInt(coordinates.count))
-                let source = MLNShapeSource(
-                    identifier: "navi-road-event-source-\(index)",
-                    features: [feature],
-                    options: nil
-                )
-                style.addSource(source)
-                let layer = MLNLineStyleLayer(identifier: "navi-road-event-\(index)", source: source)
+                let sourceID = "navi-road-event-source-\(index)"
+                let layerID = "navi-road-event-\(index)"
+                let source: MLNShapeSource
+                if let existing = style.source(withIdentifier: sourceID) as? MLNShapeSource {
+                    existing.shape = feature
+                    source = existing
+                } else {
+                    source = MLNShapeSource(identifier: sourceID, features: [feature], options: nil)
+                    style.addSource(source)
+                }
+                let layer: MLNLineStyleLayer
+                if let existing = style.layer(withIdentifier: layerID) as? MLNLineStyleLayer {
+                    layer = existing
+                } else {
+                    layer = MLNLineStyleLayer(identifier: layerID, source: source)
+                    style.addLayer(layer)
+                }
                 let color: UIColor
                 switch event.kind {
                 case .closure: color = UIColor(red: 0.78, green: 0.08, blue: 0.12, alpha: 1)
@@ -637,7 +662,6 @@ struct MapLibreBaseMap: UIViewRepresentable {
                 layer.lineOpacity = NSExpression(forConstantValue: 0.94)
                 layer.lineCap = NSExpression(forConstantValue: "round")
                 layer.lineJoin = NSExpression(forConstantValue: "round")
-                style.addLayer(layer)
             }
         }
 
