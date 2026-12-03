@@ -328,7 +328,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
-    final class Coordinator: NSObject, MLNMapViewDelegate {
+    final class Coordinator: NSObject, MLNMapViewDelegate, UIGestureRecognizerDelegate {
         weak var map: MLNMapView?
         private var routes: [[CLLocationCoordinate2D]] = []
         private var hasSelectedRoute = false
@@ -603,7 +603,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
 
             let glyphs = MLNSymbolStyleLayer(identifier: "navi-pins-glyphs", source: source)
             glyphs.text = NSExpression(forKeyPath: "glyph")
-            glyphs.textRotate = NSExpression(forKeyPath: "heading")
+            glyphs.textRotation = NSExpression(forKeyPath: "heading")
             glyphs.textFontSize = NSExpression(forConstantValue: 12)
             glyphs.textColor = NSExpression(forConstantValue: UIColor.white)
             glyphs.textHaloColor = NSExpression(forConstantValue: UIColor.black.withAlphaComponent(0.15))

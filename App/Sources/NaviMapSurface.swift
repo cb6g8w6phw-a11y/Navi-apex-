@@ -231,6 +231,14 @@ struct NaviMapSurface: View {
                 cameraZoom: initialZoom,
                 cameraDirection: model.nav?.progress?.routeBearing ?? model.map?.camera.heading ?? 0,
                 cameraRevision: cameraRevision,
+                onMapTap: { coordinate in
+                    guard model.nav == nil, model.directions == nil else { return }
+                    if model.selected != nil {
+                        model.closePlace()
+                    } else {
+                        model.dropPin(at: LatLng(coordinate.latitude, coordinate.longitude))
+                    }
+                },
                 onPinTap: { id in
                     if id.hasPrefix("waze:"),
                        let alert = (model.wazeLiveAlerts + (model.nav?.liveAlerts ?? []))
@@ -264,14 +272,6 @@ struct NaviMapSurface: View {
                         if let place = places.first(where: { "result:\($0.id)" == id || "saved:\($0.id)" == id || "selected:\($0.id)" == id }) {
                             model.select(place)
                         }
-                    }
-                },
-                onMapTap: { coordinate in
-                    guard model.nav == nil, model.directions == nil else { return }
-                    if model.selected != nil {
-                        model.closePlace()
-                    } else {
-                        model.dropPin(at: LatLng(coordinate.latitude, coordinate.longitude))
                     }
                 },
                 onMapLongPress: { coordinate in
