@@ -305,14 +305,18 @@ struct MapLibreBaseMap: UIViewRepresentable {
                               direction: cameraDirection, animated: true)
             }
         } else if followsUser, let userCoordinate, cameraCenter == nil {
-            // Only use the raw GPS point when there is no route-camera target.
+            // Keep the live vehicle position locked to the centre at a proper driving zoom.
             let moved = CLLocation(latitude: map.centerCoordinate.latitude, longitude: map.centerCoordinate.longitude)
-                .distance(from: CLLocation(latitude: userCoordinate.latitude, longitude: userCoordinate.longitude)) > 8
-            if moved {
-                map.setCenter(userCoordinate, zoomLevel: max(map.zoomLevel, 15),
-                              direction: map.direction, animated: true)
+                .distance(from: CLLocation(latitude: userCoordinate.latitude, longitude: userCoordinate.longitude)) > 2
+            if moved || !coordinator.lastFollowingUser {
+                map.setCenter(userCoordinate, zoomLevel: 17.2,
+                              direction: cameraDirection, animated: !coordinator.lastFollowingUser)
+            } else if abs(map.zoomLevel - 17.2) > 0.35 {
+                map.setCenter(userCoordinate, zoomLevel: 17.2,
+                              direction: cameraDirection, animated: true)
             }
         }
+        coordinator.lastFollowingUser = followsUser
         if coordinator.lastUserRecenterRevision != userRecenterRevision {
             coordinator.lastUserRecenterRevision = userRecenterRevision
             if let target = userRecenterCoordinate {
@@ -373,6 +377,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
         private var pins: [MapLibrePin] = []
         private var styleLoaded = false
         var lastCameraRevision = -1
+        var lastFollowingUser = false
         var lastUserRecenterRevision = 0
         var onMapTap: ((CLLocationCoordinate2D) -> Void)?
         var onPinTap: ((String) -> Void)?
