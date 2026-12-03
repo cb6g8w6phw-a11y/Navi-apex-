@@ -486,7 +486,11 @@ final class AppModel: ObservableObject {
         Task {
             guard let found = await Photon.reverse(point), selected?.id == pin.id else { return }
             var p = pin
-            p.address = [found.name, found.address].compactMap { $0 }.joined(separator: ", ")
+            p.name = found.name
+            p.category = found.category
+            p.address = found.address
+            p.phone = found.phone
+            p.website = found.website
             selected = p
         }
     }
