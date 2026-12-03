@@ -156,6 +156,9 @@ final class AppModel: ObservableObject {
     @Published var mapTick = 0
     /** Explicit camera command; unlike mapTick, this changes only for user-requested framing. */
     @Published var cameraCommandRevision = 0
+    /// A separate, explicit MapLibre recenter command; never infer this from the hidden MapKit viewport.
+    @Published var userRecenterCoordinate: LatLng?
+    @Published var userRecenterRevision = 0
     private var pendingCenterOnUser = false
     /** Which way the map faces, for the compass button. */
     @Published var mapHeading: Double = 0
@@ -816,10 +819,10 @@ final class AppModel: ObservableObject {
     }
 
     private func locationChanged(_ loc: CLLocation) {
-        if pendingCenterOnUser, let map {
+        if pendingCenterOnUser {
             pendingCenterOnUser = false
-            map.show(MKMapView.rect(around: loc.coordinate, meters: 1200),
-                     padding: UIEdgeInsets(top: 0, left: sideInset, bottom: 0, right: 0), animated: true)
+            userRecenterCoordinate = LatLng(loc.coordinate.latitude, loc.coordinate.longitude)
+            userRecenterRevision += 1
             cameraCommandRevision += 1
         }
         watchPump(loc)
@@ -879,15 +882,25 @@ final class AppModel: ObservableObject {
     // MARK: Map
 
     func centerOnUser() {
-        guard let map else { return }
-        guard let loc = location.last ?? map.userLocation.location else {
+        guard map != nil else { return }
+        let loc = location.last ?? map?.userLocation.location
+        guard let loc else {
             pendingCenterOnUser = true
             if location.denied { LocationService.openSettings() } else { location.start() }
             return
         }
+        let age = Date().timeIntervalSince(loc.timestamp)
+        // Do not fly to an old cached GPS fix; wait for a fresh, accurate reading instead.
+        guard age >= -2, age <= 25, loc.horizontalAccuracy >= 0, loc.horizontalAccuracy <= 100 else {
+            pendingCenterOnUser = true
+            location.start()
+            return
+        }
         pendingCenterOnUser = false
-        map.show(MKMapView.rect(around: loc.coordinate, meters: 1200),
-                 padding: UIEdgeInsets(top: 0, left: sideInset, bottom: 0, right: 0), animated: true)
+        userRecenterCoordinate = LatLng(loc.coordinate.latitude, loc.coordinate.longitude)
+        userRecenterRevision += 1
+        map?.show(MKMapView.rect(around: loc.coordinate, meters: 900),
+                  padding: UIEdgeInsets(top: 0, left: sideInset, bottom: 0, right: 0), animated: true)
         cameraCommandRevision += 1
     }
 
