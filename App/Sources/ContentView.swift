@@ -254,11 +254,18 @@ struct ModeMapSwitch: View {
                     }
                     .frame(maxWidth: .infinity)
                     .frame(height: 44)
-                    .foregroundColor(on ? .white : .primary)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(on ? Color(hex: tint(m)) : Color(uiColor: .secondarySystemBackground)))
+                    .foregroundColor(.primary)
+                    .background {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(.ultraThinMaterial)
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .fill(Color(hex: tint(m)).opacity(on ? 0.13 : 0.035))
+                            }
+                    }
                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(on ? Color.white.opacity(0.28) : Color.primary.opacity(0.08), lineWidth: 1))
+                        .strokeBorder(Color(hex: tint(m)).opacity(on ? 0.48 : 0.12), lineWidth: on ? 1.4 : 0.8))
+                    .shadow(color: Color.black.opacity(on ? 0.08 : 0.035), radius: on ? 8 : 4, x: 0, y: 3)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(title(m))
