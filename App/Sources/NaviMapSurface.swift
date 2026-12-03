@@ -235,6 +235,10 @@ struct NaviMapSurface: View {
                 cameraZoom: initialZoom,
                 cameraDirection: model.nav?.progress?.routeBearing ?? model.map?.camera.heading ?? 0,
                 cameraRevision: cameraRevision,
+                userRecenterCoordinate: model.userRecenterCoordinate.map {
+                    CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng)
+                },
+                userRecenterRevision: model.userRecenterRevision,
                 onMapTap: { coordinate in
                     guard model.nav == nil, model.directions == nil else { return }
                     if model.selected != nil {
