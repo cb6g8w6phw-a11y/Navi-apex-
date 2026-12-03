@@ -61,7 +61,14 @@ enum MapLibrePinAdapter {
             switch alert.kind {
             case .police: kind = .wazePolice
             case .accident: kind = .wazeAccident
-            case .hazard, .weather, .roadworks: kind = .wazeHazard
+            case .hazard:
+                let subtype = alert.subtype.uppercased()
+                if subtype.contains("CAR_STOPPED") { kind = .wazeVehicle }
+                else if subtype.contains("WEATHER") || subtype.contains("FOG") || subtype.contains("SNOW") { kind = .wazeWeather }
+                else if subtype.contains("CONSTRUCTION") || subtype.contains("ROADWORK") { kind = .roadwork }
+                else { kind = .wazeHazard }
+            case .weather: kind = .wazeWeather
+            case .roadworks: kind = .roadwork
             case .closure: kind = .closure
             case .jam: kind = .wazeTraffic
             }
@@ -97,7 +104,8 @@ enum MapLibrePinAdapter {
         for event in roadEvents {
             let kind: MapLibrePin.Kind
             switch event.kind {
-            case .roadworks, .warning: kind = .roadwork
+            case .roadworks: kind = .roadwork
+            case .warning: kind = .wazeHazard
             case .closure: kind = .closure
             }
             append("road-event:\(event.id)", event.location, kind, event.title)
