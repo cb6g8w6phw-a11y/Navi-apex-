@@ -535,7 +535,7 @@ struct TripBody: View {
                 Text(lead.uppercased())
                     .font(.system(size: 10, weight: .heavy, design: .rounded))
                     .tracking(0.8)
-                    .foregroundColor(Color(hex: 0x16A36A))
+                    .foregroundColor(Vela.accentText(scheme))
                 Text(r.summary.map { "Przez \($0)" } ?? "Najlepszy wariant")
                     .font(.system(size: 18, weight: .bold))
                     .lineLimit(1)
@@ -578,12 +578,12 @@ struct TripBody: View {
                     Label("POGODA NA TRASIE", systemImage: "cloud.sun.fill")
                         .font(.system(size: 10, weight: .heavy))
                         .tracking(0.8)
-                        .foregroundColor(Color(hex: 0xD99428))
+                        .foregroundColor(Vela.accentText(scheme))
                     ForEach(sky, id: \.self) { line in
                         HStack(spacing: 8) {
                             Image(systemName: "location.fill")
                                 .font(.system(size: 10, weight: .bold))
-                                .foregroundColor(Color(hex: 0xD99428))
+                                .foregroundColor(Vela.accentText(scheme))
                             Text(line).font(.system(size: 14, weight: .semibold))
                         }
                     }
@@ -591,7 +591,7 @@ struct TripBody: View {
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(Color(hex: 0xE7A23B).opacity(scheme == .dark ? 0.18 : 0.13)))
+                    .fill(Vela.chip(scheme)))
             }
             if let n = lightsOnRoute {
                 Text(n == 0 ? "Na tej trasie nie ma świateł w mapie." : "Na trasie \(n) świateł. Pokażą się w trakcie jazdy.")
