@@ -384,38 +384,34 @@ struct RouteChips: View {
     let picked: Route
 
     var body: some View {
-        let best = state.current.map(\.durationSeconds).min() ?? picked.durationSeconds
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(Array(state.current.enumerated()), id: \.element.id) { i, r in
-                    let on = r.id == picked.id
-                    let good = r.durationSeconds <= best + 45
-                    let fill = on ? (good ? Color(hex: 0x16A34A) : Color(hex: 0xDC2626))
-                        : (good ? Color(hex: 0x16A34A).opacity(0.16) : Color(hex: 0xDC2626).opacity(0.14))
-                    let ink = on ? Color.white : (good ? Color(hex: 0x166534) : Color(hex: 0xB91C1C))
-                    Button { model.selectRoute(i) } label: {
-                        Text(label(r))
-                            .font(.system(size: 12, weight: .bold))
-                            .lineLimit(1)
-                            .padding(.horizontal, 8)
-                            .frame(height: 26)
-                            .foregroundColor(ink)
-                            .background(Capsule().fill(fill))
+        VStack(spacing: 8) {
+            ForEach(Array(state.current.enumerated()), id: \.element.id) { i, route in
+                let selected = route.id == picked.id
+                let delta = route.durationSeconds - picked.durationSeconds
+                Button { model.selectRoute(i) } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: selected ? "checkmark.circle.fill" : "arrow.triangle.branch")
+                            .font(.system(size: 19, weight: .semibold))
+                            .foregroundColor(selected ? Color(hex: 0x80DCCB) : Color(hex: 0xAAB8C7)).frame(width: 25)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(route.summary.map { "Przez \($0)" } ?? "Wariant trasy \(i + 1)")
+                                .font(.system(size: 13, weight: .bold)).foregroundColor(Color(hex: 0xF0F4F8)).lineLimit(1)
+                            Text(Fmt.distance(route.distanceMeters)).font(.system(size: 11, weight: .medium)).foregroundColor(Color(hex: 0xAAB8C7))
+                        }
+                        Spacer(minLength: 4)
+                        VStack(alignment: .trailing, spacing: 3) {
+                            Text(Fmt.shortDuration(route.durationSeconds)).font(.system(size: 16, weight: .bold, design: .rounded).monospacedDigit()).foregroundColor(.white)
+                            Text(selected ? "Wybrana" : abs(delta) < 30 ? "Podobny czas" : delta > 0 ? "+\(Fmt.shortDuration(delta))" : "\(Fmt.shortDuration(-delta)) szybciej")
+                                .font(.system(size: 10, weight: .semibold)).foregroundColor(selected ? Color(hex: 0x80DCCB) : Color(hex: 0xAAB8C7))
+                        }
                     }
-                    .buttonStyle(.plain)
+                    .padding(.horizontal, 13).padding(.vertical, 12)
+                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(selected ? Color(hex: 0x203C42) : Color(hex: 0x17212D)))
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(selected ? Color(hex: 0x5BBEAE).opacity(0.7) : Color.white.opacity(0.055), lineWidth: 1))
                 }
+                .buttonStyle(.plain)
             }
         }
-    }
-
-    private func label(_ r: Route) -> String {
-        let via = r.summary.map { " · \($0)" } ?? ""
-        let time = Fmt.shortDuration(r.durationSeconds)
-        let distance = Fmt.distance(r.distanceMeters)
-        if r.id == picked.id { return "\(time) · \(distance)\(via)" }
-        let diff = r.durationSeconds - picked.durationSeconds
-        let mark = abs(diff) < 30 ? "tyle samo" : diff > 0 ? "+\(Fmt.shortDuration(diff))" : "−\(Fmt.shortDuration(-diff))"
-        return "\(mark) · \(distance)\(via)"
     }
 }
 
@@ -431,28 +427,30 @@ struct TripBody: View {
         if let d = model.directions {
             ScrollView {
                 SheetTopMarker()
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 16) {
                     if d.transit {
                         TransitBody(model: model, state: d)
                     } else if let r = d.route {
-                        if !d.transit, d.mode == .drive { DrivePlanBar(model: model) }
+                        if d.mode == .drive { DrivePlanBar(model: model) }
                         summary(r, d)
                         if let url = d.destination.shareURL { shareButton(url) }
-                        if d.current.count > 1 { alternates(d, picked: r) }
-                        Divider()
-                        Text("Kroki").font(.headline)
+                        if d.current.count > 1 {
+                            Text("POZOSTAŁE WARIANTY").font(.system(size: 10, weight: .heavy)).tracking(1).foregroundColor(Color(hex: 0x80DCCB))
+                            alternates(d, picked: r)
+                        }
+                        Text("NAWIGACJA").font(.system(size: 10, weight: .heavy)).tracking(1).foregroundColor(Color(hex: 0x80DCCB))
                         StepsList(route: r)
                     } else if d.loading.contains(d.mode) {
-                        HStack { ProgressView(); Text("Szukam tras…").foregroundColor(.secondary) }
-                            .padding(.vertical, 20)
+                        HStack { ProgressView().tint(Color(hex: 0x75D9C7)); Text("Szukam tras…").foregroundColor(Color(hex: 0xC5D0DC)) }
+                            .padding(18).frame(maxWidth: .infinity, alignment: .leading)
                     } else {
-                        Text(d.errors[d.mode] ?? "Nie znaleziono trasy.").foregroundColor(.secondary).padding(.vertical, 20)
+                        Text(d.errors[d.mode] ?? "Nie znaleziono trasy.").foregroundColor(Color(hex: 0xC5D0DC)).padding(18)
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 80)
+                .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 80)
             }
-            .sheetScroll()
+            .background(Color(hex: 0x0B1119))
+            .foregroundColor(Color(hex: 0xF3F6FA))
             .task(id: d.route?.id) {
                 guard let r = model.directions?.route else { pathNote = nil; sky = []; lightsOnRoute = nil; return }
                 pathNote = await TripExtras.pathNote(line: r.polyline, mode: r.mode)
@@ -528,96 +526,104 @@ struct TripBody: View {
     }
 
     private func summary(_ r: Route, _ d: DirectionsState) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            let best = d.current.map(\.durationSeconds).min() ?? r.durationSeconds
-            let lead = r.durationSeconds <= best + 30 ? (r.trafficSeconds != nil ? "Najszybsza trasa teraz" : "Najlepsza trasa") : "Wolniejsza trasa"
-            VStack(alignment: .leading, spacing: 5) {
-                Text(lead.uppercased())
-                    .font(.system(size: 10, weight: .heavy, design: .rounded))
-                    .tracking(0.8)
-                    .foregroundColor(Vela.accentText(scheme))
-                Text(r.summary.map { "Przez \($0)" } ?? "Najlepszy wariant")
-                    .font(.system(size: 18, weight: .bold))
-                    .lineLimit(1)
-            }
-            .padding(.bottom, 2)
-            HStack(spacing: 0) {
-                metric("clock.fill", Fmt.shortDuration(r.durationSeconds), "Czas")
-                Spacer(minLength: 5)
-                metric("point.topleft.down.to.point.bottomright.curvepath", Fmt.distance(r.distanceMeters), "Dystans")
-                Spacer(minLength: 5)
-                metric("flag.checkered", Fmt.arrival(r.durationSeconds), "Przyjazd")
-            }
-            .padding(14)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Vela.chip(scheme)))
-            if d.current.count > 1 {
-                VStack(alignment: .leading, spacing: 7) {
-                    Text("WYBIERZ TRASĘ")
-                        .font(.system(size: 10, weight: .heavy))
-                        .tracking(0.8)
-                        .foregroundColor(Vela.muted(scheme))
-                    RouteChips(model: model, state: d, picked: r)
-                }
-                .padding(.vertical, 2)
-            }
-            if r.mode == .drive, r.trafficSeconds != nil {
-                Label(r.delayLevel == 0 ? "Ruch lekki" : "\(Fmt.duration(r.durationSeconds - r.typicalSeconds)) wolniej niż zwykle",
-                      systemImage: "car.2.fill")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(delayColor(r))
-            }
-            if r.mode == .drive {
-                RouteWazeSummary(route: r).padding(.top, 2)
-                fuelCard(r)
-            }
-            if let pathNote {
-                Text(pathNote).font(.subheadline).foregroundColor(Vela.muted(scheme))
-            }
-            if !sky.isEmpty {
-                VStack(alignment: .leading, spacing: 9) {
-                    Label("POGODA NA TRASIE", systemImage: "cloud.sun.fill")
-                        .font(.system(size: 10, weight: .heavy))
-                        .tracking(0.8)
-                        .foregroundColor(Vela.accentText(scheme))
-                    ForEach(sky, id: \.self) { line in
-                        HStack(spacing: 8) {
-                            Image(systemName: "location.fill")
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundColor(Vela.accentText(scheme))
-                            Text(line).font(.system(size: 14, weight: .semibold))
-                        }
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 13) {
+                HStack {
+                    Label(r.durationSeconds <= (d.current.map(\.durationSeconds).min() ?? r.durationSeconds) + 30 ? "NAJLEPSZA TRASA" : "WYBRANA TRASA", systemImage: "checkmark.seal.fill")
+                        .font(.system(size: 10, weight: .heavy)).tracking(1).foregroundColor(Color(hex: 0x80DCCB))
+                    Spacer()
+                    if r.mode == .drive, r.trafficSeconds != nil {
+                        Text(r.delayLevel == 0 ? "Płynny ruch" : r.delayLevel == 1 ? "Większy ruch" : "Korek")
+                            .font(.system(size: 10, weight: .bold)).foregroundColor(delayColor(r))
+                            .padding(.horizontal, 9).padding(.vertical, 6).background(Capsule().fill(delayColor(r).opacity(0.14)))
                     }
                 }
-                .padding(14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(Vela.chip(scheme)))
+                HStack(alignment: .lastTextBaseline, spacing: 7) {
+                    Text(Fmt.shortDuration(r.durationSeconds)).font(.system(size: 43, weight: .bold, design: .rounded).monospacedDigit()).tracking(-1.5)
+                    Text("do celu").font(.system(size: 14, weight: .medium)).foregroundColor(Color(hex: 0xAAB8C7))
+                }
+                Text(r.summary.map { "Przez \($0)" } ?? "Najlepszy wariant przejazdu")
+                    .font(.system(size: 14, weight: .semibold)).foregroundColor(Color(hex: 0xD5DFE9)).lineLimit(1)
+                HStack(spacing: 0) {
+                    metric("point.topleft.down.to.point.bottomright.curvepath", Fmt.distance(r.distanceMeters), "Dystans")
+                    Spacer()
+                    metric("flag.checkered", Fmt.arrival(r.durationSeconds), "Przyjazd")
+                }
+                .padding(14).background(RoundedRectangle(cornerRadius: 16).fill(Color(hex: 0x243241)))
+                if !d.reversed {
+                    Button { model.startNavigation() } label: {
+                        HStack(spacing: 9) {
+                            Image(systemName: "location.north.fill")
+                            Text("Rozpocznij nawigację").font(.system(size: 16, weight: .bold))
+                            Spacer()
+                            Image(systemName: "arrow.right")
+                        }
+                        .foregroundColor(Color(hex: 0x071A1B)).padding(.horizontal, 17).frame(height: 52)
+                        .background(RoundedRectangle(cornerRadius: 16).fill(Color(hex: 0x75D9C7)))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(18)
+            .background(RoundedRectangle(cornerRadius: 22).fill(Color(hex: 0x17212D))
+                .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.white.opacity(0.06), lineWidth: 1)))
+
+            if d.current.count > 1 {
+                VStack(alignment: .leading, spacing: 9) {
+                    Text("PORÓWNAJ TRASY").font(.system(size: 10, weight: .heavy)).tracking(1).foregroundColor(Color(hex: 0x80DCCB))
+                    RouteChips(model: model, state: d, picked: r)
+                }
+            }
+            if r.mode == .drive, r.trafficSeconds != nil {
+                Label(r.delayLevel == 0 ? "Ruch bez większych opóźnień" : "\(Fmt.duration(max(0, r.durationSeconds - r.typicalSeconds))) dodatkowo względem zwykłego przejazdu", systemImage: "car.2.fill")
+                    .font(.system(size: 13, weight: .semibold)).foregroundColor(delayColor(r))
+                    .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 16).fill(Color(hex: 0x17212D)))
+            }
+            if r.mode == .drive {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("ZGŁOSZENIA I SYTUACJA NA DRODZE").font(.system(size: 10, weight: .heavy)).tracking(0.8).foregroundColor(Color(hex: 0x80DCCB))
+                    RouteWazeSummary(route: r)
+                }
+                .padding(14).background(RoundedRectangle(cornerRadius: 18).fill(Color(hex: 0x17212D)))
+                fuelCard(r)
+            }
+            if let pathNote { Text(pathNote).font(.subheadline).foregroundColor(Color(hex: 0xC5D0DC)).padding(12) }
+            if !sky.isEmpty {
+                VStack(alignment: .leading, spacing: 9) {
+                    Text("POGODA NA TRASIE").font(.system(size: 10, weight: .heavy)).tracking(1).foregroundColor(Color(hex: 0x80DCCB))
+                    ForEach(sky, id: \.self) { line in
+                        Label(line, systemImage: "cloud.sun.fill").font(.system(size: 13, weight: .semibold)).foregroundColor(Color(hex: 0xE2EAF2))
+                    }
+                }
+                .padding(15).background(RoundedRectangle(cornerRadius: 18).fill(Color(hex: 0x17212D)))
             }
             if let n = lightsOnRoute {
-                Text(n == 0 ? "Na tej trasie nie ma świateł w mapie." : "Na trasie \(n) świateł. Pokażą się w trakcie jazdy.")
-                    .font(.subheadline).foregroundColor(Vela.muted(scheme))
+                Label(n == 0 ? "Na tej trasie nie ma świateł w mapie." : "Na trasie \(n) sygnalizacji świetlnych.", systemImage: "trafficlight")
+                    .font(.subheadline).foregroundColor(Color(hex: 0xC5D0DC))
             }
             if r.mode == .drive {
                 let gates = RouteMind.borderChoices(along: r.polyline)
                 if !gates.isEmpty {
-                    Text(L.t("Przejścia, typowy czas, nie pomiar na żywo", "Übergänge, übliche Wartezeit, nicht live", "Crossings, typical wait, not live"))
-                        .font(.caption).foregroundColor(Vela.muted(scheme))
-                    ForEach(gates, id: \.name) { gate in
-                        HStack {
-                            Text("\(gate.name) · \(gate.waitMin) min").font(.subheadline.weight(.semibold))
-                            Spacer()
-                            Button(L.t("Tędy", "Hierüber", "Via")) {
-                                var p = Place(id: "border:\(gate.name)", name: gate.name, location: gate.location, source: "border")
-                                p.category = L.t("Przejście graniczne", "Grenzübergang", "Border crossing")
-                                model.addStop(p)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("PRZEJŚCIA GRANICZNE · TYPOWE OCZEKIWANIE").font(.system(size: 10, weight: .heavy)).foregroundColor(Color(hex: 0x80DCCB))
+                        ForEach(gates, id: \.name) { gate in
+                            HStack {
+                                Text("\(gate.name) · \(gate.waitMin) min").font(.subheadline.weight(.semibold))
+                                Spacer()
+                                Button("Tędy") {
+                                    var p = Place(id: "border:\(gate.name)", name: gate.name, location: gate.location, source: "border")
+                                    p.category = L.t("Przejście graniczne", "Grenzübergang", "Border crossing")
+                                    model.addStop(p)
+                                }.font(.subheadline.weight(.bold)).tint(Color(hex: 0x80DCCB))
                             }
-                            .font(.subheadline.weight(.bold))
                         }
                     }
+                    .padding(14).background(RoundedRectangle(cornerRadius: 18).fill(Color(hex: 0x17212D)))
                 }
             }
             if let usual = TripExtras.usual(id: d.destination.id) {
-                Text(usual).font(.subheadline).foregroundColor(Vela.muted(scheme))
+                Text(usual).font(.subheadline).foregroundColor(Color(hex: 0xB8C5D2))
             }
             HStack(spacing: 8) {
                 Button {
@@ -629,42 +635,31 @@ struct TripBody: View {
                         findingParking = false
                         if pins.isEmpty {
                             model.notice = L.t("Nie znalazłem parkingu przy celu.", "Keinen Parkplatz am Ziel gefunden.", "No parking near the destination.")
-                        } else {
-                            model.showStopsOnMap(pins)
-                        }
+                        } else { model.showStopsOnMap(pins) }
                     }
                 } label: {
-                    Text(findingParking ? L.t("Szukam parkingu…", "Suche Parkplatz…", "Finding parking…") : L.t("Parking przy celu", "Parkplatz am Ziel", "Parking at the end"))
-                        .font(.system(size: 15, weight: .bold))
-                        .padding(.horizontal, 14).frame(height: 40)
-                        .background(Capsule().fill(Vela.chip(scheme)))
-                }
-                .buttonStyle(.plain)
+                    Label(findingParking ? "Szukam parkingu…" : "Parking przy celu", systemImage: "parkingsign.circle.fill")
+                        .font(.system(size: 13, weight: .bold)).frame(maxWidth: .infinity).frame(height: 44)
+                        .background(RoundedRectangle(cornerRadius: 14).fill(Color(hex: 0x243241)))
+                }.buttonStyle(.plain)
                 if let url = TripExtras.sms(arrive: Date().addingTimeInterval(r.durationSeconds), place: d.destination.name) {
                     Link(destination: url) {
-                        Text(L.t("Wyślij że dojadę", "Ankunft schicken", "Text my arrival"))
-                            .font(.system(size: 15, weight: .bold))
-                            .padding(.horizontal, 14).frame(height: 40)
-                            .background(Capsule().fill(Vela.chip(scheme)))
+                        Label("Wyślij ETA", systemImage: "message.fill").font(.system(size: 13, weight: .bold))
+                            .frame(maxWidth: .infinity).frame(height: 44).background(RoundedRectangle(cornerRadius: 14).fill(Color(hex: 0x243241)))
                     }
                 }
             }
-            .padding(.top, 4)
             ForEach(model.parkingHits.prefix(6)) { spot in
-                Button {
-                    model.addStop(spot)
-                } label: {
+                Button { model.addStop(spot) } label: {
                     HStack {
-                        Image(systemName: "parkingsign")
+                        Image(systemName: "parkingsign.circle.fill").foregroundColor(Color(hex: 0x80DCCB))
                         Text(spot.name).lineLimit(1)
                         Spacer()
-                        if let meters = spot.distanceMeters {
-                            Text(Fmt.distance(meters)).foregroundColor(Vela.muted(scheme))
-                        }
+                        if let meters = spot.distanceMeters { Text(Fmt.distance(meters)).foregroundColor(Color(hex: 0xAAB8C7)) }
                     }
-                    .font(.subheadline.weight(.semibold))
-                }
-                .buttonStyle(.plain)
+                    .font(.subheadline.weight(.semibold)).padding(12)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(Color(hex: 0x17212D)))
+                }.buttonStyle(.plain)
             }
         }
     }
