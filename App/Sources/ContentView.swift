@@ -31,7 +31,7 @@ struct ContentView: View {
         plainMap && settings.fuelOn && model.fuelBest != nil && model.fuelInfo == nil && model.roadInfo == nil
             && (settings.fuelOnReserve || fuelPeek)
     }
-    private var showWeatherBall: Bool { plainMap && settings.weatherOn }
+    private var showWeatherBall: Bool { plainMap && settings.weatherOn && !model.searchActive }
     /** Weather and fuel stand in a column on the left while the search is open or a notice or card is showing. */
     private var columnMode: Bool { model.searchActive || model.topBannerShowing }
     /** Room kept on the left of those cards while the column is there. */
@@ -149,8 +149,9 @@ struct ContentView: View {
                             .padding(.horizontal, 16)
                         }
                     }
-                    .padding(.leading, stripPad)
-                    .padding(.top, 64)
+                    // Keep the road-event details directly beneath the Waze/police status pill.
+                    .padding(.leading, 0)
+                    .padding(.top, 50)
                     .transition(.move(edge: .top).combined(with: .opacity))
                     Spacer()
                 }
