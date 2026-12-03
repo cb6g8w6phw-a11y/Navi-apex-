@@ -402,9 +402,9 @@ struct MapLibreBaseMap: UIViewRepresentable {
             styleLoaded = true
             installRasterOverlays(in: style, satellite: rasterSatellite, terrain: rasterTerrain, radar: rasterRadar, radarKey: rasterKey)
             installAreas(in: style)
-            installRoadLines(in: style)
-            installTraffic(in: style)
             installRoutes(in: style)
+            installTraffic(in: style)
+            installRoadLines(in: style)
             installPins(in: style)
         }
 
@@ -489,9 +489,9 @@ struct MapLibreBaseMap: UIViewRepresentable {
             guard styleLoaded, let map, let style = map.style else { return }
             installRasterOverlays(in: style, satellite: satellite, terrain: terrain, radar: radar, radarKey: radarKey)
             installAreas(in: style)
-            installRoadLines(in: style)
-            installTraffic(in: style)
             installRoutes(in: style)
+            installTraffic(in: style)
+            installRoadLines(in: style)
             installPins(in: style)
         }
 

@@ -228,7 +228,8 @@ struct NaviMapSurface: View {
                 cameraRevision: cameraRevision,
                 onPinTap: { id in
                     if id.hasPrefix("waze:"),
-                       let alert = model.wazeLiveAlerts.first(where: { "waze:\($0.id)" == id }) {
+                       let alert = (model.wazeLiveAlerts + (model.nav?.liveAlerts ?? []))
+                        .first(where: { "waze:\($0.id)" == id }) {
                         model.wazeInfo = alert
                     } else if id.hasPrefix("road-event:"),
                               let event = RoadEvents.shared.events.first(where: { "road-event:\($0.id)" == id }) {
@@ -248,9 +249,13 @@ struct NaviMapSurface: View {
                             ? "Fotoradar" + (camera.maxspeedKmh.map { " · \(Int($0)) km/h" } ?? "")
                             : (camera.kind == .plate ? "Czytnik tablic" : "Monitoring")
                         model.notice = detail + (camera.operatorName.map { " · \($0)" } ?? "")
+                    } else if id.hasPrefix("signal:") || id.hasPrefix("speed-limit:") {
+                        model.notice = pins.first(where: { $0.id == id })?.title
                     } else {
                         let places = model.results + model.stopPreviews + model.parkingHits
-                            + settings.saved + [settings.home, settings.work, settings.parking].compactMap { $0 }
+                            + settings.saved + [settings.home, settings.work, settings.parking,
+                                                model.selected, model.directions?.destination,
+                                                model.nav?.destination].compactMap { $0 }
                         if let place = places.first(where: { "result:\($0.id)" == id || "saved:\($0.id)" == id || "selected:\($0.id)" == id }) {
                             model.select(place)
                         }

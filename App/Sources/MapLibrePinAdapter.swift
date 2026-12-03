@@ -119,7 +119,7 @@ enum MapLibrePinAdapter {
 
         if route.count > 1 {
             var lastLimit: Double?
-            for limit in speedLimits.sorted(by: { $0.startMeters < $1.startMeters }) {
+            for limit in speedLimits.sorted(by: { $0.startMeters < $1.startMeters }).prefix(20) {
                 guard let kmh = limit.kmh, kmh > 0 else { continue }
                 if let lastLimit, abs(lastLimit - kmh) < 0.1 { continue }
                 lastLimit = kmh
@@ -134,7 +134,7 @@ enum MapLibrePinAdapter {
             }
         }
 
-        for (index, signal) in signals.enumerated() {
+        for (index, signal) in signals.prefix(80).enumerated() {
             append("signal:\(index):\(signal.lat):\(signal.lng)", signal, .signal, "Sygnalizacja świetlna")
         }
 
