@@ -431,7 +431,6 @@ struct TripBody: View {
                     if d.transit {
                         TransitBody(model: model, state: d)
                     } else if let r = d.route {
-                        if d.mode == .drive { DrivePlanBar(model: model) }
                         summary(r, d)
                         if let url = d.destination.shareURL { shareButton(url) }
                         if d.current.count > 1 {

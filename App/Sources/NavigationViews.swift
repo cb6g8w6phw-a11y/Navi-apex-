@@ -252,6 +252,8 @@ struct NavigationOverlay: View {
             }
             .kiteType()
         }
+        // Keep the live driving HUD, its controls and navigation sheets in the same premium dark theme.
+        .environment(\.colorScheme, .dark)
     }
 
     /** Fotoradar, policja i roboty: cienki pasek nad skrętem, nie duża karta. */
