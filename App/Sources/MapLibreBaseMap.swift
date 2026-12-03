@@ -649,19 +649,42 @@ struct MapLibreBaseMap: UIViewRepresentable {
         private func markerImage(for pin: MapLibrePin) -> UIImage {
             let compact = pin.kind == .signal || pin.kind == .plateCamera
             let isWazeReport = pin.id.hasPrefix("waze:")
-            let side: CGFloat = isWazeReport ? 42 : (compact ? 26 : 34)
+            // Waze reports use a round, white-rimmed map pin with a small pointer.
+            // Keep the pointer tip at the image centre because MapLibre anchors icons centrally.
+            let side: CGFloat = isWazeReport ? 48 : (compact ? 26 : 34)
             let inset: CGFloat = 2
-            let badgeSide: CGFloat = isWazeReport ? 38 : (compact ? 22 : 30)
+            let badgeSide: CGFloat = isWazeReport ? 40 : (compact ? 22 : 30)
             let size = CGSize(width: side, height: side)
             let renderer = UIGraphicsImageRenderer(size: size)
             return renderer.image { _ in
-                let badge = UIBezierPath(roundedRect: CGRect(x: inset, y: inset, width: badgeSide, height: badgeSide),
-                                         cornerRadius: compact ? 7 : 10)
-                UIColor.white.setFill()
-                badge.fill()
-                UIColor.black.withAlphaComponent(0.10).setStroke()
-                badge.lineWidth = 1
-                badge.stroke()
+                if isWazeReport {
+                    let center = CGPoint(x: side / 2, y: 20)
+                    let diameter: CGFloat = 39
+                    let circleRect = CGRect(x: center.x - diameter / 2, y: center.y - diameter / 2,
+                                            width: diameter, height: diameter)
+                    let pointer = UIBezierPath()
+                    pointer.move(to: CGPoint(x: center.x - 9, y: 32))
+                    pointer.addLine(to: CGPoint(x: center.x, y: 47))
+                    pointer.addLine(to: CGPoint(x: center.x + 9, y: 32))
+                    pointer.close()
+                    UIColor.white.setFill()
+                    pointer.fill()
+                    UIBezierPath(ovalIn: circleRect).fill()
+                    pin.color.setFill()
+                    UIBezierPath(ovalIn: circleRect.insetBy(dx: 3, dy: 3)).fill()
+                    UIColor.white.setStroke()
+                    let rim = UIBezierPath(ovalIn: circleRect.insetBy(dx: 1.5, dy: 1.5))
+                    rim.lineWidth = 3
+                    rim.stroke()
+                } else {
+                    let badge = UIBezierPath(roundedRect: CGRect(x: inset, y: inset, width: badgeSide, height: badgeSide),
+                                             cornerRadius: compact ? 7 : 10)
+                    UIColor.white.setFill()
+                    badge.fill()
+                    UIColor.black.withAlphaComponent(0.10).setStroke()
+                    badge.lineWidth = 1
+                    badge.stroke()
+                }
 
                 if pin.kind == .speedLimit, let value = pin.glyphText {
                     let signRect = CGRect(x: 6, y: 6, width: 22, height: 22)
@@ -683,7 +706,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
                     // Waze report pictograms use Apple's full-colour emoji font; this avoids
                     // missing SF Symbols silently becoming the same generic warning icon.
                     let glyphFont = isWazeReport
-                        ? (UIFont(name: "AppleColorEmoji", size: 23) ?? UIFont.systemFont(ofSize: 21))
+                        ? (UIFont(name: "AppleColorEmoji", size: 22) ?? UIFont.systemFont(ofSize: 20))
                         : UIFont.systemFont(ofSize: 16, weight: .bold)
                     let attrs: [NSAttributedString.Key: Any] = [
                         .font: glyphFont,
@@ -691,7 +714,9 @@ struct MapLibreBaseMap: UIViewRepresentable {
                     ]
                     let value = text as NSString
                     let rect = value.boundingRect(with: size, options: .usesLineFragmentOrigin, attributes: attrs, context: nil)
-                    let origin = CGPoint(x: (size.width - rect.width) / 2, y: (size.height - rect.height) / 2 - (isWazeReport ? 1 : 0))
+                    let origin = isWazeReport
+                        ? CGPoint(x: (size.width - rect.width) / 2, y: 20 - rect.height / 2)
+                        : CGPoint(x: (size.width - rect.width) / 2, y: (size.height - rect.height) / 2)
                     value.draw(at: origin, withAttributes: attrs)
                 } else {
                     let symbolSize: CGFloat = compact ? 13 : 16
