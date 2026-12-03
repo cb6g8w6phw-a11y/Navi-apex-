@@ -715,7 +715,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
                 if pin.kind == .speedCamera {
                     // Use the dedicated camera artwork. A missing SF Symbol must never
                     // turn a speed camera into the generic blue exclamation mark.
-                    MapIcons.speedCamera().draw(in: CGRect(x: 8, y: 8, width: 18, height: 18))
+                    MapIcons.speedCamera().draw(in: CGRect(x: 6, y: 6, width: 22, height: 22))
                 } else if pin.kind == .speedLimit, let value = pin.glyphText {
                     let signRect = CGRect(x: 6, y: 6, width: 22, height: 22)
                     UIColor.white.setFill()
@@ -753,8 +753,9 @@ struct MapLibreBaseMap: UIViewRepresentable {
                     let symbolSide: CGFloat = compact ? 16 : 20
                     let symbolOrigin: CGFloat = compact ? 5 : 7
                     let configuration = UIImage.SymbolConfiguration(pointSize: symbolSize, weight: .semibold)
+                    // Unknown symbols get a neutral location glyph, never a false hazard marker.
                     let symbol = UIImage(systemName: pin.symbolName, withConfiguration: configuration)
-                        ?? UIImage(systemName: "exclamationmark.circle.fill", withConfiguration: configuration)
+                        ?? UIImage(systemName: "mappin.circle.fill", withConfiguration: configuration)
                     symbol?.withTintColor(pin.color, renderingMode: .alwaysOriginal)
                         .draw(in: CGRect(x: symbolOrigin, y: symbolOrigin, width: symbolSide, height: symbolSide))
                 }
