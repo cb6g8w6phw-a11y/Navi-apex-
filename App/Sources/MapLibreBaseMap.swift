@@ -302,7 +302,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
                 }
             } else if followsUser, let userCoordinate {
                 map.setCenter(userCoordinate, zoomLevel: max(map.zoomLevel, 15),
-                              direction: map.direction, animated: true)
+                              direction: cameraDirection, animated: true)
             }
         } else if followsUser, let userCoordinate, cameraCenter == nil {
             // Only use the raw GPS point when there is no route-camera target.
@@ -616,10 +616,15 @@ struct MapLibreBaseMap: UIViewRepresentable {
         }
 
         private func markerImage(for pin: MapLibrePin) -> UIImage {
-            let size = CGSize(width: 34, height: 34)
+            let compact = pin.kind == .signal || pin.kind == .plateCamera
+            let side: CGFloat = compact ? 26 : 34
+            let inset: CGFloat = compact ? 2 : 2
+            let badgeSide: CGFloat = compact ? 22 : 30
+            let size = CGSize(width: side, height: side)
             let renderer = UIGraphicsImageRenderer(size: size)
             return renderer.image { _ in
-                let badge = UIBezierPath(roundedRect: CGRect(x: 2, y: 2, width: 30, height: 30), cornerRadius: 10)
+                let badge = UIBezierPath(roundedRect: CGRect(x: inset, y: inset, width: badgeSide, height: badgeSide),
+                                         cornerRadius: compact ? 7 : 10)
                 UIColor.white.setFill()
                 badge.fill()
                 UIColor.black.withAlphaComponent(0.10).setStroke()
@@ -651,11 +656,14 @@ struct MapLibreBaseMap: UIViewRepresentable {
                     let rect = value.boundingRect(with: size, options: .usesLineFragmentOrigin, attributes: attrs, context: nil)
                     value.draw(at: CGPoint(x: (size.width - rect.width) / 2, y: (size.height - rect.height) / 2), withAttributes: attrs)
                 } else {
-                    let configuration = UIImage.SymbolConfiguration(pointSize: 16, weight: .semibold)
+                    let symbolSize: CGFloat = compact ? 13 : 16
+                    let symbolSide: CGFloat = compact ? 16 : 20
+                    let symbolOrigin: CGFloat = compact ? 5 : 7
+                    let configuration = UIImage.SymbolConfiguration(pointSize: symbolSize, weight: .semibold)
                     let symbol = UIImage(systemName: pin.symbolName, withConfiguration: configuration)
                         ?? UIImage(systemName: "exclamationmark.circle.fill", withConfiguration: configuration)
                     symbol?.withTintColor(pin.color, renderingMode: .alwaysOriginal)
-                        .draw(in: CGRect(x: 7, y: 7, width: 20, height: 20))
+                        .draw(in: CGRect(x: symbolOrigin, y: symbolOrigin, width: symbolSide, height: symbolSide))
                 }
             }
         }
