@@ -543,21 +543,42 @@ struct MapLibreBaseMap: UIViewRepresentable {
         }
 
         private func installAreas(in style: MLNStyle) {
-            for index in 0..<4 {
+            let active = Array(areas.prefix(4))
+            // Polygon overlays change rarely; update their source geometry in place instead
+            // of tearing down style objects during every viewport refresh.
+            for index in active.count..<4 {
                 let suffix = String(index)
                 if let layer = style.layer(withIdentifier: "navi-area-fill-\(suffix)") { style.removeLayer(layer) }
                 if let source = style.source(withIdentifier: "navi-area-source-\(suffix)") { style.removeSource(source) }
             }
-            for (index, area) in areas.prefix(4).enumerated() {
+            for (index, area) in active.enumerated() {
                 let features: [MLNPolygonFeature] = area.rings.compactMap { ring in
                     guard ring.count >= 4 else { return nil }
                     var coordinates = ring
                     return MLNPolygonFeature(coordinates: &coordinates, count: UInt(coordinates.count))
                 }
-                guard !features.isEmpty else { continue }
-                let source = MLNShapeSource(identifier: "navi-area-source-\(index)", features: features, options: nil)
-                style.addSource(source)
-                let fill = MLNFillStyleLayer(identifier: "navi-area-fill-\(index)", source: source)
+                let sourceID = "navi-area-source-\(index)"
+                let layerID = "navi-area-fill-\(index)"
+                guard !features.isEmpty else {
+                    if let layer = style.layer(withIdentifier: layerID) { style.removeLayer(layer) }
+                    if let source = style.source(withIdentifier: sourceID) { style.removeSource(source) }
+                    continue
+                }
+                let source: MLNShapeSource
+                if let existing = style.source(withIdentifier: sourceID) as? MLNShapeSource {
+                    existing.shape = MLNShapeCollectionFeature(shapes: features)
+                    source = existing
+                } else {
+                    source = MLNShapeSource(identifier: sourceID, features: features, options: nil)
+                    style.addSource(source)
+                }
+                let fill: MLNFillStyleLayer
+                if let existing = style.layer(withIdentifier: layerID) as? MLNFillStyleLayer {
+                    fill = existing
+                } else {
+                    fill = MLNFillStyleLayer(identifier: layerID, source: source)
+                    style.addLayer(fill)
+                }
                 fill.fillColor = NSExpression(forConstantValue: area.isZone
                     ? UIColor(red: 0.12, green: 0.82, blue: 0.38, alpha: 1)
                     : UIColor(red: 0.42, green: 0.68, blue: 0.96, alpha: 1))
@@ -565,7 +586,6 @@ struct MapLibreBaseMap: UIViewRepresentable {
                 fill.fillOutlineColor = NSExpression(forConstantValue: area.isZone
                     ? UIColor(red: 0.18, green: 0.88, blue: 0.42, alpha: 0.95)
                     : UIColor(red: 0.72, green: 0.88, blue: 1, alpha: 0.9))
-                style.addLayer(fill)
             }
         }
 
