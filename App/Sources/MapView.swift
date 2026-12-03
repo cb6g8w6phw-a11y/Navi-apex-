@@ -519,7 +519,7 @@ struct VelaMapView: UIViewRepresentable {
             }
 
             let z = map.zoomLevel
-            gates = [z >= 11, z >= 14, z >= 11, z >= 9]
+            gates = [z >= 11, z >= 14, z >= 10, z >= 9]
             renderResults(map)
             renderRoutes(map)
             renderCameras(map)
@@ -1080,13 +1080,26 @@ struct VelaMapView: UIViewRepresentable {
             let box = (s: b.sw.latitude - dLat, w: b.sw.longitude - dLng, n: b.ne.latitude + dLat, e: b.ne.longitude + dLng)
             guard box.n - box.s < 1.5, box.e - box.w < 2.5 else { return }
             wazeFetch = Task { [weak self, weak map] in
-                let found = await Waze.alerts(south: box.s, west: box.w, north: box.n, east: box.e)
+                let centre = LatLng(map?.centerCoordinate.latitude ?? (box.s + box.n) / 2,
+                                    map?.centerCoordinate.longitude ?? (box.w + box.e) / 2)
+                // Waze's public live-map feed now mainly exposes closures. The app-server
+                // feed carries police, mobile cameras, crashes and hazards, so ask both.
+                async let closures = Waze.alerts(south: box.s, west: box.w, north: box.n, east: box.e)
+                async let driverReports = WazeLive.shared.alerts(boxes: [box], near: centre)
+                let (closureReports, liveReports) = await (closures, driverReports)
                 guard let self else { return }
                 self.wazeFetch = nil
-                guard let found else { self.wazeFailedAt = Date(); return }
+                guard closureReports != nil || liveReports != nil else {
+                    self.wazeFailedAt = Date()
+                    return
+                }
+                var merged: [String: WazeAlert] = [:]
+                for alert in (closureReports ?? []) + (liveReports ?? []) { merged[alert.id] = alert }
+                let found = Array(merged.values)
                 self.wazeAlerts = found
                 self.wazeBox = box
                 self.wazeAt = Date()
+                self.wazeFailedAt = .distantPast
                 WazeHistory.shared.record(found)
                 self.model.wazeLiveCount = found.filter { self.model.settings.shows($0) }.count
                 self.model.updateAreaRisk(live: found)
