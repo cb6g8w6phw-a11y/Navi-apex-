@@ -30,7 +30,7 @@ enum MapLibrePinAdapter {
         var pins: [MapLibrePin] = []
         var seen = Set<String>()
 
-        func append(_ id: String, _ location: LatLng, _ kind: MapLibrePin.Kind, _ title: String) {
+        func append(_ id: String, _ location: LatLng, _ kind: MapLibrePin.Kind, _ title: String, glyph: String? = nil) {
             guard location.lat.isFinite, location.lng.isFinite,
                   (-90...90).contains(location.lat), (-180...180).contains(location.lng),
                   seen.insert(id).inserted else { return }
@@ -38,8 +38,46 @@ enum MapLibrePinAdapter {
                 id: id,
                 coordinate: CLLocationCoordinate2D(latitude: location.lat, longitude: location.lng),
                 kind: kind,
-                title: title
+                title: title,
+                glyphText: glyph
             ))
+        }
+
+        func wazeGlyph(_ subtype: String, _ kind: WazeAlert.Kind) -> String {
+            switch subtype.uppercased() {
+            case "POLICE_HIDING": return "👮"
+            case "POLICE_WITH_MOBILE_CAMERA", "POLICE_MOBILE_CAMERA": return "📸"
+            case "POLICE_VISIBLE": return "🚔"
+            case "ACCIDENT_MAJOR": return "🚗💥"
+            case "ACCIDENT_MINOR": return "🚙💥"
+            case "HAZARD_ON_ROAD_POT_HOLE": return "🕳️"
+            case "HAZARD_ON_ROAD_CAR_STOPPED", "HAZARD_ON_SHOULDER_CAR_STOPPED": return "🚗"
+            case "HAZARD_ON_ROAD_ROAD_KILL", "HAZARD_ON_SHOULDER_ANIMALS": return "🦌"
+            case "HAZARD_ON_ROAD_OBJECT": return "📦"
+            case "HAZARD_ON_ROAD_TRAFFIC_LIGHT_FAULT": return "🚦"
+            case "HAZARD_ON_ROAD_LANE_CLOSED", "HAZARD_ON_ROAD_CONSTRUCTION": return "🚧"
+            case "HAZARD_ON_ROAD_OIL": return "🛢️"
+            case "HAZARD_ON_ROAD_ICE", "HAZARD_WEATHER_FREEZING_RAIN": return "🧊"
+            case "HAZARD_WEATHER_FOG": return "🌫️"
+            case "HAZARD_WEATHER_HAIL": return "🌨️"
+            case "HAZARD_WEATHER_FLOOD", "HAZARD_WEATHER_HEAVY_RAIN": return "🌊"
+            case "HAZARD_WEATHER_HEAVY_SNOW": return "❄️"
+            case "HAZARD_ON_SHOULDER_MISSING_SIGN": return "⚠️"
+            case "HAZARD_ON_ROAD_EMERGENCY_VEHICLE": return "🚑"
+            case "JAM_STAND_STILL_TRAFFIC": return "🚗🚗"
+            case "JAM_HEAVY_TRAFFIC": return "🚙🚙"
+            case "JAM_MODERATE_TRAFFIC": return "🚘"
+            default:
+                switch kind {
+                case .police: return "🚓"
+                case .accident: return "🚗💥"
+                case .hazard: return "⚠️"
+                case .weather: return "🌦️"
+                case .roadworks: return "🚧"
+                case .closure: return "⛔"
+                case .jam: return "🚗🚗"
+                }
+            }
         }
 
         for place in results {
@@ -57,12 +95,12 @@ enum MapLibrePinAdapter {
         }
 
         for alert in waze {
+            let subtype = alert.subtype.uppercased()
             let kind: MapLibrePin.Kind
             switch alert.kind {
             case .police: kind = .wazePolice
             case .accident: kind = .wazeAccident
             case .hazard:
-                let subtype = alert.subtype.uppercased()
                 if subtype.contains("CAR_STOPPED") { kind = .wazeVehicle }
                 else if subtype.contains("WEATHER") || subtype.contains("FOG") || subtype.contains("SNOW") { kind = .wazeWeather }
                 else if subtype.contains("CONSTRUCTION") || subtype.contains("ROADWORK") { kind = .roadwork }
@@ -71,11 +109,10 @@ enum MapLibrePinAdapter {
             case .roadworks: kind = .roadwork
             case .closure: kind = .closure
             case .jam:
-                let subtype = alert.subtype.uppercased()
                 kind = (subtype.contains("HEAVY") || subtype.contains("STAND_STILL"))
                     ? .wazeHeavyTraffic : .wazeTraffic
             }
-            append("waze:\(alert.id)", alert.location, kind, alert.plTitle)
+            append("waze:\(alert.id)", alert.location, kind, alert.plTitle, glyph: wazeGlyph(subtype, alert.kind))
         }
 
         for camera in cameras {
