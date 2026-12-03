@@ -207,6 +207,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
     /// Map interaction callbacks; the app can route these into its existing place/report flows.
     var onMapTap: ((CLLocationCoordinate2D) -> Void)?
     var onPinTap: ((String) -> Void)?
+    var onRouteTap: ((Int) -> Void)?
     var onMapLongPress: ((CLLocationCoordinate2D) -> Void)?
     var onCameraChange: ((CLLocationCoordinate2D, Double, CLLocationDirection) -> Void)?
     var onUserGesture: (() -> Void)?
@@ -223,6 +224,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
         context.coordinator.map = map
         context.coordinator.onMapTap = onMapTap
         context.coordinator.onPinTap = onPinTap
+        context.coordinator.onRouteTap = onRouteTap
         context.coordinator.onMapLongPress = onMapLongPress
         context.coordinator.onCameraChange = onCameraChange
         context.coordinator.onUserGesture = onUserGesture
@@ -253,6 +255,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
         coordinator.map = map
         coordinator.onMapTap = onMapTap
         coordinator.onPinTap = onPinTap
+        coordinator.onRouteTap = onRouteTap
         coordinator.onMapLongPress = onMapLongPress
         coordinator.onCameraChange = onCameraChange
         coordinator.onUserGesture = onUserGesture
@@ -347,6 +350,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
         var lastCameraRevision = -1
         var onMapTap: ((CLLocationCoordinate2D) -> Void)?
         var onPinTap: ((String) -> Void)?
+        var onRouteTap: ((Int) -> Void)?
         var onMapLongPress: ((CLLocationCoordinate2D) -> Void)?
         var onCameraChange: ((CLLocationCoordinate2D, Double, CLLocationDirection) -> Void)?
         var onUserGesture: (() -> Void)?
@@ -370,6 +374,13 @@ struct MapLibreBaseMap: UIViewRepresentable {
             let hits = map.visibleFeatures(at: point, styleLayerIdentifiers: Set(["navi-pins-circles", "navi-pins-glyphs"]))
             if let pin = hits.first, let id = pin.attribute(forKey: "id") as? String {
                 onPinTap?(id)
+                return
+            }
+            let routeLayers = Set((0..<8).map { "\(routePrefix)-\($0)" })
+            let routeHits = map.visibleFeatures(at: point, styleLayerIdentifiers: routeLayers)
+            if let route = routeHits.first,
+               let index = (route.attribute(forKey: "routeIndex") as? NSNumber)?.intValue {
+                onRouteTap?(index)
                 return
             }
             onMapTap?(map.convert(point, toCoordinateFrom: map))
@@ -631,6 +642,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
             for (index, line) in routes.prefix(8).enumerated() where line.count > 1 {
                 var coordinates = line
                 let feature = MLNPolylineFeature(coordinates: &coordinates, count: UInt(coordinates.count))
+                feature.attributes = ["routeIndex": index]
                 let source = MLNShapeSource(
                     identifier: "\(routePrefix)-source-\(index)",
                     features: [feature],
