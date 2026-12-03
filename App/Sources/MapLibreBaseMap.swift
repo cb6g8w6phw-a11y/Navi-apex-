@@ -625,7 +625,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
             let glyphs = MLNSymbolStyleLayer(identifier: "navi-pins-glyphs", source: source)
             glyphs.text = NSExpression(forKeyPath: "glyph")
             glyphs.textRotation = NSExpression(forKeyPath: "heading")
-            glyphs.textFontNames = NSExpression(forConstantValue: ["Open Sans Regular", "Arial Unicode MS Regular"])
+            glyphs.textFontNames = NSExpression(forConstantValue: ["Noto Sans Regular", "Open Sans Regular"])
             glyphs.textFontSize = NSExpression(forConstantValue: 14)
             glyphs.textColor = NSExpression(forConstantValue: UIColor.white)
             glyphs.textHaloColor = NSExpression(forConstantValue: UIColor.black)

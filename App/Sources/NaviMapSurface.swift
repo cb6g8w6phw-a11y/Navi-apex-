@@ -197,6 +197,7 @@ struct NaviMapSurface: View {
             &+ (model.directions?.destination.id.hashValue ?? 0)
             &+ (model.nav?.destination.id.hashValue ?? 0)
             &+ (model.directions?.selected ?? 0)
+            &+ model.cameraCommandRevision
     }
 
     var body: some View {
@@ -230,7 +231,7 @@ struct NaviMapSurface: View {
                 userCoordinate: model.userLatLng.map {
                     CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng)
                 },
-                cameraCenter: initialCenter,
+                cameraCenter: model.nav?.following == true ? nil : initialCenter,
                 cameraZoom: initialZoom,
                 cameraDirection: model.nav?.progress?.routeBearing ?? model.map?.camera.heading ?? 0,
                 cameraRevision: cameraRevision,

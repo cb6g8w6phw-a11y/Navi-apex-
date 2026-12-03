@@ -154,6 +154,9 @@ final class AppModel: ObservableObject {
     @Published var autoStart = false
     /** Bumped when the map should redraw overlays that don't come from a published value. */
     @Published var mapTick = 0
+    /** Explicit camera command; unlike mapTick, this changes only for user-requested framing. */
+    @Published var cameraCommandRevision = 0
+    private var pendingCenterOnUser = false
     /** Which way the map faces, for the compass button. */
     @Published var mapHeading: Double = 0
     /** Compass figure-eight, opened only from Settings › Trasy. */
@@ -800,7 +803,8 @@ final class AppModel: ObservableObject {
     func recenterNav() {
         guard let n = nav else { return }
         n.following = true
-        if let loc = location.last { followCamera(n, loc, animated: true) }
+        if let loc = location.last ?? map?.userLocation.location { followCamera(n, loc, animated: true) }
+        cameraCommandRevision += 1
     }
 
     /** Show the whole remaining trip; the camera stops following until re-centered. */
@@ -812,6 +816,12 @@ final class AppModel: ObservableObject {
     }
 
     private func locationChanged(_ loc: CLLocation) {
+        if pendingCenterOnUser, let map {
+            pendingCenterOnUser = false
+            map.show(MKMapView.rect(around: loc.coordinate, meters: 1200),
+                     padding: UIEdgeInsets(top: 0, left: sideInset, bottom: 0, right: 0), animated: true)
+            cameraCommandRevision += 1
+        }
         watchPump(loc)
         guard let n = nav, !n.isCouch else { return }
         n.handle(loc)
@@ -869,12 +879,16 @@ final class AppModel: ObservableObject {
     // MARK: Map
 
     func centerOnUser() {
-        guard let map, let loc = location.last ?? map.userLocation.location else {
+        guard let map else { return }
+        guard let loc = location.last ?? map.userLocation.location else {
+            pendingCenterOnUser = true
             if location.denied { LocationService.openSettings() } else { location.start() }
             return
         }
+        pendingCenterOnUser = false
         map.show(MKMapView.rect(around: loc.coordinate, meters: 1200),
                  padding: UIEdgeInsets(top: 0, left: sideInset, bottom: 0, right: 0), animated: true)
+        cameraCommandRevision += 1
     }
 
     private func resetCamera() {
@@ -887,6 +901,7 @@ final class AppModel: ObservableObject {
 
     func frame(_ points: [LatLng], bottomFraction: CGFloat = 0.45, top: CGFloat = 130) {
         guard let map, let first = points.first else { return }
+        cameraCommandRevision += 1
         if points.count == 1 {
             let c = CLLocationCoordinate2D(latitude: first.lat, longitude: first.lng)
             map.show(MKMapView.rect(around: c, meters: 1200),
