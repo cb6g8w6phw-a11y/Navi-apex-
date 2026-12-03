@@ -541,7 +541,7 @@ struct SearchBar: View {
                 .accessibilityLabel("Back")
             } else {
                 Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold))
-                    .foregroundColor(Vela.muted(scheme))
+                    .foregroundColor(AeroDrive.goldMuted)
                     .padding(.leading, 8)
             }
             TextField("Where to?", text: $model.query)
@@ -563,7 +563,7 @@ struct SearchBar: View {
                 } label: {
                     Image(systemName: "xmark").font(.system(size: 19, weight: .bold))
                         .frame(width: 48, height: 48)
-                        .background(Circle().fill(Vela.chip(scheme)))
+                        .background(Circle().fill(AeroDrive.panelRaised))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear search")
@@ -583,11 +583,13 @@ struct SearchBar: View {
                 .accessibilityLabel("Search by voice")
             }
         }
-        .foregroundColor(.primary)
+        .foregroundColor(.white)
         .padding(.leading, 12)
         .padding(.trailing, 8)
-        .frame(height: 44)
-        .glass(Capsule())
+        .frame(height: 48)
+        .background(Capsule().fill(AeroDrive.graphite.opacity(0.96)))
+        .overlay(Capsule().stroke(AeroDrive.gold.opacity(0.52), lineWidth: 1))
+        .shadow(color: .black.opacity(0.24), radius: 12, y: 5)
         .padding(.horizontal, 16)
     }
 }
