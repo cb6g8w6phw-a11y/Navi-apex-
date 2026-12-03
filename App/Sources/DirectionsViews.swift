@@ -482,52 +482,116 @@ struct TripBody: View {
         }
     }
 
+    private func fuelCard(_ route: Route) -> some View {
+        let settings = AppSettings.shared
+        let litres = TripExtras.litres(km: route.distanceMeters / 1_000, consumption: settings.carConsumption)
+        let litresText = String(format: "%.1f", litres).replacingOccurrences(of: ".", with: ",")
+        let price = model.fuelBest?.price
+        let cost = price.map { Int((litres * $0).rounded()) }
+        let fact = TripExtras.costLine(meters: route.distanceMeters, consumption: settings.carConsumption,
+                                       litresLeft: settings.fuelLeft, price: price)
+        return VStack(alignment: .leading, spacing: 9) {
+            Label("KOSZT PRZEJAZDU", systemImage: "fuelpump.fill")
+                .font(.system(size: 10, weight: .heavy))
+                .tracking(0.8)
+                .foregroundColor(Vela.muted(scheme))
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text("\(litresText) l")
+                    .font(.system(size: 23, weight: .heavy, design: .rounded).monospacedDigit())
+                Text("szacowane zużycie")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(Vela.muted(scheme))
+                Spacer(minLength: 4)
+                if let cost {
+                    Text("~\(cost) €")
+                        .font(.system(size: 21, weight: .heavy, design: .rounded).monospacedDigit())
+                }
+            }
+            if let price {
+                Text("Cena paliwa: \(String(format: "%.2f", price).replacingOccurrences(of: ".", with: ",")) €/l")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(Vela.muted(scheme))
+            } else {
+                Text("Brak aktualnej ceny paliwa — koszt nie jest dostępny.")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(Vela.muted(scheme))
+            }
+            if fact.short {
+                Label(fact.text, systemImage: "exclamationmark.triangle.fill")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(Color(hex: 0xDC2626))
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Vela.chip(scheme)))
+    }
+
     private func summary(_ r: Route, _ d: DirectionsState) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             let best = d.current.map(\.durationSeconds).min() ?? r.durationSeconds
             let lead = r.durationSeconds <= best + 30 ? (r.trafficSeconds != nil ? "Najszybsza trasa teraz" : "Najlepsza trasa") : "Wolniejsza trasa"
-            Text([lead, r.summary.map { "przez \($0)" }].compactMap { $0 }.joined(separator: " · "))
-                .font(.system(size: 18, weight: .semibold))
+            VStack(alignment: .leading, spacing: 5) {
+                Text(lead.uppercased())
+                    .font(.system(size: 10, weight: .heavy, design: .rounded))
+                    .tracking(0.8)
+                    .foregroundColor(Color(hex: 0x16A36A))
+                Text(r.summary.map { "Przez \($0)" } ?? "Najlepszy wariant")
+                    .font(.system(size: 18, weight: .bold))
+                    .lineLimit(1)
+            }
+            .padding(.bottom, 2)
             HStack(spacing: 0) {
-                metric("clock", Fmt.shortDuration(r.durationSeconds), "Czas")
-                Spacer(minLength: 8)
+                metric("clock.fill", Fmt.shortDuration(r.durationSeconds), "Czas")
+                Spacer(minLength: 5)
                 metric("point.topleft.down.to.point.bottomright.curvepath", Fmt.distance(r.distanceMeters), "Dystans")
-                Spacer(minLength: 8)
+                Spacer(minLength: 5)
                 metric("flag.checkered", Fmt.arrival(r.durationSeconds), "Przyjazd")
             }
-            .padding(12)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Vela.chip(scheme)))
+            .padding(14)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Vela.chip(scheme)))
             if d.current.count > 1 {
-                RouteChips(model: model, state: d, picked: r)
-                    .padding(.vertical, 2)
+                VStack(alignment: .leading, spacing: 7) {
+                    Text("WYBIERZ TRASĘ")
+                        .font(.system(size: 10, weight: .heavy))
+                        .tracking(0.8)
+                        .foregroundColor(Vela.muted(scheme))
+                    RouteChips(model: model, state: d, picked: r)
+                }
+                .padding(.vertical, 2)
             }
             if r.mode == .drive, r.trafficSeconds != nil {
-                Text(r.delayLevel == 0 ? "Ruch lekki" : "\(Fmt.duration(r.durationSeconds - r.typicalSeconds)) wolniej niż zwykle")
-                    .font(.system(size: 17, weight: .semibold)).foregroundColor(delayColor(r))
+                Label(r.delayLevel == 0 ? "Ruch lekki" : "\(Fmt.duration(r.durationSeconds - r.typicalSeconds)) wolniej niż zwykle",
+                      systemImage: "car.2.fill")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(delayColor(r))
             }
-            if r.mode == .drive { RouteWazeSummary(route: r).padding(.top, 4) }
             if r.mode == .drive {
-                let fact = TripExtras.costLine(meters: r.distanceMeters, consumption: AppSettings.shared.carConsumption,
-                                               litresLeft: AppSettings.shared.fuelLeft, price: model.fuelBest?.price)
-                Text(fact.text).font(.system(size: 16, weight: .semibold))
-                    .foregroundColor(fact.short ? Color(hex: 0xDC2626) : Vela.muted(scheme))
+                RouteWazeSummary(route: r).padding(.top, 2)
+                fuelCard(r)
             }
             if let pathNote {
                 Text(pathNote).font(.subheadline).foregroundColor(Vela.muted(scheme))
             }
             if !sky.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    Label(L.t("Pogoda na trasie", "Wetter entlang der Route", "Weather along the route"),
-                          systemImage: "cloud.sun.fill")
-                        .font(.system(size: 14, weight: .bold))
+                VStack(alignment: .leading, spacing: 9) {
+                    Label("POGODA NA TRASIE", systemImage: "cloud.sun.fill")
+                        .font(.system(size: 10, weight: .heavy))
+                        .tracking(0.8)
+                        .foregroundColor(Color(hex: 0xD99428))
                     ForEach(sky, id: \.self) { line in
-                        Text(line).font(.subheadline.weight(.medium))
+                        HStack(spacing: 8) {
+                            Image(systemName: "location.fill")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundColor(Color(hex: 0xD99428))
+                            Text(line).font(.system(size: 14, weight: .semibold))
+                        }
                     }
                 }
-                .padding(12)
+                .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Color(hex: 0xE7A23B).opacity(scheme == .dark ? 0.16 : 0.12)))
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(Color(hex: 0xE7A23B).opacity(scheme == .dark ? 0.18 : 0.13)))
             }
             if let n = lightsOnRoute {
                 Text(n == 0 ? "Na tej trasie nie ma świateł w mapie." : "Na trasie \(n) świateł. Pokażą się w trakcie jazdy.")
