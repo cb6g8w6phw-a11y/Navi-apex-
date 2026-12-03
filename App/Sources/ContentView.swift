@@ -38,7 +38,9 @@ struct ContentView: View {
     private var columnMode: Bool { model.searchActive || model.topBannerShowing }
     /** Room kept on the left of those cards while the column is there. */
     private var stripPad: CGFloat {
-        plainMap && (settings.weatherOn || (settings.fuelOn && model.fuelBest != nil)) ? 58 : 0
+        // Reserve space only for controls that are actually visible; when search is active
+        // the weather badge disappears and cards should reclaim the full width.
+        plainMap && (showWeatherBall || showFuelChip) ? 58 : 0
     }
 
     private var dark: Bool { settings.colorScheme.map { $0 == .dark } ?? (systemScheme == .dark) }
@@ -249,32 +251,32 @@ struct ModeMapSwitch: View {
     @ObservedObject var settings: AppSettings
 
     var body: some View {
-        HStack(spacing: 7) {
+        HStack(spacing: 5) {
             ForEach([TravelMode.drive, .walk, .bike]) { m in
                 let on = settings.defaultMode == m
                 Button { withAnimation(.easeOut(duration: 0.16)) { settings.defaultMode = m } } label: {
-                    HStack(spacing: 7) {
+                    HStack(spacing: 5) {
                         Image(systemName: icon(m))
-                            .font(.system(size: 16, weight: .bold))
-                            .fixedSize()
+                            .font(.system(size: 15, weight: .bold))
+                            .frame(width: 19)
                         Text(title(m))
-                            .font(.system(size: 14, weight: .bold))
+                            .font(.system(size: 13, weight: .bold))
                             .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
+                            .minimumScaleFactor(0.78)
+                            .allowsTightening(true)
                     }
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 44)
-                    .foregroundColor(.primary)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .foregroundColor(.white)
                     .background {
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(.ultraThinMaterial)
+                            .fill(AeroDrive.panel)
                             .overlay {
                                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .fill(Color(hex: tint(m)).opacity(on ? 0.13 : 0.035))
+                                    .fill(Color(hex: tint(m)).opacity(on ? 0.22 : 0.06))
                             }
                     }
                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(Color(hex: tint(m)).opacity(on ? 0.48 : 0.12), lineWidth: on ? 1.4 : 0.8))
+                        .strokeBorder(on ? AeroDrive.gold.opacity(0.8) : Color.white.opacity(0.10), lineWidth: on ? 1.5 : 0.8))
                     .shadow(color: Color.black.opacity(on ? 0.08 : 0.035), radius: on ? 8 : 4, x: 0, y: 3)
                 }
                 .buttonStyle(.plain)
@@ -323,7 +325,8 @@ struct BrowseOverlay: View {
     private var hasSheet: Bool { model.selected != nil || !model.results.isEmpty }
     /** Room on the left of the notice for the weather and fuel pills, when they stand there. */
     private var noticeInset: CGFloat {
-        let pills: Bool = settings.weatherOn || (settings.fuelOn && model.fuelBest != nil)
+        let pills: Bool = !model.searchActive &&
+            (settings.weatherOn || (settings.fuelOn && model.fuelBest != nil))
         let clear: Bool = model.results.isEmpty && model.selected == nil
         return (pills && clear) ? 58 : 0
     }

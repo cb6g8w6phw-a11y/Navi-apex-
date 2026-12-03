@@ -106,10 +106,12 @@ struct WazeMapChips: View {
                 Circle().fill(Color(hex: 0x22C55E)).frame(width: 8, height: 8)
                 Text("\(live)").font(.system(size: 14, weight: .bold)).monospacedDigit()
             }
-            .foregroundColor(.primary)
+            .foregroundColor(.white)
             .padding(.horizontal, 12)
             .frame(height: 40)
-            .glass(Capsule())
+            .background(Capsule().fill(AeroDrive.graphite.opacity(0.96)))
+            .overlay(Capsule().stroke(AeroDrive.gold.opacity(0.48), lineWidth: 1))
+            .shadow(color: .black.opacity(0.22), radius: 10, y: 4)
             .accessibilityElement(children: .combine)
             .accessibilityLabel("Policja, ryzyko \(level.rawValue), \(live) zgłoszeń na żywo")
         }
