@@ -296,19 +296,19 @@ struct MapLibreBaseMap: UIViewRepresentable {
         private func installTraffic(in style: MLNStyle) {
             for index in 0..<24 {
                 let suffix = String(index)
-                if let layer = style.layer(withIdentifier: "navi-traffic-\\(suffix)") { style.removeLayer(layer) }
-                if let source = style.source(withIdentifier: "navi-traffic-source-\\(suffix)") { style.removeSource(source) }
+                if let layer = style.layer(withIdentifier: "navi-traffic-\(suffix)") { style.removeLayer(layer) }
+                if let source = style.source(withIdentifier: "navi-traffic-source-\(suffix)") { style.removeSource(source) }
             }
             for (index, segment) in trafficSegments.prefix(24).enumerated() where segment.coordinates.count > 1 {
                 var coordinates = segment.coordinates
                 let feature = MLNPolylineFeature(coordinates: &coordinates, count: UInt(coordinates.count))
                 let source = MLNShapeSource(
-                    identifier: "navi-traffic-source-\\(index)",
+                    identifier: "navi-traffic-source-\(index)",
                     features: [feature],
                     options: nil
                 )
                 style.addSource(source)
-                let layer = MLNLineStyleLayer(identifier: "navi-traffic-\\(index)", source: source)
+                let layer = MLNLineStyleLayer(identifier: "navi-traffic-\(index)", source: source)
                 let color: UIColor = segment.level >= 3
                     ? UIColor(red: 0.86, green: 0.10, blue: 0.12, alpha: 1)
                     : (segment.level == 2

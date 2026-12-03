@@ -43,7 +43,7 @@ struct NaviMapSurface: View {
             )
             guard slice.count > 1 else { return nil }
             return MapLibreTrafficSegment(
-                id: "\\(route.id.uuidString)-\\(index)",
+                id: "\(route.id.uuidString)-\(index)",
                 coordinates: slice.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) },
                 level: span.level
             )
