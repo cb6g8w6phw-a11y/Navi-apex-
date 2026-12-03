@@ -400,6 +400,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
         private var rasterRadar = false
         private var rasterKey = 0
         private var pins: [MapLibrePin] = []
+        private var installedPinImages = Set<String>()
         private var styleLoaded = false
         var lastCameraRevision = -1
         var lastFollowingUser = false
@@ -450,6 +451,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
 
         func beginStyleReload() {
             styleLoaded = false
+            installedPinImages.removeAll()
         }
 
         func setRoutes(selected: [CLLocationCoordinate2D], alternatives: [[CLLocationCoordinate2D]]) {
@@ -686,7 +688,11 @@ struct MapLibreBaseMap: UIViewRepresentable {
                     badge.stroke()
                 }
 
-                if pin.kind == .speedLimit, let value = pin.glyphText {
+                if pin.kind == .speedCamera {
+                    // Use the dedicated camera artwork. A missing SF Symbol must never
+                    // turn a speed camera into the generic blue exclamation mark.
+                    MapIcons.speedCamera().draw(in: CGRect(x: 8, y: 8, width: 18, height: 18))
+                } else if pin.kind == .speedLimit, let value = pin.glyphText {
                     let signRect = CGRect(x: 6, y: 6, width: 22, height: 22)
                     UIColor.white.setFill()
                     UIBezierPath(ovalIn: signRect).fill()
@@ -732,34 +738,43 @@ struct MapLibreBaseMap: UIViewRepresentable {
         }
 
         private func installPins(in style: MLNStyle) {
-            if let layer = style.layer(withIdentifier: "navi-pins-circles") { style.removeLayer(layer) }
-            if let layer = style.layer(withIdentifier: "navi-pins-glyphs") { style.removeLayer(layer) }
-            if let layer = style.layer(withIdentifier: "navi-pins-icons") { style.removeLayer(layer) }
-            if let source = style.source(withIdentifier: pinSourceID) { style.removeSource(source) }
-            guard !pins.isEmpty else { return }
-
-            for pin in pins {
-                style.setImage(markerImage(for: pin), forName: pin.imageName)
+            guard !pins.isEmpty else {
+                if let layer = style.layer(withIdentifier: "navi-pins-icons") { style.removeLayer(layer) }
+                if let source = style.source(withIdentifier: pinSourceID) { style.removeSource(source) }
+                return
             }
+
+            // Marker artwork is immutable between style reloads. Register each image once,
+            // rather than redrawing every icon whenever the vehicle GPS coordinate changes.
+            for pin in pins where !installedPinImages.contains(pin.imageName) {
+                style.setImage(markerImage(for: pin), forName: pin.imageName)
+                installedPinImages.insert(pin.imageName)
+            }
+
             let features: [MLNPointFeature] = pins.map { pin in
                 let feature = MLNPointFeature()
                 feature.coordinate = pin.coordinate
                 feature.attributes = ["id": pin.id, "kind": pin.kind.rawValue,
-                                       "icon": pin.imageName, "title": pin.title,
-                                       "heading": pin.heading]
+                                      "icon": pin.imageName, "title": pin.title,
+                                      "heading": pin.heading]
                 return feature
             }
-            let source = MLNShapeSource(identifier: pinSourceID, features: features, options: nil)
-            style.addSource(source)
 
-            let icons = MLNSymbolStyleLayer(identifier: "navi-pins-icons", source: source)
-            icons.iconImageName = NSExpression(forKeyPath: "icon")
-            icons.iconRotation = NSExpression(forKeyPath: "heading")
-            icons.iconAllowsOverlap = NSExpression(forConstantValue: true)
-            icons.iconIgnoresPlacement = NSExpression(forConstantValue: true)
-            icons.iconAnchor = NSExpression(forConstantValue: "center")
-            icons.iconScale = NSExpression(forConstantValue: 1)
-            style.addLayer(icons)
+            if let source = style.source(withIdentifier: pinSourceID) as? MLNShapeSource {
+                // Update feature data in place; keep the symbol layer alive across GPS ticks.
+                source.shape = MLNShapeCollectionFeature(shapes: features)
+            } else {
+                let source = MLNShapeSource(identifier: pinSourceID, features: features, options: nil)
+                style.addSource(source)
+                let icons = MLNSymbolStyleLayer(identifier: "navi-pins-icons", source: source)
+                icons.iconImageName = NSExpression(forKeyPath: "icon")
+                icons.iconRotation = NSExpression(forKeyPath: "heading")
+                icons.iconAllowsOverlap = NSExpression(forConstantValue: true)
+                icons.iconIgnoresPlacement = NSExpression(forConstantValue: true)
+                icons.iconAnchor = NSExpression(forConstantValue: "center")
+                icons.iconScale = NSExpression(forConstantValue: 1)
+                style.addLayer(icons)
+            }
         }
 
         private func installRoutes(in style: MLNStyle) {
