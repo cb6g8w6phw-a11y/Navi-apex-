@@ -144,6 +144,8 @@ struct NaviMapSurface: View {
             signals: routeSignals,
             user: model.nav == nil ? nil : model.userLatLng,
             userHeading: model.nav?.progress?.routeBearing ?? model.mapHeading,
+            route: selectedRoute?.polyline ?? [],
+            speedLimits: selectedRoute?.speedLimits ?? [],
             fuel: settings.fuelOn ? FuelPrices.shared.stations : []
         )
     }
@@ -186,7 +188,7 @@ struct NaviMapSurface: View {
                     route.polyline.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) }
                 },
                 trafficSegments: trafficSegments,
-                roadLines: roadLines,
+                roadLines: roadLines + (settings.transitLines && model.nav == nil ? model.mapRailLines : []),
                 areas: mapAreas,
                 satelliteEnabled: settings.satellite,
                 terrainEnabled: settings.terrain,

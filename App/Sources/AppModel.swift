@@ -124,6 +124,8 @@ final class AppModel: ObservableObject {
     @Published var wazeLiveAlerts: [WazeAlert] = []
     /** OpenStreetMap cameras loaded for the current visible map area. */
     @Published var mapRoadCameras: [RoadCamera] = []
+    /** Cached public-transport line geometry for the MapLibre renderer. */
+    @Published var mapRailLines: [MapLibreRoadLine] = []
     @Published var wazeLiveCount: Int?
     /** The police risk around you (0 to 100), for the chip on the map. */
     @Published var areaRisk: Int?

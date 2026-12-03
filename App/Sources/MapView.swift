@@ -1099,6 +1099,16 @@ struct VelaMapView: UIViewRepresentable {
                 }
             }
             railLines = cases + colored
+            model.mapRailLines = model.settings.transitLines && model.nav == nil
+                ? railShapes.enumerated().map { index, shape in
+                    MapLibreRoadLine(
+                        id: "rail:\(index)",
+                        coordinates: shape.points.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) },
+                        kind: .rail,
+                        colorHex: shape.color
+                    )
+                }
+                : []
             overlaysDirty = true
         }
 

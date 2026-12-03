@@ -22,6 +22,8 @@ enum MapLibrePinAdapter {
         signals: [LatLng] = [],
         user: LatLng? = nil,
         userHeading: Double = 0,
+        route: [LatLng] = [],
+        speedLimits: [SpeedLimit] = [],
         fuel: [FuelStation] = []
     ) -> [MapLibrePin] {
         var pins: [MapLibrePin] = []
@@ -113,6 +115,23 @@ enum MapLibrePinAdapter {
                 title: "Twoja pozycja",
                 heading: userHeading
             ))
+        }
+
+        if route.count > 1 {
+            var lastLimit: Double?
+            for limit in speedLimits.sorted(by: { $0.startMeters < $1.startMeters }) {
+                guard let kmh = limit.kmh, kmh > 0 else { continue }
+                if let lastLimit, abs(lastLimit - kmh) < 0.1 { continue }
+                lastLimit = kmh
+                let point = Geo.point(along: route, meters: limit.startMeters)
+                pins.append(MapLibrePin(
+                    id: "speed-limit:\(Int(limit.startMeters)):\(Int(kmh))",
+                    coordinate: CLLocationCoordinate2D(latitude: point.lat, longitude: point.lng),
+                    kind: .speedLimit,
+                    title: "Ograniczenie \(Int(kmh)) km/h",
+                    glyphText: String(Int(kmh))
+                ))
+            }
         }
 
         for (index, signal) in signals.enumerated() {

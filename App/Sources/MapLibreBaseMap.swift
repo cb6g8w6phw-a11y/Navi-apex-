@@ -34,7 +34,7 @@ enum NaviMapStyle: String, CaseIterable, Identifiable {
 struct MapLibrePin: Identifiable, Hashable {
     enum Kind: String {
         case result, selected, saved, wazePolice, wazeAccident, wazeHazard, wazeTraffic
-        case camera, speedCamera, plateCamera, watchCamera, roadwork, closure, fuel, signal, vehicle
+        case camera, speedCamera, plateCamera, watchCamera, roadwork, closure, fuel, signal, vehicle, speedLimit
     }
 
     let id: String
@@ -42,6 +42,7 @@ struct MapLibrePin: Identifiable, Hashable {
     let kind: Kind
     var title: String = ""
     var heading: Double = 0
+    var glyphText: String? = nil
 
     static func == (lhs: MapLibrePin, rhs: MapLibrePin) -> Bool {
         lhs.id == rhs.id && lhs.coordinate.latitude == rhs.coordinate.latitude &&
@@ -55,9 +56,11 @@ struct MapLibrePin: Identifiable, Hashable {
         hasher.combine(kind.rawValue)
         hasher.combine(title)
         hasher.combine(heading)
+        hasher.combine(glyphText)
     }
 
     var glyph: String {
+        if let glyphText { return glyphText }
         switch kind {
         case .result: return "•"
         case .selected: return "●"
@@ -72,6 +75,7 @@ struct MapLibrePin: Identifiable, Hashable {
         case .watchCamera: return "C"
         case .signal: return "T"
         case .vehicle: return "▲"
+        case .speedLimit: return "50"
         case .roadwork: return "⚒"
         case .closure: return "×"
         case .fuel: return "€"
@@ -92,6 +96,7 @@ struct MapLibrePin: Identifiable, Hashable {
         case .watchCamera: return UIColor(red: 0.28, green: 0.40, blue: 0.52, alpha: 1)
         case .signal: return UIColor(red: 0.12, green: 0.45, blue: 0.38, alpha: 1)
         case .vehicle: return UIColor(red: 0.06, green: 0.38, blue: 0.92, alpha: 1)
+        case .speedLimit: return UIColor(red: 0.90, green: 0.12, blue: 0.14, alpha: 1)
         case .fuel: return UIColor(red: 0.05, green: 0.57, blue: 0.37, alpha: 1)
         }
     }
@@ -122,13 +127,14 @@ struct MapLibreTrafficSegment: Identifiable, Hashable {
 
 /// A motorway event line from the live Autobahn feed.
 struct MapLibreRoadLine: Identifiable, Hashable {
-    enum Kind: String { case works, warning, closure }
+    enum Kind: String { case works, warning, closure, rail }
     let id: String
     let coordinates: [CLLocationCoordinate2D]
     let kind: Kind
+    var colorHex: UInt32? = nil
 
     static func == (lhs: MapLibreRoadLine, rhs: MapLibreRoadLine) -> Bool {
-        lhs.id == rhs.id && lhs.kind == rhs.kind && lhs.coordinates.count == rhs.coordinates.count &&
+        lhs.id == rhs.id && lhs.kind == rhs.kind && lhs.colorHex == rhs.colorHex && lhs.coordinates.count == rhs.coordinates.count &&
         zip(lhs.coordinates, rhs.coordinates).allSatisfy {
             abs($0.latitude - $1.latitude) < 0.0000001 && abs($0.longitude - $1.longitude) < 0.0000001
         }
@@ -137,6 +143,7 @@ struct MapLibreRoadLine: Identifiable, Hashable {
     func hash(into hasher: inout Hasher) {
         hasher.combine(id)
         hasher.combine(kind.rawValue)
+        hasher.combine(colorHex)
         for point in coordinates {
             hasher.combine(point.latitude)
             hasher.combine(point.longitude)
@@ -323,6 +330,10 @@ struct MapLibreBaseMap: UIViewRepresentable {
         private var roadLines: [MapLibreRoadLine] = []
         private var areas: [MapLibrePolygonArea] = []
         private var rasterState = ""
+        private var rasterSatellite = false
+        private var rasterTerrain = false
+        private var rasterRadar = false
+        private var rasterKey = 0
         private var pins: [MapLibrePin] = []
         private var styleLoaded = false
         var lastCameraRevision = -1
@@ -389,10 +400,11 @@ struct MapLibreBaseMap: UIViewRepresentable {
 
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
             styleLoaded = true
-            installRoutes(in: style)
-            installTraffic(in: style)
-            installRoadLines(in: style)
+            installRasterOverlays(in: style, satellite: rasterSatellite, terrain: rasterTerrain, radar: rasterRadar, radarKey: rasterKey)
             installAreas(in: style)
+            installRoadLines(in: style)
+            installTraffic(in: style)
+            installRoutes(in: style)
             installPins(in: style)
         }
 
@@ -470,8 +482,17 @@ struct MapLibreBaseMap: UIViewRepresentable {
             let next = "\\(satellite)|\\(terrain)|\\(radar)|\\(radarKey)"
             guard next != rasterState else { return }
             rasterState = next
+            rasterSatellite = satellite
+            rasterTerrain = terrain
+            rasterRadar = radar
+            self.rasterKey = radarKey
             guard styleLoaded, let map, let style = map.style else { return }
             installRasterOverlays(in: style, satellite: satellite, terrain: terrain, radar: radar, radarKey: radarKey)
+            installAreas(in: style)
+            installRoadLines(in: style)
+            installTraffic(in: style)
+            installRoutes(in: style)
+            installPins(in: style)
         }
 
         private func installRasterOverlays(in style: MLNStyle, satellite: Bool, terrain: Bool, radar: Bool, radarKey: Int) {
@@ -530,6 +551,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
                 case .closure: color = UIColor(red: 0.78, green: 0.08, blue: 0.12, alpha: 1)
                 case .warning: color = UIColor(red: 0.92, green: 0.22, blue: 0.10, alpha: 1)
                 case .works: color = UIColor(red: 0.98, green: 0.58, blue: 0.04, alpha: 1)
+                case .rail: color = UIColor(hex: event.colorHex ?? 0x2563EB)
                 }
                 layer.lineColor = NSExpression(forConstantValue: color)
                 layer.lineWidth = NSExpression(forConstantValue: 7)
