@@ -121,6 +121,7 @@ final class AppModel: ObservableObject {
     /** Which page of the dock is open. */
     @Published var tab: AppTab = .map
     /** Live Waze reports in view, for the "Live from Waze" chip; nil until Waze answers. */
+    @Published var wazeLiveAlerts: [WazeAlert] = []
     @Published var wazeLiveCount: Int?
     /** The police risk around you (0 to 100), for the chip on the map. */
     @Published var areaRisk: Int?
