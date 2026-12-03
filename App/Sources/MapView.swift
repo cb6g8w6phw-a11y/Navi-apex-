@@ -1066,7 +1066,7 @@ struct VelaMapView: UIViewRepresentable {
                 for alert in driverReports ?? [] { byID[alert.id] = alert }
                 let found = Array(byID.values)
                 self.wazeAlerts = found
-                self.model.liveWazeAlerts = found
+                self.model.wazeLiveAlerts = found
                 self.wazeBox = box
                 self.wazeAt = Date()
                 WazeHistory.shared.record(found)
@@ -1082,7 +1082,7 @@ struct VelaMapView: UIViewRepresentable {
         /** For the build's screenshots: made-up reports, so the badges and glow show without Waze. */
         func showDemoWaze(_ list: [WazeAlert], map: MKMapView) {
             wazeAlerts = list
-            model.liveWazeAlerts = list
+            model.wazeLiveAlerts = list
             wazeAt = Date()
             model.wazeLiveCount = list.count
             model.updateAreaRisk(live: list)
