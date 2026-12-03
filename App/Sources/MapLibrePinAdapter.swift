@@ -12,7 +12,7 @@ enum MapLibrePinAdapter {
         work: Place? = nil,
         parking: Place? = nil,
         waze: [WazeAlert] = [],
-        cameras: [RoadCamera] = [],
+        cameras: [HighwayCamera] = [],
         roadEvents: [RoadEvent] = [],
         fuel: [FuelStation] = []
     ) -> [MapLibrePin] {
@@ -54,11 +54,12 @@ enum MapLibrePinAdapter {
             case .closure: kind = .closure
             case .jam: kind = .wazeTraffic
             }
-            append("waze:\(alert.id)", alert.location, kind, alert.title)
+            append("waze:\(alert.id)", alert.location, kind, alert.plTitle)
         }
 
         for camera in cameras {
-            append("camera:\(camera.id)", camera.location, .camera, camera.kind.rawValue)
+            let coordinate = LatLng(camera.lat, camera.lng)
+            append("camera:\(camera.id)", coordinate, .camera, camera.title)
         }
 
         for event in roadEvents {
