@@ -410,10 +410,12 @@ struct RouteChips: View {
 
     private func label(_ r: Route) -> String {
         let via = r.summary.map { " · \($0)" } ?? ""
-        if r.id == picked.id { return "\(Fmt.shortDuration(r.durationSeconds))\(via)" }
+        let time = Fmt.shortDuration(r.durationSeconds)
+        let distance = Fmt.distance(r.distanceMeters)
+        if r.id == picked.id { return "\(time) · \(distance)\(via)" }
         let diff = r.durationSeconds - picked.durationSeconds
         let mark = abs(diff) < 30 ? "tyle samo" : diff > 0 ? "+\(Fmt.shortDuration(diff))" : "−\(Fmt.shortDuration(-diff))"
-        return "\(mark)\(via)"
+        return "\(mark) · \(distance)\(via)"
     }
 }
 
@@ -477,6 +479,10 @@ struct TripBody: View {
             let lead = r.durationSeconds <= best + 30 ? (r.trafficSeconds != nil ? "Najszybsza trasa teraz" : "Najlepsza trasa") : "Wolniejsza trasa"
             Text([lead, r.summary.map { "przez \($0)" }].compactMap { $0 }.joined(separator: " · "))
                 .font(.system(size: 18, weight: .semibold))
+            if d.current.count > 1 {
+                RouteChips(model: model, state: d, picked: r)
+                    .padding(.vertical, 2)
+            }
             if r.mode == .drive, r.trafficSeconds != nil {
                 Text(r.delayLevel == 0 ? "Ruch lekki" : "\(Fmt.duration(r.durationSeconds - r.typicalSeconds)) wolniej niż zwykle")
                     .font(.system(size: 17, weight: .semibold)).foregroundColor(delayColor(r))
