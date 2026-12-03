@@ -473,12 +473,30 @@ struct TripBody: View {
 
     private func delayColor(_ r: Route) -> Color { Self.delayColor(r, scheme) }
 
+    private func metric(_ symbol: String, _ value: String, _ caption: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Label(caption, systemImage: symbol)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundColor(Vela.muted(scheme))
+            Text(value).font(.system(size: 17, weight: .bold).monospacedDigit())
+        }
+    }
+
     private func summary(_ r: Route, _ d: DirectionsState) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             let best = d.current.map(\.durationSeconds).min() ?? r.durationSeconds
             let lead = r.durationSeconds <= best + 30 ? (r.trafficSeconds != nil ? "Najszybsza trasa teraz" : "Najlepsza trasa") : "Wolniejsza trasa"
             Text([lead, r.summary.map { "przez \($0)" }].compactMap { $0 }.joined(separator: " · "))
                 .font(.system(size: 18, weight: .semibold))
+            HStack(spacing: 0) {
+                metric("clock", Fmt.shortDuration(r.durationSeconds), "Czas")
+                Spacer(minLength: 8)
+                metric("point.topleft.down.to.point.bottomright.curvepath", Fmt.distance(r.distanceMeters), "Dystans")
+                Spacer(minLength: 8)
+                metric("flag.checkered", Fmt.arrival(r.durationSeconds), "Przyjazd")
+            }
+            .padding(12)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Vela.chip(scheme)))
             if d.current.count > 1 {
                 RouteChips(model: model, state: d, picked: r)
                     .padding(.vertical, 2)
@@ -497,8 +515,19 @@ struct TripBody: View {
             if let pathNote {
                 Text(pathNote).font(.subheadline).foregroundColor(Vela.muted(scheme))
             }
-            ForEach(sky, id: \.self) { line in
-                Text(line).font(.subheadline).foregroundColor(Vela.muted(scheme))
+            if !sky.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label(L.t("Pogoda na trasie", "Wetter entlang der Route", "Weather along the route"),
+                          systemImage: "cloud.sun.fill")
+                        .font(.system(size: 14, weight: .bold))
+                    ForEach(sky, id: \.self) { line in
+                        Text(line).font(.subheadline.weight(.medium))
+                    }
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Color(hex: 0xE7A23B).opacity(scheme == .dark ? 0.16 : 0.12)))
             }
             if let n = lightsOnRoute {
                 Text(n == 0 ? "Na tej trasie nie ma świateł w mapie." : "Na trasie \(n) świateł. Pokażą się w trakcie jazdy.")
