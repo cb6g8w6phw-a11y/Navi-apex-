@@ -305,7 +305,7 @@ struct VelaMapView: UIViewRepresentable {
         model.map = map
         // Reports found by the background sweep show on the heat map straight away.
         WazeHistory.shared.onChange = { [weak c, weak map] in if let c, let map { c.render(map) } }
-        RoadEvents.shared.onChange = { [weak c, weak map, weak model] in if let c, let map { c.render(map); model?.mapTick += 1 } }
+        RoadEvents.shared.onChange = { [weak c, weak map, weak model = model] in if let c, let map { c.render(map); model?.mapTick += 1 } }
         ClosureBoard.shared.onChange = { [weak c, weak map, weak model] in if let c, let map { c.render(map); model?.mapTick += 1 } }
         FuelPrices.shared.onChange = { [weak c, weak map, weak model] in if let c, let map { c.render(map); model?.mapTick += 1 } }
         CityAtlas.shared.onChange = { [weak c, weak map, weak model] in if let c, let map { c.render(map); model?.mapTick += 1 } }

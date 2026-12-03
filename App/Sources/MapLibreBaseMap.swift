@@ -34,13 +34,14 @@ enum NaviMapStyle: String, CaseIterable, Identifiable {
 struct MapLibrePin: Identifiable, Hashable {
     enum Kind: String {
         case result, selected, saved, wazePolice, wazeAccident, wazeHazard, wazeTraffic
-        case camera, speedCamera, plateCamera, watchCamera, roadwork, closure, fuel, signal
+        case camera, speedCamera, plateCamera, watchCamera, roadwork, closure, fuel, signal, vehicle
     }
 
     let id: String
     let coordinate: CLLocationCoordinate2D
     let kind: Kind
     var title: String = ""
+    var heading: Double = 0
 
     static func == (lhs: MapLibrePin, rhs: MapLibrePin) -> Bool {
         lhs.id == rhs.id && lhs.coordinate.latitude == rhs.coordinate.latitude &&
@@ -53,6 +54,7 @@ struct MapLibrePin: Identifiable, Hashable {
         hasher.combine(coordinate.longitude)
         hasher.combine(kind.rawValue)
         hasher.combine(title)
+        hasher.combine(heading)
     }
 
     var glyph: String {
@@ -69,6 +71,7 @@ struct MapLibrePin: Identifiable, Hashable {
         case .plateCamera: return "L"
         case .watchCamera: return "C"
         case .signal: return "T"
+        case .vehicle: return "▲"
         case .roadwork: return "⚒"
         case .closure: return "×"
         case .fuel: return "€"
@@ -88,6 +91,7 @@ struct MapLibrePin: Identifiable, Hashable {
         case .plateCamera: return UIColor(red: 0.38, green: 0.28, blue: 0.62, alpha: 1)
         case .watchCamera: return UIColor(red: 0.28, green: 0.40, blue: 0.52, alpha: 1)
         case .signal: return UIColor(red: 0.12, green: 0.45, blue: 0.38, alpha: 1)
+        case .vehicle: return UIColor(red: 0.06, green: 0.38, blue: 0.92, alpha: 1)
         case .fuel: return UIColor(red: 0.05, green: 0.57, blue: 0.37, alpha: 1)
         }
     }
@@ -164,6 +168,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
     var onPinTap: ((String) -> Void)?
     var onMapLongPress: ((CLLocationCoordinate2D) -> Void)?
     var onCameraChange: ((CLLocationCoordinate2D, Double, CLLocationDirection) -> Void)?
+    var onUserGesture: (() -> Void)?
 
     func makeUIView(context: Context) -> MLNMapView {
         let map = MLNMapView(frame: .zero, styleURL: style.styleURL)
@@ -179,6 +184,15 @@ struct MapLibreBaseMap: UIViewRepresentable {
         context.coordinator.onPinTap = onPinTap
         context.coordinator.onMapLongPress = onMapLongPress
         context.coordinator.onCameraChange = onCameraChange
+        context.coordinator.onUserGesture = onUserGesture
+        let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleUserGesture(_:)))
+        let pinch = UIPinchGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleUserGesture(_:)))
+        let rotation = UIRotationGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleUserGesture(_:)))
+        for recognizer in [pan, pinch, rotation] {
+            recognizer.delegate = context.coordinator
+            recognizer.cancelsTouchesInView = false
+            map.addGestureRecognizer(recognizer)
+        }
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTap(_:)))
         let press = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleLongPress(_:)))
         tap.require(toFail: press)
@@ -198,6 +212,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
         coordinator.onPinTap = onPinTap
         coordinator.onMapLongPress = onMapLongPress
         coordinator.onCameraChange = onCameraChange
+        coordinator.onUserGesture = onUserGesture
         map.showsUserLocation = showsUserLocation
         if map.styleURL != style.styleURL {
             coordinator.beginStyleReload()
@@ -277,6 +292,16 @@ struct MapLibreBaseMap: UIViewRepresentable {
         var onPinTap: ((String) -> Void)?
         var onMapLongPress: ((CLLocationCoordinate2D) -> Void)?
         var onCameraChange: ((CLLocationCoordinate2D, Double, CLLocationDirection) -> Void)?
+        var onUserGesture: (() -> Void)?
+
+        @objc func handleUserGesture(_ gesture: UIGestureRecognizer) {
+            if gesture.state == .began { onUserGesture?() }
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+            true
+        }
 
         func mapView(_ mapView: MLNMapView, regionDidChangeAnimated animated: Bool) {
             onCameraChange?(mapView.centerCoordinate, mapView.zoomLevel, mapView.direction)
@@ -422,7 +447,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
                 feature.coordinate = pin.coordinate
                 feature.attributes = ["id": pin.id, "kind": pin.kind.rawValue,
                                        "glyph": pin.glyph, "title": pin.title,
-                                       "color": pin.color]
+                                       "color": pin.color, "heading": pin.heading]
                 return feature
             }
             guard !features.isEmpty else { return }
@@ -439,6 +464,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
 
             let glyphs = MLNSymbolStyleLayer(identifier: "navi-pins-glyphs", source: source)
             glyphs.text = NSExpression(forKeyPath: "glyph")
+            glyphs.textRotate = NSExpression(forKeyPath: "heading")
             glyphs.textFontSize = NSExpression(forConstantValue: 12)
             glyphs.textColor = NSExpression(forConstantValue: UIColor.white)
             glyphs.textHaloColor = NSExpression(forConstantValue: UIColor.black.withAlphaComponent(0.15))

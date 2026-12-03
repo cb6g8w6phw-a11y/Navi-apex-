@@ -20,6 +20,8 @@ enum MapLibrePinAdapter {
         roadEvents: [RoadEvent] = [],
         closures: [UserClosure] = [],
         signals: [LatLng] = [],
+        user: LatLng? = nil,
+        userHeading: Double = 0,
         fuel: [FuelStation] = []
     ) -> [MapLibrePin] {
         var pins: [MapLibrePin] = []
@@ -101,6 +103,16 @@ enum MapLibrePinAdapter {
         for closure in closures {
             append("user-closure:\(closure.id)", closure.location, .closure,
                    closure.mode == "bike" ? "Zamknięta ścieżka" : "Zamknięta droga")
+        }
+
+        if let user {
+            pins.append(MapLibrePin(
+                id: "vehicle",
+                coordinate: CLLocationCoordinate2D(latitude: user.lat, longitude: user.lng),
+                kind: .vehicle,
+                title: "Twoja pozycja",
+                heading: userHeading
+            ))
         }
 
         for (index, signal) in signals.enumerated() {

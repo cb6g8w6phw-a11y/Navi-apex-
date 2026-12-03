@@ -50,6 +50,35 @@ struct NaviMapSurface: View {
         }
     }
 
+    private var visibleRoadEvents: [RoadEvent] {
+        guard let bounds = model.map?.visibleCoordinateBounds else { return RoadEvents.shared.events }
+        return RoadEvents.shared.events.filter { event in
+            let p = event.location
+            return (p.lat >= bounds.sw.latitude - 0.15 && p.lat <= bounds.ne.latitude + 0.15 &&
+                    p.lng >= bounds.sw.longitude - 0.15 && p.lng <= bounds.ne.longitude + 0.15) ||
+                event.line.contains { point in
+                    point.lat >= bounds.sw.latitude - 0.15 && point.lat <= bounds.ne.latitude + 0.15 &&
+                    point.lng >= bounds.sw.longitude - 0.15 && point.lng <= bounds.ne.longitude + 0.15
+                }
+        }
+    }
+
+    private var visibleRoadCameras: [RoadCamera] {
+        guard let bounds = model.map?.visibleCoordinateBounds else { return model.mapRoadCameras }
+        return model.mapRoadCameras.filter { camera in
+            camera.location.lat >= bounds.sw.latitude - 0.05 && camera.location.lat <= bounds.ne.latitude + 0.05 &&
+            camera.location.lng >= bounds.sw.longitude - 0.05 && camera.location.lng <= bounds.ne.longitude + 0.05
+        }
+    }
+
+    private var visibleHighwayCameras: [HighwayCamera] {
+        guard let bounds = model.map?.visibleCoordinateBounds else { return highwayCameras }
+        return highwayCameras.filter { camera in
+            camera.lat >= bounds.sw.latitude - 0.05 && camera.lat <= bounds.ne.latitude + 0.05 &&
+            camera.lng >= bounds.sw.longitude - 0.05 && camera.lng <= bounds.ne.longitude + 0.05
+        }
+    }
+
     private var roadLines: [MapLibreRoadLine] {
         guard settings.traffic, let map = model.map,
               RoadEvents.covers(map.centerCoordinate), map.zoomLevel >= 8 else { return [] }
@@ -87,21 +116,23 @@ struct NaviMapSurface: View {
 
     private var pins: [MapLibrePin] {
         MapLibrePinAdapter.makePins(
-            results: model.visibleResults + model.stopPreviews + model.parkingHits,
-            selected: model.selected ?? model.directions?.destination,
+            results: model.visibleResults + model.stopPreviews + model.parkingHits + (model.directions?.stops ?? []) + (model.nav?.stops ?? []),
+            selected: model.selected ?? model.directions?.destination ?? model.nav?.destination,
             saved: settings.saved,
             home: settings.home,
             work: settings.work,
             parking: settings.parking,
             waze: liveWaze,
-            cameras: highwayCameras,
-            roadCameras: model.mapRoadCameras,
+            cameras: visibleHighwayCameras,
+            roadCameras: visibleRoadCameras,
             speedCameras: settings.speedCameras,
             plateCameras: settings.plateCameras,
             watchCameras: settings.watchCameras,
-            roadEvents: RoadEvents.shared.events,
+            roadEvents: visibleRoadEvents,
             closures: ClosureBoard.shared.items,
             signals: routeSignals,
+            user: model.nav == nil ? nil : model.userLatLng,
+            userHeading: model.nav?.progress?.routeBearing ?? model.mapHeading,
             fuel: settings.fuelOn ? FuelPrices.shared.stations : []
         )
     }
@@ -136,7 +167,7 @@ struct NaviMapSurface: View {
                 style: dark ? .dark : .liberty,
                 initialCenter: initialCenter,
                 initialZoom: initialZoom,
-                showsUserLocation: true,
+                showsUserLocation: model.nav == nil,
                 routeCoordinates: selectedRoute?.polyline.map {
                     CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng)
                 } ?? [],
@@ -152,7 +183,7 @@ struct NaviMapSurface: View {
                 },
                 cameraCenter: initialCenter,
                 cameraZoom: initialZoom,
-                cameraDirection: model.map?.camera.heading ?? 0,
+                cameraDirection: model.nav?.progress?.routeBearing ?? model.map?.camera.heading ?? 0,
                 cameraRevision: cameraRevision,
                 onPinTap: { id in
                     if id.hasPrefix("waze:"),
@@ -196,8 +227,11 @@ struct NaviMapSurface: View {
                     guard model.nav == nil, model.directions == nil else { return }
                     model.dropPin(at: LatLng(coordinate.latitude, coordinate.longitude))
                 },
-                onCameraChange: { center, zoom, _ in
-                    syncLegacyViewport(center: center, zoom: zoom)
+                onCameraChange: { center, zoom, direction in
+                    syncLegacyViewport(center: center, zoom: zoom, direction: direction)
+                },
+                onUserGesture: {
+                    if let nav = model.nav { nav.following = false }
                 }
             )
             .ignoresSafeArea()
@@ -218,7 +252,7 @@ struct NaviMapSurface: View {
     }
 
     /// Keeps the existing AppModel viewport, Waze refresh and route framing logic aligned with MapLibre.
-    private func syncLegacyViewport(center: CLLocationCoordinate2D, zoom: Double) {
+    private func syncLegacyViewport(center: CLLocationCoordinate2D, zoom: Double, direction: CLLocationDirection) {
         guard let map = model.map, map.bounds.width > 0 else { return }
         let latitude = min(max(center.latitude, -85), 85)
         let worldMeters = 40_075_016.686 * cos(latitude * .pi / 180)
@@ -233,6 +267,9 @@ struct NaviMapSurface: View {
             .distance(from: CLLocation(latitude: center.latitude, longitude: center.longitude)) > 8
         if moved || abs(map.zoomLevel - zoom) > 0.08 {
             map.setRegion(region, animated: false)
+        }
+        if abs(map.camera.heading - direction) > 1 {
+            map.setDirection(direction, animated: false)
         }
     }
 }
