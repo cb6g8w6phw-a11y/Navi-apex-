@@ -70,7 +70,10 @@ enum MapLibrePinAdapter {
             case .weather: kind = .wazeWeather
             case .roadworks: kind = .roadwork
             case .closure: kind = .closure
-            case .jam: kind = .wazeTraffic
+            case .jam:
+                let subtype = alert.subtype.uppercased()
+                kind = (subtype.contains("HEAVY") || subtype.contains("STAND_STILL"))
+                    ? .wazeHeavyTraffic : .wazeTraffic
             }
             append("waze:\(alert.id)", alert.location, kind, alert.plTitle)
         }
