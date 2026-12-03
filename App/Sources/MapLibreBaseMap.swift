@@ -144,6 +144,33 @@ struct MapLibreRoadLine: Identifiable, Hashable {
     }
 }
 
+/// A polygon boundary (city outline or low-emission zone) drawn over the vector map.
+struct MapLibrePolygonArea: Identifiable, Hashable {
+    let id: String
+    let rings: [[CLLocationCoordinate2D]]
+    let isZone: Bool
+
+    static func == (lhs: MapLibrePolygonArea, rhs: MapLibrePolygonArea) -> Bool {
+        lhs.id == rhs.id && lhs.isZone == rhs.isZone && lhs.rings.count == rhs.rings.count &&
+        zip(lhs.rings, rhs.rings).allSatisfy { a, b in
+            a.count == b.count && zip(a, b).allSatisfy {
+                abs($0.latitude - $1.latitude) < 0.0000001 && abs($0.longitude - $1.longitude) < 0.0000001
+            }
+        }
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+        hasher.combine(isZone)
+        for ring in rings {
+            for point in ring {
+                hasher.combine(point.latitude)
+                hasher.combine(point.longitude)
+            }
+        }
+    }
+}
+
 /// MapLibre map surface. Route alternatives are drawn first and the selected route is
 /// drawn last, so its higher-contrast casing and green stroke remain visible above them.
 struct MapLibreBaseMap: UIViewRepresentable {
@@ -155,6 +182,11 @@ struct MapLibreBaseMap: UIViewRepresentable {
     var alternativeRoutes: [[CLLocationCoordinate2D]] = []
     var trafficSegments: [MapLibreTrafficSegment] = []
     var roadLines: [MapLibreRoadLine] = []
+    var areas: [MapLibrePolygonArea] = []
+    var satelliteEnabled = false
+    var terrainEnabled = false
+    var radarEnabled = false
+    var radarCacheKey = 0
     var pins: [MapLibrePin] = []
     var followsUser = false
     var userCoordinate: CLLocationCoordinate2D?
@@ -201,6 +233,8 @@ struct MapLibreBaseMap: UIViewRepresentable {
         context.coordinator.setRoutes(selected: routeCoordinates, alternatives: alternativeRoutes)
         context.coordinator.setTrafficSegments(trafficSegments)
         context.coordinator.setRoadLines(roadLines)
+        context.coordinator.setAreas(areas)
+        context.coordinator.setRasterOverlays(satellite: satelliteEnabled, terrain: terrainEnabled, radar: radarEnabled, radarKey: radarCacheKey)
         context.coordinator.setPins(pins)
         return map
     }
@@ -221,6 +255,8 @@ struct MapLibreBaseMap: UIViewRepresentable {
         coordinator.setRoutes(selected: routeCoordinates, alternatives: alternativeRoutes)
         coordinator.setTrafficSegments(trafficSegments)
         coordinator.setRoadLines(roadLines)
+        coordinator.setAreas(areas)
+        coordinator.setRasterOverlays(satellite: satelliteEnabled, terrain: terrainEnabled, radar: radarEnabled, radarKey: radarCacheKey)
         coordinator.setPins(pins)
         if coordinator.lastCameraRevision != cameraRevision {
             coordinator.lastCameraRevision = cameraRevision
@@ -285,6 +321,8 @@ struct MapLibreBaseMap: UIViewRepresentable {
         private let pinSourceID = "navi-pins-source"
         private var trafficSegments: [MapLibreTrafficSegment] = []
         private var roadLines: [MapLibreRoadLine] = []
+        private var areas: [MapLibrePolygonArea] = []
+        private var rasterState = ""
         private var pins: [MapLibrePin] = []
         private var styleLoaded = false
         var lastCameraRevision = -1
@@ -354,6 +392,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
             installRoutes(in: style)
             installTraffic(in: style)
             installRoadLines(in: style)
+            installAreas(in: style)
             installPins(in: style)
         }
 
@@ -390,6 +429,76 @@ struct MapLibreBaseMap: UIViewRepresentable {
                 layer.lineCap = NSExpression(forConstantValue: "round")
                 layer.lineJoin = NSExpression(forConstantValue: "round")
                 style.addLayer(layer)
+            }
+        }
+
+        func setAreas(_ next: [MapLibrePolygonArea]) {
+            guard areas != next else { return }
+            areas = next
+            guard styleLoaded, let map, let style = map.style else { return }
+            installAreas(in: style)
+        }
+
+        private func installAreas(in style: MLNStyle) {
+            for index in 0..<4 {
+                let suffix = String(index)
+                if let layer = style.layer(withIdentifier: "navi-area-fill-\\(suffix)") { style.removeLayer(layer) }
+                if let source = style.source(withIdentifier: "navi-area-source-\\(suffix)") { style.removeSource(source) }
+            }
+            for (index, area) in areas.prefix(4).enumerated() {
+                let features: [MLNPolygonFeature] = area.rings.compactMap { ring in
+                    guard ring.count >= 4 else { return nil }
+                    var coordinates = ring
+                    return MLNPolygonFeature(coordinates: &coordinates, count: UInt(coordinates.count))
+                }
+                guard !features.isEmpty else { continue }
+                let source = MLNShapeSource(identifier: "navi-area-source-\\(index)", features: features, options: nil)
+                style.addSource(source)
+                let fill = MLNFillStyleLayer(identifier: "navi-area-fill-\\(index)", source: source)
+                fill.fillColor = NSExpression(forConstantValue: area.isZone
+                    ? UIColor(red: 0.12, green: 0.82, blue: 0.38, alpha: 1)
+                    : UIColor(red: 0.42, green: 0.68, blue: 0.96, alpha: 1))
+                fill.fillOpacity = NSExpression(forConstantValue: area.isZone ? 0.10 : 0.035)
+                fill.fillOutlineColor = NSExpression(forConstantValue: area.isZone
+                    ? UIColor(red: 0.18, green: 0.88, blue: 0.42, alpha: 0.95)
+                    : UIColor(red: 0.72, green: 0.88, blue: 1, alpha: 0.9))
+                style.addLayer(fill)
+            }
+        }
+
+        func setRasterOverlays(satellite: Bool, terrain: Bool, radar: Bool, radarKey: Int) {
+            let next = "\\(satellite)|\\(terrain)|\\(radar)|\\(radarKey)"
+            guard next != rasterState else { return }
+            rasterState = next
+            guard styleLoaded, let map, let style = map.style else { return }
+            installRasterOverlays(in: style, satellite: satellite, terrain: terrain, radar: radar, radarKey: radarKey)
+        }
+
+        private func installRasterOverlays(in style: MLNStyle, satellite: Bool, terrain: Bool, radar: Bool, radarKey: Int) {
+            let ids = ["navi-raster-satellite", "navi-raster-terrain", "navi-raster-radar"]
+            let sourceIDs = ["navi-source-satellite", "navi-source-terrain", "navi-source-radar"]
+            for id in ids { if let layer = style.layer(withIdentifier: id) { style.removeLayer(layer) } }
+            for id in sourceIDs { if let source = style.source(withIdentifier: id) { style.removeSource(source) } }
+
+            func add(_ id: String, _ sourceID: String, _ template: String, _ opacity: Double) {
+                let source = MLNRasterTileSource(identifier: sourceID, tileURLTemplates: [template], options: nil)
+                style.addSource(source)
+                let layer = MLNRasterStyleLayer(identifier: id, source: source)
+                layer.rasterOpacity = NSExpression(forConstantValue: opacity)
+                style.addLayer(layer)
+            }
+
+            if satellite {
+                add("navi-raster-satellite", "navi-source-satellite",
+                    "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", 1)
+            }
+            if terrain {
+                add("navi-raster-terrain", "navi-source-terrain",
+                    "https://services.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}", 0.28)
+            }
+            if radar {
+                let template = "https://maps.dwd.de/geoserver/dwd/wms?service=WMS&version=1.3.0&request=GetMap&layers=dwd:Niederschlagsradar&styles=&format=image/png&transparent=true&crs=EPSG:3857&width=256&height=256&bbox={bbox-epsg-3857}&t=\\(radarKey)"
+                add("navi-raster-radar", "navi-source-radar", template, 0.62)
             }
         }
 

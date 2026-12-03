@@ -50,6 +50,17 @@ struct NaviMapSurface: View {
         }
     }
 
+    private var mapAreas: [MapLibrePolygonArea] {
+        var areas: [MapLibrePolygonArea] = []
+        if let city = CityAtlas.shared.cityDrawing, !city.rings.isEmpty {
+            areas.append(MapLibrePolygonArea(id: "city-outlines", rings: city.rings, isZone: false))
+        }
+        if let zones = CityAtlas.shared.zoneDrawing, !zones.rings.isEmpty {
+            areas.append(MapLibrePolygonArea(id: "low-emission-zones", rings: zones.rings, isZone: true))
+        }
+        return areas
+    }
+
     private var visibleRoadEvents: [RoadEvent] {
         guard let bounds = model.map?.visibleCoordinateBounds else { return RoadEvents.shared.events }
         return RoadEvents.shared.events.filter { event in
@@ -176,6 +187,11 @@ struct NaviMapSurface: View {
                 },
                 trafficSegments: trafficSegments,
                 roadLines: roadLines,
+                areas: mapAreas,
+                satelliteEnabled: settings.satellite,
+                terrainEnabled: settings.terrain,
+                radarEnabled: settings.radarOn,
+                radarCacheKey: Int(Date().timeIntervalSince1970 / 300),
                 pins: pins,
                 followsUser: model.nav?.following ?? false,
                 userCoordinate: model.userLatLng.map {
