@@ -26,7 +26,10 @@ struct KiteDock: View {
         }
         .padding(6)
         .frame(height: Self.height)
-        .glass(Capsule(style: .continuous))
+        // Opaque cockpit dock: map labels must not bleed through the controls.
+        .background(Capsule(style: .continuous).fill(AeroDrive.graphite.opacity(0.96)))
+        .overlay(Capsule(style: .continuous).stroke(AeroDrive.gold.opacity(0.48), lineWidth: 1))
+        .shadow(color: .black.opacity(0.28), radius: 14, y: 6)
         .padding(.horizontal, 12)
         .padding(.bottom, Self.bottomGap(bottomInset))
     }
@@ -40,21 +43,11 @@ struct KiteDock: View {
                 if chosen {
                     // The pane of glass under the chosen item: teal-tinted, with a bright rim on top.
                     Capsule(style: .continuous)
-                        .fill(
-                            LinearGradient(colors: [Vela.accent(scheme).opacity(scheme == .dark ? 0.34 : 0.24),
-                                                    Vela.accent(scheme).opacity(scheme == .dark ? 0.16 : 0.10)],
-                                           startPoint: .top, endPoint: .bottom)
-                        )
-                        .overlay(
-                            Capsule(style: .continuous)
-                                .stroke(
-                                    LinearGradient(colors: [Color.white.opacity(scheme == .dark ? 0.34 : 0.85),
-                                                            Color.white.opacity(0.04)],
-                                                   startPoint: .top, endPoint: .bottom),
-                                    lineWidth: 1
-                                )
-                        )
-                        .shadow(color: Vela.accent(scheme).opacity(scheme == .dark ? 0.45 : 0.30), radius: 10, y: 3)
+                        .fill(LinearGradient(colors: [AeroDrive.gold.opacity(0.34), AeroDrive.gold.opacity(0.16)],
+                                             startPoint: .top, endPoint: .bottom))
+                        .overlay(Capsule(style: .continuous)
+                            .stroke(Color.white.opacity(0.38), lineWidth: 1))
+                        .shadow(color: AeroDrive.gold.opacity(0.28), radius: 8, y: 3)
                         .matchedGeometryEffect(id: "dockPane", in: pane)
                 }
                 VStack(spacing: 3) {
@@ -64,7 +57,7 @@ struct KiteDock: View {
                     Text(title)
                         .font(.system(size: 11, weight: chosen ? .bold : .medium))
                 }
-                .foregroundColor(chosen ? Vela.accentText(scheme) : Vela.muted(scheme))
+                .foregroundColor(chosen ? Color.white : Color.white.opacity(0.72))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Capsule(style: .continuous))
