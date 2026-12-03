@@ -28,8 +28,7 @@ public enum Photon {
 
     /** The address at a point, for a dropped pin. */
     public static func reverse(_ p: LatLng) async -> Place? {
-        let lang = Locale.current.language.languageCode?.identifier ?? "de"
-        guard let url = URL(string: "https://photon.komoot.io/reverse?lat=\(p.lat)&lon=\(p.lng)&limit=1&lang=\(lang)") else { return nil }
+        guard let url = URL(string: "https://photon.komoot.io/reverse?lat=\(p.lat)&lon=\(p.lng)&limit=1") else { return nil }
         var r = URLRequest(url: url)
         r.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         r.timeoutInterval = 10
@@ -55,42 +54,13 @@ public enum Photon {
             let osmId = (p["osm_id"] as? NSNumber)?.stringValue ?? "\(loc.lat),\(loc.lng)"
             var place = Place(id: "osm:\(s("osm_type") ?? "")\(osmId)", name: title, location: loc, source: "osm")
             place.category = named
-                ? localizedCategory(key: s("osm_key"), value: s("osm_value"))
+                ? s("osm_value")?.replacingOccurrences(of: "_", with: " ").capitalizedFirst
                 : "Address"
             place.address = [named ? street : nil, locality, s("country")].compactMap { $0 }.joined(separator: ", ").nilIfBlank
             place.distanceMeters = near?.distance(to: loc)
             return place
         }
     }
-    private static func localizedCategory(key: String?, value: String?) -> String? {
-        guard let value else { return nil }
-        let lang = Locale.current.language.languageCode?.identifier ?? "de"
-        let normalized = value.lowercased()
-        let german: [String: String] = [
-            "driving_school": "Fahrschule", "school": "Schule", "kindergarten": "Kindergarten",
-            "restaurant": "Restaurant", "cafe": "Café", "fast_food": "Imbiss", "fuel": "Tankstelle",
-            "pharmacy": "Apotheke", "hospital": "Krankenhaus", "doctors": "Arztpraxis",
-            "bank": "Bank", "supermarket": "Supermarkt", "convenience": "Geschäft",
-            "bakery": "Bäckerei", "clothes": "Bekleidungsgeschäft", "car_repair": "Autowerkstatt",
-            "parking": "Parkplatz", "hotel": "Hotel", "park": "Park", "hairdresser": "Friseur",
-            "dentist": "Zahnarzt", "police": "Polizei", "post_office": "Postfiliale",
-            "library": "Bibliothek", "place_of_worship": "Kirche"
-        ]
-        let polish: [String: String] = [
-            "driving_school": "Szkoła nauki jazdy", "school": "Szkoła", "kindergarten": "Przedszkole",
-            "restaurant": "Restauracja", "cafe": "Kawiarnia", "fast_food": "Fast food", "fuel": "Stacja paliw",
-            "pharmacy": "Apteka", "hospital": "Szpital", "doctors": "Przychodnia",
-            "bank": "Bank", "supermarket": "Supermarket", "convenience": "Sklep",
-            "bakery": "Piekarnia", "clothes": "Sklep odzieżowy", "car_repair": "Warsztat samochodowy",
-            "parking": "Parking", "hotel": "Hotel", "park": "Park", "hairdresser": "Fryzjer",
-            "dentist": "Dentysta", "police": "Policja", "post_office": "Poczta",
-            "library": "Biblioteka", "place_of_worship": "Kościół"
-        ]
-        if lang == "de", let label = german[normalized] { return label }
-        if lang == "pl", let label = polish[normalized] { return label }
-        return value.replacingOccurrences(of: "_", with: " ").capitalizedFirst
-    }
-
 }
 
 extension String {

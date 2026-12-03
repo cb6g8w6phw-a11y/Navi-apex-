@@ -4,10 +4,6 @@ options:
   bundleIdPrefix: app.vela
   deploymentTarget:
     iOS: "16.2"
-packages:
-  MapLibre:
-    url: https://github.com/maplibre/maplibre-gl-native-distribution
-    from: 7.1.0
 targets:
   Kite:
     type: application
@@ -18,8 +14,6 @@ targets:
       - App/Assets.xcassets
     dependencies:
       - target: ApexWidgets
-      - package: MapLibre
-        product: MapLibre
     scheme: {}
     info:
       path: App/Info.plist

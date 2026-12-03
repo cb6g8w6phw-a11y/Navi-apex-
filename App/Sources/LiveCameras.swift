@@ -100,7 +100,7 @@ struct LiveCamerasPage: View {
     }
 }
 
-struct LiveCameraShot: View {
+private struct LiveCameraShot: View {
     let camera: HighwayCamera
     @Environment(\.dismiss) private var dismiss
 

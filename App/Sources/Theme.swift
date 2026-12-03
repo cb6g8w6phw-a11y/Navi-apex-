@@ -5,17 +5,6 @@ import UIKit
  * Kite's colors: a deep navy night look with one bright teal for "go" (the Android app's
  * names are kept so older code reads the same). Sized and colored for a phone in a car holder.
  */
-/** AERO DRIVE OS cockpit palette: restrained champagne gold on deep graphite. */
-enum AeroDrive {
-    static let gold = Color(hex: 0xD6AD62)
-    static let goldBright = Color(hex: 0xF0D18B)
-    static let goldMuted = Color(hex: 0x927342)
-    static let graphite = Color(hex: 0x0B1017)
-    static let panel = Color(hex: 0x151C26)
-    static let panelRaised = Color(hex: 0x1C2632)
-    static let hairline = Color.white.opacity(0.12)
-}
-
 enum Vela {
     /** The Black theme: pure black pages and cards, for OLED screens and night driving. */
     static var black: Bool { AppSettings.shared.theme == .black }

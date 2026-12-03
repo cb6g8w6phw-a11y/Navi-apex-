@@ -184,16 +184,8 @@ final class AppSettings: ObservableObject {
         // Off until the person says yes on the Waze screen.
         waze = d.bool(forKey: "waze")
         wazeAsked = d.bool(forKey: "wazeAsked")
-        let storedWazeKinds = d.stringArray(forKey: "wazeKinds")
-        let previousDefault: Set<String> = ["police", "accident", "hazard", "weather"]
-        if storedWazeKinds == nil || Set(storedWazeKinds ?? []) == previousDefault {
-            // Expand the old out-of-box selection to every report type Waze can expose.
-            wazeKinds = Set(WazeAlert.Kind.allCases)
-            d.set(WazeAlert.Kind.allCases.map(\.rawValue), forKey: "wazeKinds")
-        } else {
-            // Keep a user's explicitly customized selection unchanged.
-            wazeKinds = Set((storedWazeKinds ?? []).compactMap(WazeAlert.Kind.init(rawValue:)))
-        }
+        wazeKinds = (d.stringArray(forKey: "wazeKinds")).map { Set($0.compactMap(WazeAlert.Kind.init(rawValue:))) }
+            ?? [.police, .accident, .hazard, .weather]
         wazeOnMap = d.object(forKey: "wazeOnMap") as? Bool ?? true
         wazeVoice = d.object(forKey: "wazeVoice") as? Bool ?? true
         wazeHeatmap = d.bool(forKey: "wazeHeatmap")

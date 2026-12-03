@@ -105,9 +105,6 @@ final class AppModel: ObservableObject {
     @Published var results: [Place] = []
     @Published var resultsTitle = ""
     @Published var selected: Place?
-    /// Explicit target for the visible MapLibre camera when a place or pin is selected.
-    @Published var mapFocusCoordinate: LatLng?
-    @Published var mapFocusRevision = 0
     @Published var searching = false
     /** The search box is open (so weather and fuel step aside to the left edge). */
     @Published var searchActive = false
@@ -124,11 +121,6 @@ final class AppModel: ObservableObject {
     /** Which page of the dock is open. */
     @Published var tab: AppTab = .map
     /** Live Waze reports in view, for the "Live from Waze" chip; nil until Waze answers. */
-    @Published var wazeLiveAlerts: [WazeAlert] = []
-    /** OpenStreetMap cameras loaded for the current visible map area. */
-    @Published var mapRoadCameras: [RoadCamera] = []
-    /** Cached public-transport line geometry for the MapLibre renderer. */
-    @Published var mapRailLines: [MapLibreRoadLine] = []
     @Published var wazeLiveCount: Int?
     /** The police risk around you (0 to 100), for the chip on the map. */
     @Published var areaRisk: Int?
@@ -157,12 +149,6 @@ final class AppModel: ObservableObject {
     @Published var autoStart = false
     /** Bumped when the map should redraw overlays that don't come from a published value. */
     @Published var mapTick = 0
-    /** Explicit camera command; unlike mapTick, this changes only for user-requested framing. */
-    @Published var cameraCommandRevision = 0
-    /// A separate, explicit MapLibre recenter command; never infer this from the hidden MapKit viewport.
-    @Published var userRecenterCoordinate: LatLng?
-    @Published var userRecenterRevision = 0
-    private var pendingCenterOnUser = false
     /** Which way the map faces, for the compass button. */
     @Published var mapHeading: Double = 0
     /** Compass figure-eight, opened only from Settings › Trasy. */
@@ -350,8 +336,6 @@ final class AppModel: ObservableObject {
         if p.distanceMeters == nil, let u = userLatLng { p.distanceMeters = u.distance(to: p.location) }
         selected = p
         detent = .half
-        mapFocusCoordinate = p.location
-        mapFocusRevision &+= 1
         guard let map else { return }
         let target = CLLocationCoordinate2D(latitude: p.location.lat, longitude: p.location.lng)
         let pad = sideInset > 0 ? UIEdgeInsets(top: 0, left: sideInset, bottom: 0, right: 0)
@@ -491,11 +475,7 @@ final class AppModel: ObservableObject {
         Task {
             guard let found = await Photon.reverse(point), selected?.id == pin.id else { return }
             var p = pin
-            p.name = found.name
-            p.category = found.category
-            p.address = found.address
-            p.phone = found.phone
-            p.website = found.website
+            p.address = [found.name, found.address].compactMap { $0 }.joined(separator: ", ")
             selected = p
         }
     }
@@ -815,8 +795,7 @@ final class AppModel: ObservableObject {
     func recenterNav() {
         guard let n = nav else { return }
         n.following = true
-        if let loc = location.last ?? map?.userLocation.location { followCamera(n, loc, animated: true) }
-        cameraCommandRevision += 1
+        if let loc = location.last { followCamera(n, loc, animated: true) }
     }
 
     /** Show the whole remaining trip; the camera stops following until re-centered. */
@@ -828,12 +807,6 @@ final class AppModel: ObservableObject {
     }
 
     private func locationChanged(_ loc: CLLocation) {
-        if pendingCenterOnUser {
-            pendingCenterOnUser = false
-            userRecenterCoordinate = LatLng(loc.coordinate.latitude, loc.coordinate.longitude)
-            userRecenterRevision += 1
-            cameraCommandRevision += 1
-        }
         watchPump(loc)
         guard let n = nav, !n.isCouch else { return }
         n.handle(loc)
@@ -891,26 +864,12 @@ final class AppModel: ObservableObject {
     // MARK: Map
 
     func centerOnUser() {
-        guard map != nil else { return }
-        let loc = location.last ?? map?.userLocation.location
-        guard let loc else {
-            pendingCenterOnUser = true
+        guard let map, let loc = location.last ?? map.userLocation.location else {
             if location.denied { LocationService.openSettings() } else { location.start() }
             return
         }
-        let age = Date().timeIntervalSince(loc.timestamp)
-        // Do not fly to an old cached GPS fix; wait for a fresh, accurate reading instead.
-        guard age >= -2, age <= 25, loc.horizontalAccuracy >= 0, loc.horizontalAccuracy <= 100 else {
-            pendingCenterOnUser = true
-            location.start()
-            return
-        }
-        pendingCenterOnUser = false
-        userRecenterCoordinate = LatLng(loc.coordinate.latitude, loc.coordinate.longitude)
-        userRecenterRevision += 1
-        map?.show(MKMapView.rect(around: loc.coordinate, meters: 900),
-                  padding: UIEdgeInsets(top: 0, left: sideInset, bottom: 0, right: 0), animated: true)
-        cameraCommandRevision += 1
+        map.show(MKMapView.rect(around: loc.coordinate, meters: 1200),
+                 padding: UIEdgeInsets(top: 0, left: sideInset, bottom: 0, right: 0), animated: true)
     }
 
     private func resetCamera() {
@@ -923,7 +882,6 @@ final class AppModel: ObservableObject {
 
     func frame(_ points: [LatLng], bottomFraction: CGFloat = 0.45, top: CGFloat = 130) {
         guard let map, let first = points.first else { return }
-        cameraCommandRevision += 1
         if points.count == 1 {
             let c = CLLocationCoordinate2D(latitude: first.lat, longitude: first.lng)
             map.show(MKMapView.rect(around: c, meters: 1200),

@@ -14,7 +14,7 @@ struct DirectionsOverlay: View {
         if d.transit { return 124 }
         let rows: CGFloat
         if d.route != nil {
-            let n = min(4, max(d.current.count, 1))
+            let n = min(3, max(d.current.count, 1))
             rows = CGFloat(n) * 36 + CGFloat(max(0, n - 1)) * 4
         } else {
             rows = 44
@@ -238,7 +238,7 @@ struct CompactRoutes: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let routes = Array(state.current.prefix(4))
+        let routes = Array(state.current.prefix(3))
         VStack(spacing: 4) {
             ForEach(Array(routes.enumerated()), id: \.element.id) { i, r in
                 let on = r.id == state.route?.id

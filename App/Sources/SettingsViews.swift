@@ -32,6 +32,11 @@ struct LayersSheet: View {
                 tile("Alerty", waze: Waze.shares.contains(.police) ? .police : .closure, on: settings.wazeOn && settings.wazeOnMap) {
                     if settings.waze && settings.wazeOnMap { settings.wazeOnMap = false } else { settings.waze = true; settings.wazeOnMap = true }
                 }
+                if Waze.shares.contains(.police) {
+                    tile("Mapa policji", icon: "flame.fill", on: settings.wazeOn && settings.wazeHeatmap) {
+                        if settings.waze && settings.wazeHeatmap { settings.wazeHeatmap = false } else { settings.waze = true; settings.wazeHeatmap = true }
+                    }
+                }
             }
             Spacer()
         }
@@ -104,6 +109,9 @@ struct SettingsView: View {
                         groupLine
                         menuRow("Kamery i prędkość", detail: "Fotoradary, alarm prędkości",
                                 icon: "camera.fill", color: 0xDC2626, grouped: true) { camerasPage }
+                        groupLine
+                        menuRow("Kamery na żywo", detail: "Zdjęcia z autostrad w Niemczech",
+                                icon: "video.fill", color: 0x2563EB, grouped: true) { LiveCamerasPage() }
                     }
                     settingsGroup {
                         menuRow("Ostrzeżenia drogowe", detail: "Policja, wypadki, zamknięcia",
@@ -117,6 +125,9 @@ struct SettingsView: View {
                     settingsGroup {
                         menuRow("Mapa i wyświetlanie", detail: "Motyw, jednostki, parking",
                                 icon: "circle.lefthalf.filled", color: 0x334155, grouped: true) { mapPage }
+                        groupLine
+                        menuRow("Muzyka", detail: "Apple Music, Spotify i własne linki",
+                                value: MusicCatalog.active(settings).name, icon: "music.note", color: 0xFA2D48, grouped: true) { musicPage }
                         groupLine
                         menuRow("Moje miejsca", detail: "Dom i praca",
                                 icon: "house.fill", color: 0x16A34A, grouped: true) { placesPage }
@@ -401,6 +412,63 @@ struct SettingsView: View {
         .navigationTitle("Mapa i wyświetlanie")
     }
 
+    private var musicPage: some View {
+        Form {
+            Section {
+                ForEach(MusicCatalog.builtins) { app in
+                    Toggle(isOn: Binding(
+                        get: { settings.musicEnabled.contains(app.id) || (settings.musicEnabled.isEmpty && app.id == "apple") },
+                        set: { settings.setMusic(app.id, on: $0) }
+                    )) {
+                        SettingLabel(app.name,
+                                     detail: app.isApple ? "Pauza, poprzedni i następny w trakcie jazdy." : "Otwiera aplikację. iPhone nie oddaje jej pauzy.",
+                                     icon: app.symbol, color: app.color)
+                    }
+                    if app.id != "apple" && settings.musicEnabled.contains(app.id) {
+                        Button("Otwórz \(app.name)") { MusicCatalog.open(app) }
+                            .foregroundColor(.primary)
+                    }
+                }
+            } header: {
+                Text("Usługi")
+            } footer: {
+                Text("Włączone usługi widać w odtwarzaczu pod ceną paliwa. Apple Music da się prowadzić stąd. Reszta otwiera swoją aplikację.")
+            }
+            Section {
+                TextField("Nazwa, np. Mornye", text: $musicName)
+                TextField("Link albo schemat, np. livecontainer://", text: $musicLink)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .keyboardType(.URL)
+                Button("Dodaj z linku") {
+                    if settings.addMusicLink(name: musicName, link: musicLink) {
+                        musicName = ""
+                        musicLink = ""
+                        musicNote = ""
+                    } else {
+                        musicNote = "Wpisz nazwę i link. Adres ze strony, schemat aplikacji albo link z Live Container."
+                    }
+                }
+                if !musicNote.isEmpty {
+                    Text(musicNote).font(.footnote).foregroundColor(.secondary)
+                }
+                ForEach(settings.musicExtras) { extra in
+                    Button { MusicCatalog.open(MusicTarget(id: extra.id, name: extra.name, symbol: "link", color: 0x0891B2, link: extra.link, store: nil)) } label: {
+                        SettingLabel(extra.name, detail: extra.link, icon: "link", color: 0x0891B2)
+                    }
+                    .foregroundColor(.primary)
+                }
+                .onDelete { settings.removeMusicLinks(at: $0) }
+            } header: {
+                Text("Inne z linku")
+            } footer: {
+                Text("Tak jak dokładanie usługi w Mornye: wklejasz link i Navapp go otwiera. Przesuń wiersz w lewo, żeby usunąć. Navapp nie pobiera utworów.")
+            }
+        }
+        .kiteList()
+        .navigationTitle("Muzyka")
+    }
+
     private var placesPage: some View {
         Form {
             Section {
@@ -656,13 +724,14 @@ struct WazeSettingsView: View {
                 }
                 if Waze.shares.contains(.police) {
                     Section {
+                        Toggle("Mapa policji", isOn: $settings.wazeHeatmap)
                         Toggle("Ryzyko policyjne w trakcie jazdy", isOn: $settings.policeRisk)
                         LabeledContent("Zapamiętane zgłoszenia policji", value: "\(remembered)")
                         if remembered > 0 {
                             Button("Zapomnij wszystkie", role: .destructive) { confirmClear = true }
                         }
                     } footer: {
-                        Text("Na mapie wyświetlane są pojedyncze, aktualne zgłoszenia. Historia zgłoszeń służy wyłącznie do obliczania ryzyka policyjnego na trasie i jest przechowywana lokalnie przez 90 dni.")
+                        Text("A glow where police get reported most, and a low, medium or high risk for the road ahead (counting reports made at this time of day most). Waze only shares what's live now, so Navapp remembers the reports it sees on this phone, for 90 days and never anywhere else, and both fill in the more you use it.")
                     }
                 }
             }

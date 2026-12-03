@@ -249,6 +249,47 @@ final class RoadGradientRenderer: MKGradientPolylineRenderer {
 
 typealias StyledLine = (line: MKPolyline, style: LineStyle)
 
+/** The glow where police get reported: soft coloured blobs, drawn under the routes. */
+final class HeatOverlay: NSObject, MKOverlay {
+    let points: [MKMapPoint]
+    var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: 0, longitude: 0) }
+    var boundingMapRect: MKMapRect { MKMapRect.world }
+
+    init(_ coords: [CLLocationCoordinate2D]) {
+        points = coords.map { MKMapPoint($0) }
+    }
+}
+
+final class HeatRenderer: MKOverlayRenderer {
+    private static func radius(atZoom z: Double) -> Double {
+        let stops: [(Double, Double)] = [(6, 14), (10, 26), (14, 48), (17, 70)]
+        if z <= stops[0].0 { return stops[0].1 }
+        for i in 1..<stops.count where z <= stops[i].0 {
+            let (z0, r0) = stops[i - 1], (z1, r1) = stops[i]
+            return r0 + (r1 - r0) * (z - z0) / (z1 - z0)
+        }
+        return stops[stops.count - 1].1
+    }
+
+    override func draw(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) {
+        guard let heat = overlay as? HeatOverlay else { return }
+        let zoom = log2(Double(zoomScale) * 1_048_576)
+        let r = Self.radius(atZoom: zoom) / Double(zoomScale)
+        let area = mapRect.insetBy(dx: -r, dy: -r)
+        let colors = [
+            UIColor(red: 213 / 255, green: 0, blue: 0, alpha: 0.55).cgColor,
+            UIColor(red: 233 / 255, green: 30 / 255, blue: 99 / 255, alpha: 0.4).cgColor,
+            UIColor(red: 124 / 255, green: 77 / 255, blue: 1, alpha: 0.25).cgColor,
+            UIColor(red: 66 / 255, green: 133 / 255, blue: 244 / 255, alpha: 0).cgColor,
+        ] as CFArray
+        guard let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 0.35, 0.65, 1]) else { return }
+        for p in heat.points where area.contains(p) {
+            let c = point(for: p)
+            context.drawRadialGradient(gradient, startCenter: c, startRadius: 0, endCenter: c, endRadius: CGFloat(r), options: [])
+        }
+    }
+}
+
 // MARK: - The map
 
 /** The full-screen map: Apple Maps, with Kite's own layers on top (result pins, routes with traffic,
@@ -273,8 +314,7 @@ struct VelaMapView: UIViewRepresentable {
         map.isRotateEnabled = true
         map.selectableMapFeatures = [.pointsOfInterest]
         map.overrideUserInterfaceStyle = dark ? .dark : .light
-        // Start over central Europe rather than New York before GPS obtains the first fix.
-        map.region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 51.1657, longitude: 10.4515),
+        map.region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 40.7484, longitude: -73.9857),
                                         latitudinalMeters: 25_000, longitudinalMeters: 25_000)
 
         let tap = UITapGestureRecognizer(target: c, action: #selector(Coordinator.tapped(_:)))
@@ -301,14 +341,13 @@ struct VelaMapView: UIViewRepresentable {
         }
 
         c.dark = dark
-        c.startWazeRefresh(on: map)
         model.map = map
         // Reports found by the background sweep show on the heat map straight away.
         WazeHistory.shared.onChange = { [weak c, weak map] in if let c, let map { c.render(map) } }
-        RoadEvents.shared.onChange = { [weak c, weak map, weak model = model] in if let c, let map { c.render(map); model?.mapTick += 1 } }
-        ClosureBoard.shared.onChange = { [weak c, weak map, weak model = model] in if let c, let map { c.render(map); model?.mapTick += 1 } }
-        FuelPrices.shared.onChange = { [weak c, weak map, weak model = model] in if let c, let map { c.render(map); model?.mapTick += 1 } }
-        CityAtlas.shared.onChange = { [weak c, weak map, weak model = model] in if let c, let map { c.render(map); model?.mapTick += 1 } }
+        RoadEvents.shared.onChange = { [weak c, weak map] in if let c, let map { c.render(map) } }
+        ClosureBoard.shared.onChange = { [weak c, weak map] in if let c, let map { c.render(map) } }
+        FuelPrices.shared.onChange = { [weak c, weak map] in if let c, let map { c.render(map) } }
+        CityAtlas.shared.onChange = { [weak c, weak map] in if let c, let map { c.render(map) } }
         CityAtlas.shared.warm()
         // On a first launch, location is asked for after the welcome, not on top of it.
         if (settings.welcomed && !settings.needsWazeChoice) || DemoScript.active { model.location.start() }
@@ -328,37 +367,14 @@ struct VelaMapView: UIViewRepresentable {
         c.loadFuel(map)
     }
 
-    static func dismantleUIView(_ map: MKMapView, coordinator: Coordinator) {
-        coordinator.stopWazeRefresh()
-        WazeHistory.shared.onChange = nil
-        RoadEvents.shared.onChange = nil
-        ClosureBoard.shared.onChange = nil
-        FuelPrices.shared.onChange = nil
-        CityAtlas.shared.onChange = nil
-    }
-
     @MainActor
     final class Coordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
         let model: AppModel
-        private var wazeRefreshTimer: Timer?
         var dark = false
         private var movedToUser = false
         private var pinDroppedAt = Date.distantPast
         /** When the map itself last picked something (a place, a pin, a report), so the empty-map tap stays out of it. */
         private var lastPickAt = Date.distantPast
-
-        func startWazeRefresh(on map: MKMapView) {
-            stopWazeRefresh()
-            wazeRefreshTimer = Timer.scheduledTimer(withTimeInterval: 90, repeats: true) { [weak self, weak map] _ in
-                guard let self, let map, self.model.settings.wazeOn else { return }
-                self.loadWaze(map)
-            }
-        }
-
-        func stopWazeRefresh() {
-            wazeRefreshTimer?.invalidate()
-            wazeRefreshTimer = nil
-        }
 
         private var lastResultsKey = ""
         private var lastRouteKey = ""
@@ -395,7 +411,7 @@ struct VelaMapView: UIViewRepresentable {
         private var waveLink: CADisplayLink?
         private var wavePump: WavePump?
 
-
+        private var heatOverlay: HeatOverlay?
         private var terrainOverlay: MKTileOverlay?
         private var radarOverlay: DWDRadarOverlay?
         private var cityOverlay: CityRingOverlay?
@@ -413,7 +429,7 @@ struct VelaMapView: UIViewRepresentable {
 
         /** Cameras fetched so far, and the 0.1° cells already asked for (cameras don't move). */
         private var cameras: [Int64: RoadCamera] = [:]
-        private var cameraCells: [String: Date] = [:]
+        private var cameraCells: Set<String> = []
         private var cameraFetch: Task<Void, Never>?
         private var railFetch: Task<Void, Never>?
         /** Live Waze reports for the box last asked about, and when. */
@@ -503,7 +519,7 @@ struct VelaMapView: UIViewRepresentable {
             }
 
             let z = map.zoomLevel
-            gates = [z >= 12, z >= 14, z >= 11, z >= 9]
+            gates = [z >= 11, z >= 14, z >= 11, z >= 9]
             renderResults(map)
             renderRoutes(map)
             renderCameras(map)
@@ -533,6 +549,7 @@ struct VelaMapView: UIViewRepresentable {
             var styles: [ObjectIdentifier: LineStyle] = [:]
             if let t = terrainOverlay { ordered.append(t) }
             if let r = radarOverlay { ordered.append(r) }
+            if let h = heatOverlay { ordered.append(h) }
             if let c = cityOverlay { ordered.append(c) }
             if let z = zoneOverlay { ordered.append(z) }
             for group in [railLines, routeLines] {
@@ -614,10 +631,7 @@ struct VelaMapView: UIViewRepresentable {
         private func renderCameras(_ map: MKMapView) {
             let s = model.settings
             let line = model.nav?.route.polyline ?? model.directions?.route?.polyline ?? []
-            let cameraFingerprint = cameras.values.sorted { $0.id < $1.id }.map { c in
-                "\(c.id):\(c.kind.rawValue):\(Int((c.location.lat * 100_000).rounded())):\(Int((c.location.lng * 100_000).rounded())):\(c.maxspeedKmh ?? 0)"
-            }.joined(separator: "|")
-            let key = "\(s.speedCameras)\(s.plateCameras)\(s.watchCameras)\(cameraFingerprint)\(line.count)\(line.first?.lat ?? 0)\(gates[0])"
+            let key = "\(s.speedCameras)\(s.plateCameras)\(s.watchCameras)\(cameras.count)\(line.count)\(line.first?.lat ?? 0)\(gates[0])"
             guard key != lastCameraKey else { return }
             lastCameraKey = key
             guard gates[0] else { replaceAnnotations(&cameraAnns, [], map); return }
@@ -658,17 +672,18 @@ struct VelaMapView: UIViewRepresentable {
 
         private func renderWaze(_ map: MKMapView) {
             let s = model.settings
+            let history = WazeHistory.shared.sightings
             let kinds = s.wazeKinds.map(\.rawValue).sorted().joined()
             // While navigating, drivers' reports from Waze's app servers too (the live map has only closures).
             let live = model.nav?.liveAlerts ?? []
             let b = map.visibleCoordinateBounds
             let q = { (v: Double) in Int((v * 20).rounded()) }
-            let key = "\(s.wazeOn)\(s.wazeOnMap)\(s.wazeMaxAge)\(kinds)\(wazeAt.timeIntervalSince1970)\(live.map(\.id).joined())\(gates[2])\(q(b.sw.latitude))\(q(b.sw.longitude))\(q(b.ne.latitude))\(q(b.ne.longitude))"
+            let key = "\(s.wazeOn)\(s.wazeOnMap)\(s.wazeHeatmap)\(s.wazeMaxAge)\(kinds)\(wazeAt.timeIntervalSince1970)\(history.count)\(live.map(\.id).joined())\(gates[2])\(q(b.sw.latitude))\(q(b.ne.longitude))"
             guard key != lastWazeKey else { return }
             lastWazeKey = key
             let ids = Set(wazeAlerts.map(\.id))
             let all = wazeAlerts + live.filter { !ids.contains($0.id) }
-            let shown = s.wazeOn && s.wazeOnMap && gates[2] ? all.filter { s.shows($0) } : []
+            let shown = s.wazeOn && (s.wazeOnMap || s.wazeHeatmap) && gates[2] ? all.filter { s.shows($0) && ($0.kind == .police || s.wazeOnMap) } : []
             let anns: [KiteAnnotation] = shown.map { a in
                 let m = KiteAnnotation(layer: .waze, id: a.id, coordinate: coord(a.location))
                 let camera = a.subtype.contains("CAMERA")
@@ -677,8 +692,21 @@ struct VelaMapView: UIViewRepresentable {
                 m.opacity = max(0.55, 1 - Date().timeIntervalSince(a.reportedAt) / 14_400)
                 return m
             }
-            // Current Waze reports are drawn as individual map icons only.
+            // Ikony policji tylko live; WazeHistory służy wyłącznie do heatmapy i PoliceRisk.
             replaceAnnotations(&wazeAnns, anns, map)
+
+            let heatOn = s.wazeOn && s.wazeHeatmap && s.wazePolice
+            var newHeat: HeatOverlay?
+            if heatOn {
+                var seen = Set(history.map(\.id))
+                var pts = history.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) }
+                for a in all where a.kind == .police && seen.insert(a.id).inserted { pts.append(coord(a.location)) }
+                if !pts.isEmpty { newHeat = HeatOverlay(pts) }
+            }
+            if newHeat != nil || heatOverlay != nil {
+                heatOverlay = newHeat
+                overlaysDirty = true
+            }
         }
 
         /** Roadworks, closures and jams from the motorway authority, drawn as the stretch itself. */
@@ -963,12 +991,10 @@ struct VelaMapView: UIViewRepresentable {
                     if shaft.count >= 2 {
                         let tip = shaft[shaft.count - 1]
                         let prev = Geo.point(along: line, meters: max(a, b - 4), cumulative: cum)
-                        // A restrained gold maneuver highlight: keep it narrow so it reads
-                        // as route guidance, not a row of oversized orange incident markers.
-                        let paint = UIColor(hex: 0xD6AD62)
-                        addMove(shaft, LineStyle(color: .black, width: 9, alpha: 0.22, relative: 0.85))
-                        addMove(shaft, LineStyle(color: paint, width: 7, relative: 0.72))
-                        addMove(shaft, LineStyle(color: UIColor.white.withAlphaComponent(0.82), width: 3.5, relative: 0.42))
+                        let paint = slip.contains(m.type) ? UIColor(hex: 0xF59E0B) : UIColor(hex: 0x0F766E)
+                        addMove(shaft, LineStyle(color: .black, width: 17, alpha: 0.35, relative: 0.85))
+                        addMove(shaft, LineStyle(color: paint, width: 15, relative: 0.72))
+                        addMove(shaft, LineStyle(color: .white, width: 9, relative: 0.42))
                         let head = KiteAnnotation(layer: .turnHead, id: "turn-head", coordinate: coord(tip))
                         head.icon = "turn-head"
                         head.bearing = Geo.bearing(prev, tip)
@@ -1038,53 +1064,39 @@ struct VelaMapView: UIViewRepresentable {
         /** Live Waze reports for the view and a margin, asked again after two minutes or when the map leaves the box. */
         func loadWaze(_ map: MKMapView) {
             let s = model.settings
-            if s.wazeOn, s.policeRisk, !DemoScript.active {
+            if s.wazeOn, s.wazeHeatmap || s.policeRisk, !DemoScript.active {
                 var places: [LatLng] = []
                 if let c = map.userLocation.location?.coordinate, CLLocationCoordinate2DIsValid(c) { places.append(LatLng(c.latitude, c.longitude)) }
                 if let h = s.home { places.append(h.location) }
                 if let w = s.work { places.append(w.location) }
                 WazeHistory.shared.sweepIfDue(places)
             }
-            guard s.wazeOn, s.wazeOnMap, map.zoomLevel >= 11, wazeFetch == nil, !DemoScript.fakeWaze,
+            guard s.wazeOn, s.wazeOnMap || s.wazeHeatmap, map.zoomLevel >= 10, wazeFetch == nil, !DemoScript.fakeWaze,
                   Date().timeIntervalSince(wazeFailedAt) > 60 else { return }
             let b = map.visibleCoordinateBounds
             if let r = wazeBox, b.sw.latitude >= r.s, b.sw.longitude >= r.w, b.ne.latitude <= r.n, b.ne.longitude <= r.e,
-               Date().timeIntervalSince(wazeAt) < 90 { return }
+               Date().timeIntervalSince(wazeAt) < 120 { return }
             let dLat = (b.ne.latitude - b.sw.latitude) * 0.3, dLng = (b.ne.longitude - b.sw.longitude) * 0.3
             let box = (s: b.sw.latitude - dLat, w: b.sw.longitude - dLng, n: b.ne.latitude + dLat, e: b.ne.longitude + dLng)
             guard box.n - box.s < 1.5, box.e - box.w < 2.5 else { return }
             wazeFetch = Task { [weak self, weak map] in
-                let nearCoordinate = map?.userLocation.location?.coordinate ?? map?.centerCoordinate
-                    ?? CLLocationCoordinate2D(latitude: (box.s + box.n) / 2, longitude: (box.w + box.e) / 2)
-                let near = LatLng(nearCoordinate.latitude, nearCoordinate.longitude)
-                async let closures = Waze.alerts(south: box.s, west: box.w, north: box.n, east: box.e)
-                let driverReports = await WazeLive.shared.alerts(boxes: [box], near: near)
-                let closureReports = await closures
+                let found = await Waze.alerts(south: box.s, west: box.w, north: box.n, east: box.e)
                 guard let self else { return }
                 self.wazeFetch = nil
-                guard driverReports != nil || closureReports != nil else { self.wazeFailedAt = Date(); return }
-                var byID: [String: WazeAlert] = [:]
-                for alert in closureReports ?? [] { byID[alert.id] = alert }
-                for alert in driverReports ?? [] { byID[alert.id] = alert }
-                let found = Array(byID.values)
+                guard let found else { self.wazeFailedAt = Date(); return }
                 self.wazeAlerts = found
-                self.model.wazeLiveAlerts = found
                 self.wazeBox = box
                 self.wazeAt = Date()
                 WazeHistory.shared.record(found)
                 self.model.wazeLiveCount = found.filter { self.model.settings.shows($0) }.count
                 self.model.updateAreaRisk(live: found)
-                if let map {
-                    self.render(map)
-                    self.loadWaze(map)
-                }
+                if let map { self.render(map) }
             }
         }
 
         /** For the build's screenshots: made-up reports, so the badges and glow show without Waze. */
         func showDemoWaze(_ list: [WazeAlert], map: MKMapView) {
             wazeAlerts = list
-            model.wazeLiveAlerts = list
             wazeAt = Date()
             model.wazeLiveCount = list.count
             model.updateAreaRisk(live: list)
@@ -1101,16 +1113,6 @@ struct VelaMapView: UIViewRepresentable {
                 }
             }
             railLines = cases + colored
-            model.mapRailLines = model.settings.transitLines && model.nav == nil
-                ? railShapes.enumerated().map { index, shape in
-                    MapLibreRoadLine(
-                        id: "rail:\(index)",
-                        coordinates: shape.points.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) },
-                        kind: .rail,
-                        colorHex: shape.color
-                    )
-                }
-                : []
             overlaysDirty = true
         }
 
@@ -1149,13 +1151,7 @@ struct VelaMapView: UIViewRepresentable {
             guard (y1 - y0 + 1) * (x1 - x0 + 1) <= 12 else { return }
             let stamp = s.watchCameras ? "w" : ""
             var missing: [(Int, Int)] = []
-            let now = Date()
-            for y in y0...y1 {
-                for x in x0...x1 {
-                    let key = "\(y),\(x)\(stamp)"
-                    if cameraCells[key].map({ now.timeIntervalSince($0) < 86_400 }) != true { missing.append((y, x)) }
-                }
-            }
+            for y in y0...y1 { for x in x0...x1 where !cameraCells.contains("\(y),\(x)\(stamp)") { missing.append((y, x)) } }
             guard !missing.isEmpty else { return }
             let ys = missing.map(\.0), xs = missing.map(\.1)
             let south = Double(ys.min()!) * cell, north = Double(ys.max()! + 1) * cell
@@ -1167,14 +1163,8 @@ struct VelaMapView: UIViewRepresentable {
                 guard let self else { return }
                 self.cameraFetch = nil
                 guard let found else { return }
-                for (y, x) in missing { self.cameraCells["\(y),\(x)\(stamp)"] = Date() }
-                let staleIDs = self.cameras.compactMap { entry -> Int64? in
-                    let p = entry.value.location
-                    return p.lat >= south && p.lat <= north && p.lng >= west && p.lng <= east ? entry.key : nil
-                }
-                for id in staleIDs { self.cameras[id] = nil }
+                for (y, x) in missing { self.cameraCells.insert("\(y),\(x)\(stamp)") }
                 for c in found { self.cameras[c.id] = c }
-                self.model.mapRoadCameras = Array(self.cameras.values)
                 guard let map else { return }
                 self.render(map)
                 // The map may have moved on while this one was loading.
@@ -1363,6 +1353,11 @@ struct VelaMapView: UIViewRepresentable {
                 r.lineDashPattern = st.dash
                 return r
             }
+            if let heat = overlay as? HeatOverlay {
+                let r = HeatRenderer(overlay: heat)
+                r.alpha = 0.85
+                return r
+            }
             if overlay is CityRingOverlay {
                 return CityRingRenderer(overlay: overlay)
             }
@@ -1403,7 +1398,7 @@ struct VelaMapView: UIViewRepresentable {
         func mapView(_ map: MKMapView, regionDidChangeAnimated animated: Bool) {
             // Zooming across a layer's limit shows or hides it.
             let z = map.zoomLevel
-            let now = [z >= 12, z >= 14, z >= 11, z >= 9]
+            let now = [z >= 11, z >= 14, z >= 11, z >= 9]
             if now != gates { render(map) }
             loadCameras(map)
             loadWaze(map)
@@ -1415,7 +1410,6 @@ struct VelaMapView: UIViewRepresentable {
             renderFuel(map)
             noteHeading(map)
             CityAtlas.shared.consider(map)
-            model.mapTick += 1
         }
 
         /** The compass button shows while the map isn't facing north. */

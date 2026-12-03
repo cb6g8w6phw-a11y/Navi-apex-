@@ -7,9 +7,11 @@ struct NavigationOverlay: View {
     @State private var showSteps = false
     @State private var showAlong = false
     @State private var confirmEnd = false
+    @State private var showPlayer = false
     @State private var showClosure = false
     @State private var tripAside = false
     @Namespace private var tripMorph
+    @ObservedObject private var music = NowPlay.shared
     @Environment(\.colorScheme) private var scheme
     @Environment(\.sidePanel) private var panel
 
@@ -53,6 +55,26 @@ struct NavigationOverlay: View {
     var body: some View {
         // One column, so however many warnings are up, they push the map buttons down rather than cover them.
         VStack(spacing: 6) {
+            if nav.isCouch {
+                HStack(spacing: 10) {
+                    Text("Symulacja · \(nav.couchTitle)")
+                        .font(.system(size: 15, weight: .bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Spacer(minLength: 8)
+                    Button { model.endNavigation() } label: {
+                        Label("Zamknij", systemImage: "xmark")
+                            .font(.system(size: 16, weight: .bold))
+                            .padding(.horizontal, 14)
+                            .frame(height: 40)
+                            .foregroundColor(.white)
+                            .background(Capsule().fill(Color(hex: 0xDC2626)))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Zamknij symulację")
+                }
+                .padding(.horizontal, 4)
+            }
             VStack(spacing: 6) {
                 if nav.arrived {
                     ArrivedCard(name: nav.destination.name, onPark: nav.route.mode == .drive ? { model.saveParking() } : nil,
@@ -65,7 +87,18 @@ struct NavigationOverlay: View {
                         FuelAheadChip(ahead: f) { withAnimation { nav.dismissFuel() } }
                     }
                 }
-                if let note = nav.guidance, !nav.arrived {
+                if nav.isCouch, !nav.arrived {
+                    ForEach(Array(nav.couchNotes.enumerated()), id: \.offset) { _, note in
+                        MindNoteCard(note: note)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if let chip = nav.couchChip {
+                        HStack {
+                            UmweltChip(name: chip.name, blocked: chip.blocked)
+                            Spacer(minLength: 0)
+                        }
+                    }
+                } else if let note = nav.guidance, !nav.arrived {
                     MindNoteCard(note: note)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -173,10 +206,17 @@ struct NavigationOverlay: View {
             withAnimation(.spring(response: 0.55, dampingFraction: 0.78).delay(0.15)) { tripAside = true }
         }
         .task {
+            NowPlay.shared.attach()
             // Screenshot run: the end trip question.
             if DemoScript.step == "endtrip" {
                 try? await Task.sleep(nanoseconds: 4_000_000_000)
                 withAnimation { confirmEnd = true }
+            }
+        }
+        .overlay {
+            if showPlayer {
+                MusicPlayerOverlay(music: music, shown: $showPlayer)
+                    .transition(.opacity.combined(with: .scale(scale: 0.94)))
             }
         }
         .sheet(isPresented: $showClosure) {
@@ -223,12 +263,6 @@ struct NavigationOverlay: View {
             TopPing(icon: "arrow.triangle.branch", tint: Color(hex: 0x16A34A),
                     title: "Korek · zrób objazd", detail: saved)
                 .onTapGesture { withAnimation { nav.acceptDetour() } }
-                .transition(.move(edge: .top).combined(with: .opacity))
-        }
-        if let zone = nav.averageZoneAhead {
-            let limit = zone.limitKmh.map { "Limit " + String(Int($0.rounded())) + " km/h" } ?? ""
-            TopPing(icon: "speedometer", tint: Color(hex: 0xDC2626),
-                    title: "Odcinkowy pomiar za " + Fmt.distance(zone.meters), detail: limit)
                 .transition(.move(edge: .top).combined(with: .opacity))
         }
         if let cam = nav.cameraAhead {
@@ -315,28 +349,26 @@ struct InstructionBanner: View {
                     .frame(width: 28, height: 28)
             } else {
                 Image(systemName: maneuverSymbol(m?.type ?? .straight))
-                    .font(.system(size: 38, weight: .heavy))
-                    .frame(width: 46)
+                    .font(.system(size: 26, weight: .heavy))
+                    .frame(width: 32)
             }
             if let p = nav.progress {
                 Text(Fmt.distance(p.distanceToNext))
-                    .font(.system(size: 34, weight: .heavy))
+                    .font(.system(size: 26, weight: .heavy))
                     .monospacedDigit()
                     .lineLimit(1)
             }
             Text(line)
-                .font(.system(size: 18, weight: .bold))
-                .lineLimit(2)
-                .minimumScaleFactor(0.72)
+                .font(.system(size: 16, weight: .semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
             Spacer(minLength: 4)
             thenView
         }
         .foregroundColor(.primary)
-        .padding(.horizontal, 16)
-        .frame(minHeight: 82)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(AeroDrive.panel.opacity(0.88)))
-        .glass(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(AeroDrive.gold.opacity(0.48), lineWidth: 1))
+        .padding(.horizontal, 14)
+        .frame(minHeight: 54)
+        .glass(Capsule())
         .accessibilityElement(children: .combine)
     }
 
@@ -435,7 +467,7 @@ struct SpeedBadge: View {
         // Red once more than a little over the limit.
         let over = limitKmh.map { mps * 3.6 > $0 + 5 } ?? false
         let speed = VStack(spacing: -2) {
-            Text("\(v)").font(.system(size: 35, weight: .heavy)).monospacedDigit()
+            Text("\(v)").font(.system(size: 26, weight: .heavy)).monospacedDigit()
                 .foregroundColor(over ? .white : .primary)
             Text(metric ? "km/h" : "mph").font(.system(size: 14, weight: .semibold))
                 .foregroundColor(over ? .white.opacity(0.85) : Vela.muted(scheme))
@@ -443,16 +475,13 @@ struct SpeedBadge: View {
         Group {
             if let limitKmh {
                 VStack(spacing: 6) {
-                    SpeedLimitSign(kmh: limitKmh, size: 74)
+                    SpeedLimitSign(kmh: limitKmh, size: 58)
                     speed
                 }
-                .padding(.top, 7).padding(.bottom, 9)
-                .frame(width: 92)
-                .background(RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(over ? Vela.closed : AeroDrive.panel.opacity(0.94)))
-                .glass(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .stroke(over ? Color.white.opacity(0.18) : AeroDrive.gold.opacity(0.62), lineWidth: 1))
+                .padding(.top, 6).padding(.bottom, 8)
+                .frame(width: 72)
+                .background(Capsule().fill(over ? Vela.closed : Color.clear))
+                .glass(Capsule())
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(v) \(metric ? "kilometres" : "miles") an hour" + (over ? ", over the limit" : ""))
             } else {
@@ -577,9 +606,7 @@ struct TripBar: View {
         .foregroundColor(.primary)
         .padding(.horizontal, 10)
         .frame(height: 58)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(AeroDrive.panel.opacity(0.92)))
         .glass(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(AeroDrive.gold.opacity(0.42), lineWidth: 1))
         .padding(.horizontal, 12)
         .padding(.bottom, 4)
     }

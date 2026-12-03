@@ -77,8 +77,8 @@ final class RouteRibbonRenderer: MKOverlayRenderer {
         guard total > 1 else { return }
 
         // Casing, then the full colour, then grey only behind the car. The colour runs to the pin.
-        let casing = ribbon.good ? UIColor(hex: 0x064E3B) : UIColor(hex: 0x7F1D1D)
-        let fill = ribbon.good ? UIColor(hex: 0x00E676) : UIColor(hex: 0xF87171)
+        let casing = ribbon.good ? UIColor(hex: 0x14532D) : UIColor(hex: 0x7F1D1D)
+        let fill = ribbon.good ? UIColor(hex: 0x22C55E) : UIColor(hex: 0xF87171)
         stroke(ribbon, 0, total, casing, 16, 1, zoomScale, context)
         stroke(ribbon, 0, total, fill, 9, 1, zoomScale, context)
         if ribbon.traveled > 40 {

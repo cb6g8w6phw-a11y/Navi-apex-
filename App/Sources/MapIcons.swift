@@ -68,59 +68,28 @@ enum MapIcons {
 
     /** The head of the turn arrow drawn on the road: chunky white with a dark teal edge and a soft shadow, pointing up. */
     static func turnHead() -> UIImage {
-        // Compact directional head: a small champagne-gold chevron, not a large warning-like arrow.
-        let size = CGSize(width: 24, height: 22)
+        let size = CGSize(width: 44, height: 40)
         return UIGraphicsImageRenderer(size: size).image { ctx in
             let p = UIBezierPath()
-            p.move(to: CGPoint(x: 12, y: 2))
-            p.addLine(to: CGPoint(x: 21, y: 19))
-            p.addLine(to: CGPoint(x: 12, y: 15))
-            p.addLine(to: CGPoint(x: 3, y: 19))
+            p.move(to: CGPoint(x: 22, y: 6))
+            p.addLine(to: CGPoint(x: 38, y: 32))
+            p.addLine(to: CGPoint(x: 6, y: 32))
             p.close()
             p.lineJoinStyle = .round
-            ctx.cgContext.setShadow(offset: CGSize(width: 0, height: 1), blur: 1.5,
-                                   color: UIColor.black.withAlphaComponent(0.28).cgColor)
-            UIColor(hex: 0x8B6B35).setStroke()
-            p.lineWidth = 2
+            ctx.cgContext.setShadow(offset: CGSize(width: 0, height: 2), blur: 3, color: UIColor.black.withAlphaComponent(0.4).cgColor)
+            UIColor(hex: 0x0F766E).setStroke()
+            p.lineWidth = 8
             p.stroke()
-            UIColor(hex: 0xE2BC73).setFill()
+            ctx.cgContext.setShadow(offset: .zero, blur: 0, color: nil)
+            UIColor.white.setFill()
+            UIColor.white.setStroke()
+            p.lineWidth = 2.5
             p.fill()
+            p.stroke()
         }
     }
 
-    /** A dedicated speed-camera pictogram, visibly different from the police shield. */
-    static func speedCamera() -> UIImage {
-        let size = CGSize(width: 30, height: 30)
-        return UIGraphicsImageRenderer(size: size).image { ctx in
-            let g = ctx.cgContext
-            // Dark graphite camera housing on a short roadside post.
-            UIColor(hex: 0x263238).setFill()
-            UIBezierPath(roundedRect: CGRect(x: 8, y: 5, width: 17, height: 12), cornerRadius: 3).fill()
-            UIColor(hex: 0xF9A825).setFill()
-            UIBezierPath(roundedRect: CGRect(x: 6, y: 4, width: 17, height: 12), cornerRadius: 3).fill()
-            UIColor(hex: 0x263238).setFill()
-            UIBezierPath(roundedRect: CGRect(x: 8, y: 6, width: 13, height: 8), cornerRadius: 2).fill()
-            UIColor.white.setFill()
-            UIBezierPath(ovalIn: CGRect(x: 11, y: 8, width: 5, height: 5)).fill()
-            UIColor(hex: 0x263238).setFill()
-            UIBezierPath(ovalIn: CGRect(x: 12.5, y: 9.5, width: 2, height: 2)).fill()
-            // Pole and base.
-            UIColor(hex: 0x455A64).setFill()
-            UIBezierPath(roundedRect: CGRect(x: 14, y: 16, width: 3, height: 10), cornerRadius: 1).fill()
-            UIBezierPath(roundedRect: CGRect(x: 9, y: 25, width: 13, height: 3), cornerRadius: 1.5).fill()
-            // Radar waves on the right, kept small so the camera remains the main pictogram.
-            UIColor(hex: 0x1565C0).setStroke()
-            let wave1 = UIBezierPath()
-            wave1.move(to: CGPoint(x: 23, y: 7)); wave1.addQuadCurve(to: CGPoint(x: 23, y: 13), controlPoint: CGPoint(x: 27, y: 10))
-            wave1.lineWidth = 1.5
-            wave1.stroke()
-            let wave2 = UIBezierPath()
-            wave2.move(to: CGPoint(x: 25, y: 5)); wave2.addQuadCurve(to: CGPoint(x: 25, y: 15), controlPoint: CGPoint(x: 30, y: 10))
-            wave2.lineWidth = 1.2
-            wave2.stroke()
-            g.setLineCap(.round)
-        }
-    }
+    static func speedCamera() -> UIImage { roadShield() }
 
     /// Blue tile with a white shield, the mark Apple puts on a reported camera or police.
     static func roadShield() -> UIImage {

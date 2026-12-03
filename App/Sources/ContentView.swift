@@ -21,7 +21,9 @@ struct ContentView: View {
     }
 
     @State private var showWeather = false
+    @State private var showPlayer = false
     @State private var fuelPeek = false
+    @ObservedObject private var music = NowPlay.shared
 
     /** The pieces on the row under the search bar: only on the plain map, with nothing picked or being planned. */
     private var plainMap: Bool {
@@ -31,23 +33,19 @@ struct ContentView: View {
         plainMap && settings.fuelOn && model.fuelBest != nil && model.fuelInfo == nil && model.roadInfo == nil
             && (settings.fuelOnReserve || fuelPeek)
     }
-    private var showWeatherBall: Bool {
-        plainMap && settings.weatherOn && !model.searchActive && model.wazeInfo == nil && model.roadInfo == nil
-    }
+    private var showWeatherBall: Bool { plainMap && settings.weatherOn }
     /** Weather and fuel stand in a column on the left while the search is open or a notice or card is showing. */
     private var columnMode: Bool { model.searchActive || model.topBannerShowing }
     /** Room kept on the left of those cards while the column is there. */
     private var stripPad: CGFloat {
-        // Reserve space only for controls that are actually visible; when search is active
-        // the weather badge disappears and cards should reclaim the full width.
-        plainMap && (showWeatherBall || showFuelChip) ? 58 : 0
+        plainMap && (settings.weatherOn || (settings.fuelOn && model.fuelBest != nil)) ? 58 : 0
     }
 
     private var dark: Bool { settings.colorScheme.map { $0 == .dark } ?? (systemScheme == .dark) }
 
     var body: some View {
         ZStack {
-            NaviMapSurface(model: model, settings: settings, dark: dark)
+            VelaMapView(model: model, settings: settings, dark: dark)
                 .ignoresSafeArea()
             // The pages are drawn again when the Black theme comes on or goes off (the map is left alone).
             Group {
@@ -153,11 +151,8 @@ struct ContentView: View {
                             .padding(.horizontal, 16)
                         }
                     }
-                    // Keep the road-event details directly beneath the Waze/police status pill.
-                    .padding(.leading, 0)
-                    // If the Waze/police pill is visible, stack the road details directly below it.
-                    .padding(.top, model.wazeInfo == nil ? 64 : 122)
-                    .padding(.horizontal, 12)
+                    .padding(.leading, stripPad)
+                    .padding(.top, 64)
                     .transition(.move(edge: .top).combined(with: .opacity))
                     Spacer()
                 }
@@ -192,6 +187,12 @@ struct ContentView: View {
         .animation(.easeOut(duration: 0.2), value: model.tab)
         .kiteType()
         .preferredColorScheme(settings.colorScheme)
+        .overlay {
+            if showPlayer && model.nav == nil {
+                MusicPlayerOverlay(music: music, shown: $showPlayer)
+                    .transition(.opacity.combined(with: .scale(scale: 0.94)))
+            }
+        }
         .sheet(isPresented: $showWeather) {
             WeatherSheet(spot: model.userLatLng, settings: settings)
                 .presentationDetents([.medium, .large])
@@ -251,38 +252,24 @@ struct ModeMapSwitch: View {
     @ObservedObject var settings: AppSettings
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 6) {
             ForEach([TravelMode.drive, .walk, .bike]) { m in
                 let on = settings.defaultMode == m
-                Button { withAnimation(.easeOut(duration: 0.16)) { settings.defaultMode = m } } label: {
-                    HStack(spacing: 5) {
+                Button { settings.defaultMode = m } label: {
+                    HStack(spacing: 4) {
                         Image(systemName: icon(m))
-                            .font(.system(size: 15, weight: .bold))
-                            .frame(width: 19)
                         Text(title(m))
-                            .font(.system(size: 13, weight: .bold))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.78)
-                            .allowsTightening(true)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .foregroundColor(.white)
-                    .background {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(AeroDrive.panel)
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .fill(Color(hex: tint(m)).opacity(on ? 0.22 : 0.06))
-                            }
-                    }
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(on ? AeroDrive.gold.opacity(0.8) : Color.white.opacity(0.10), lineWidth: on ? 1.5 : 0.8))
-                    .shadow(color: Color.black.opacity(on ? 0.08 : 0.035), radius: on ? 8 : 4, x: 0, y: 3)
+                    .font(.system(size: 12, weight: .semibold))
+                    .padding(.horizontal, 8)
+                    .frame(height: 28)
+                    .foregroundColor(on ? .white : .primary)
+                    .background(Capsule().fill(on ? Color(hex: tint(m)) : Color.primary.opacity(0.08)))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(title(m))
-                .accessibilityAddTraits(on ? .isSelected : [])
             }
+            Spacer(minLength: 0)
         }
     }
 
@@ -321,12 +308,12 @@ struct BrowseOverlay: View {
     @Environment(\.sidePanel) private var panel
     @State private var showClosure = false
     @State private var keyboard: CGFloat = 0
+    @State private var fuelPeek = false
 
     private var hasSheet: Bool { model.selected != nil || !model.results.isEmpty }
     /** Room on the left of the notice for the weather and fuel pills, when they stand there. */
     private var noticeInset: CGFloat {
-        let pills: Bool = !model.searchActive &&
-            (settings.weatherOn || (settings.fuelOn && model.fuelBest != nil))
+        let pills: Bool = settings.weatherOn || (settings.fuelOn && model.fuelBest != nil)
         let clear: Bool = model.results.isEmpty && model.selected == nil
         return (pills && clear) ? 58 : 0
     }
@@ -441,20 +428,21 @@ struct BrowseOverlay: View {
                                     HStack(spacing: 6) {
                                         ModeMapSwitch(settings: settings)
                                         if settings.fuelOn, let best = model.fuelBest, model.fuelInfo == nil, model.roadInfo == nil {
-                                            // Keep the travel-mode row stable; a long fuel-price chip used to
-                                            // squeeze and overlap the Rower button on narrow iPhones.
-                                            Button {
-                                                withAnimation { model.fuelInfo = best }
-                                            } label: {
-                                                Image(systemName: "fuelpump.fill")
-                                                    .font(.system(size: 14, weight: .semibold))
-                                                    .foregroundColor(AeroDrive.goldBright)
-                                                    .frame(width: 38, height: 38)
-                                                    .background(Circle().fill(AeroDrive.panel))
-                                                    .overlay(Circle().stroke(AeroDrive.gold.opacity(0.55), lineWidth: 1))
+                                            if settings.fuelOnReserve || fuelPeek {
+                                                FuelChip(station: best, meters: model.userLatLng.map { $0.distance(to: best.location) }) {
+                                                    withAnimation { model.fuelInfo = best }
+                                                }
+                                            } else {
+                                                Button { withAnimation { fuelPeek = true } } label: {
+                                                    Image(systemName: "fuelpump.fill")
+                                                        .font(.system(size: 13, weight: .semibold))
+                                                        .foregroundColor(Color(hex: 0x16A34A))
+                                                        .frame(width: 34, height: 28)
+                                                        .glassButton(Capsule())
+                                                }
+                                                .buttonStyle(.plain)
+                                                .accessibilityLabel("Pokaż ceny paliw")
                                             }
-                                            .buttonStyle(.plain)
-                                            .accessibilityLabel("Pokaż ceny paliw")
                                         }
                                     }
                                     .padding(.horizontal, 12)
@@ -544,7 +532,7 @@ struct SearchBar: View {
                 .accessibilityLabel("Back")
             } else {
                 Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold))
-                    .foregroundColor(AeroDrive.goldMuted)
+                    .foregroundColor(Vela.muted(scheme))
                     .padding(.leading, 8)
             }
             TextField("Where to?", text: $model.query)
@@ -566,7 +554,7 @@ struct SearchBar: View {
                 } label: {
                     Image(systemName: "xmark").font(.system(size: 19, weight: .bold))
                         .frame(width: 48, height: 48)
-                        .background(Circle().fill(AeroDrive.panelRaised))
+                        .background(Circle().fill(Vela.chip(scheme)))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear search")
@@ -586,13 +574,11 @@ struct SearchBar: View {
                 .accessibilityLabel("Search by voice")
             }
         }
-        .foregroundColor(.white)
+        .foregroundColor(.primary)
         .padding(.leading, 12)
         .padding(.trailing, 8)
-        .frame(height: 48)
-        .background(Capsule().fill(AeroDrive.graphite.opacity(0.96)))
-        .overlay(Capsule().stroke(AeroDrive.gold.opacity(0.52), lineWidth: 1))
-        .shadow(color: .black.opacity(0.24), radius: 12, y: 5)
+        .frame(height: 44)
+        .glass(Capsule())
         .padding(.horizontal, 16)
     }
 }

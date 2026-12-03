@@ -1,14 +1,7 @@
 name: Build iPhone app
-run-name: Navi-Apex-v${{ github.run_number }}
-
-concurrency:
-  group: navi-apex-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
 
 on:
   push:
-    branches: [main]
-  pull_request:
     branches: [main]
   workflow_dispatch:
 
@@ -69,11 +62,10 @@ jobs:
         run: |
           mkdir -p Payload
           ditto build/Build/Products/Release-iphoneos/Navapp.app Payload/Navapp.app
-          IPA="Navi-Apex-${{ github.run_number }}.ipa"
-          zip -qr -X "$IPA" Payload
-          unzip -tq "$IPA"
+          zip -qr -X Navapp.ipa Payload
+          unzip -tq Navapp.ipa
       - name: Upload .ipa
         uses: actions/upload-artifact@v4
         with:
-          name: Navi-Apex-${{ github.run_number }}
-          path: Navi-Apex-${{ github.run_number }}.ipa
+          name: Navapp-${{ github.run_number }}
+          path: Navapp.ipa
