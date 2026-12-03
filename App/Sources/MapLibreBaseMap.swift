@@ -98,6 +98,11 @@ struct MapLibreBaseMap: UIViewRepresentable {
     var pins: [MapLibrePin] = []
     var followsUser = false
     var userCoordinate: CLLocationCoordinate2D?
+    /// Explicit camera target from the navigation model; change cameraRevision to request a move.
+    var cameraCenter: CLLocationCoordinate2D?
+    var cameraZoom: Double = 15
+    var cameraDirection: CLLocationDirection = 0
+    var cameraRevision: Int = 0
 
     func makeUIView(context: Context) -> MLNMapView {
         let map = MLNMapView(frame: .zero, styleURL: style.styleURL)
@@ -124,8 +129,22 @@ struct MapLibreBaseMap: UIViewRepresentable {
         }
         coordinator.setRoutes(selected: routeCoordinates, alternatives: alternativeRoutes)
         coordinator.setPins(pins)
-        if followsUser, let userCoordinate {
-            map.setCenter(userCoordinate, zoomLevel: max(map.zoomLevel, 15), direction: map.direction, animated: true)
+        if coordinator.lastCameraRevision != cameraRevision {
+            coordinator.lastCameraRevision = cameraRevision
+            if let cameraCenter {
+                map.setCenter(cameraCenter, zoomLevel: min(max(cameraZoom, 2), 20),
+                              direction: cameraDirection, animated: true)
+            } else if followsUser, let userCoordinate {
+                map.setCenter(userCoordinate, zoomLevel: max(map.zoomLevel, 15),
+                              direction: map.direction, animated: true)
+            }
+        } else if followsUser, let userCoordinate {
+            // Avoid restarting the camera animation on every SwiftUI update.
+            let moved = map.centerCoordinate.distance(to: userCoordinate) > 8
+            if moved {
+                map.setCenter(userCoordinate, zoomLevel: max(map.zoomLevel, 15),
+                              direction: map.direction, animated: true)
+            }
         }
     }
 
@@ -172,6 +191,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
         private let pinSourceID = "navi-pins-source"
         private var pins: [MapLibrePin] = []
         private var styleLoaded = false
+        var lastCameraRevision = -1
 
         func beginStyleReload() {
             styleLoaded = false
