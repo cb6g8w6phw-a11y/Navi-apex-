@@ -349,25 +349,25 @@ struct InstructionBanner: View {
                     .frame(width: 28, height: 28)
             } else {
                 Image(systemName: maneuverSymbol(m?.type ?? .straight))
-                    .font(.system(size: 32, weight: .heavy))
-                    .frame(width: 40)
+                    .font(.system(size: 38, weight: .heavy))
+                    .frame(width: 46)
             }
             if let p = nav.progress {
                 Text(Fmt.distance(p.distanceToNext))
-                    .font(.system(size: 30, weight: .heavy))
+                    .font(.system(size: 34, weight: .heavy))
                     .monospacedDigit()
                     .lineLimit(1)
             }
             Text(line)
-                .font(.system(size: 17, weight: .bold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .font(.system(size: 18, weight: .bold))
+                .lineLimit(2)
+                .minimumScaleFactor(0.72)
             Spacer(minLength: 4)
             thenView
         }
         .foregroundColor(.primary)
         .padding(.horizontal, 16)
-        .frame(minHeight: 70)
+        .frame(minHeight: 82)
         .glass(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .accessibilityElement(children: .combine)
     }
@@ -467,7 +467,7 @@ struct SpeedBadge: View {
         // Red once more than a little over the limit.
         let over = limitKmh.map { mps * 3.6 > $0 + 5 } ?? false
         let speed = VStack(spacing: -2) {
-            Text("\(v)").font(.system(size: 30, weight: .heavy)).monospacedDigit()
+            Text("\(v)").font(.system(size: 35, weight: .heavy)).monospacedDigit()
                 .foregroundColor(over ? .white : .primary)
             Text(metric ? "km/h" : "mph").font(.system(size: 14, weight: .semibold))
                 .foregroundColor(over ? .white.opacity(0.85) : Vela.muted(scheme))
@@ -475,11 +475,11 @@ struct SpeedBadge: View {
         Group {
             if let limitKmh {
                 VStack(spacing: 6) {
-                    SpeedLimitSign(kmh: limitKmh, size: 66)
+                    SpeedLimitSign(kmh: limitKmh, size: 74)
                     speed
                 }
-                .padding(.top, 6).padding(.bottom, 8)
-                .frame(width: 82)
+                .padding(.top, 7).padding(.bottom, 9)
+                .frame(width: 92)
                 .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(over ? Vela.closed : Color.clear))
                 .glass(RoundedRectangle(cornerRadius: 22, style: .continuous))
                 .accessibilityElement(children: .ignore)
