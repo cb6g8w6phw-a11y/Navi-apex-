@@ -334,7 +334,9 @@ struct InstructionBanner: View {
         .foregroundColor(.primary)
         .padding(.horizontal, 16)
         .frame(minHeight: 82)
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(AeroDrive.panel.opacity(0.88)))
         .glass(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(AeroDrive.gold.opacity(0.48), lineWidth: 1))
         .accessibilityElement(children: .combine)
     }
 
@@ -446,8 +448,11 @@ struct SpeedBadge: View {
                 }
                 .padding(.top, 7).padding(.bottom, 9)
                 .frame(width: 92)
-                .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(over ? Vela.closed : Color.clear))
+                .background(RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .fill(over ? Vela.closed : AeroDrive.panel.opacity(0.94)))
                 .glass(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .stroke(over ? Color.white.opacity(0.18) : AeroDrive.gold.opacity(0.62), lineWidth: 1))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(v) \(metric ? "kilometres" : "miles") an hour" + (over ? ", over the limit" : ""))
             } else {
@@ -572,7 +577,9 @@ struct TripBar: View {
         .foregroundColor(.primary)
         .padding(.horizontal, 10)
         .frame(height: 58)
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(AeroDrive.panel.opacity(0.92)))
         .glass(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(AeroDrive.gold.opacity(0.42), lineWidth: 1))
         .padding(.horizontal, 12)
         .padding(.bottom, 4)
     }
