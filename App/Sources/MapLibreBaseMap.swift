@@ -301,7 +301,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
                                   direction: cameraDirection, animated: true)
                 }
             } else if followsUser, let userCoordinate {
-                map.setCenter(userCoordinate, zoomLevel: max(map.zoomLevel, 15),
+                map.setCenter(userCoordinate, zoomLevel: 17.2,
                               direction: cameraDirection, animated: true)
             }
         } else if followsUser, let userCoordinate, cameraCenter == nil {
