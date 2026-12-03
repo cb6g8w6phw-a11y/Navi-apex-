@@ -473,8 +473,8 @@ struct MapLibreBaseMap: UIViewRepresentable {
         private func installAreas(in style: MLNStyle) {
             for index in 0..<4 {
                 let suffix = String(index)
-                if let layer = style.layer(withIdentifier: "navi-area-fill-\\(suffix)") { style.removeLayer(layer) }
-                if let source = style.source(withIdentifier: "navi-area-source-\\(suffix)") { style.removeSource(source) }
+                if let layer = style.layer(withIdentifier: "navi-area-fill-\(suffix)") { style.removeLayer(layer) }
+                if let source = style.source(withIdentifier: "navi-area-source-\(suffix)") { style.removeSource(source) }
             }
             for (index, area) in areas.prefix(4).enumerated() {
                 let features: [MLNPolygonFeature] = area.rings.compactMap { ring in
@@ -483,9 +483,9 @@ struct MapLibreBaseMap: UIViewRepresentable {
                     return MLNPolygonFeature(coordinates: &coordinates, count: UInt(coordinates.count))
                 }
                 guard !features.isEmpty else { continue }
-                let source = MLNShapeSource(identifier: "navi-area-source-\\(index)", features: features, options: nil)
+                let source = MLNShapeSource(identifier: "navi-area-source-\(index)", features: features, options: nil)
                 style.addSource(source)
-                let fill = MLNFillStyleLayer(identifier: "navi-area-fill-\\(index)", source: source)
+                let fill = MLNFillStyleLayer(identifier: "navi-area-fill-\(index)", source: source)
                 fill.fillColor = NSExpression(forConstantValue: area.isZone
                     ? UIColor(red: 0.12, green: 0.82, blue: 0.38, alpha: 1)
                     : UIColor(red: 0.42, green: 0.68, blue: 0.96, alpha: 1))
@@ -498,7 +498,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
         }
 
         func setRasterOverlays(satellite: Bool, terrain: Bool, radar: Bool, radarKey: Int) {
-            let next = "\\(satellite)|\\(terrain)|\\(radar)|\\(radarKey)"
+            let next = "\(satellite)|\(terrain)|\(radar)|\(radarKey)"
             guard next != rasterState else { return }
             rasterState = next
             rasterSatellite = satellite
@@ -537,7 +537,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
                     "https://services.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}", 0.28)
             }
             if radar {
-                let template = "https://maps.dwd.de/geoserver/dwd/wms?service=WMS&version=1.3.0&request=GetMap&layers=dwd:Niederschlagsradar&styles=&format=image/png&transparent=true&crs=EPSG:3857&width=256&height=256&bbox={bbox-epsg-3857}&t=\\(radarKey)"
+                let template = "https://maps.dwd.de/geoserver/dwd/wms?service=WMS&version=1.3.0&request=GetMap&layers=dwd:Niederschlagsradar&styles=&format=image/png&transparent=true&crs=EPSG:3857&width=256&height=256&bbox={bbox-epsg-3857}&t=\(radarKey)"
                 add("navi-raster-radar", "navi-source-radar", template, 0.62)
             }
         }
@@ -552,19 +552,19 @@ struct MapLibreBaseMap: UIViewRepresentable {
         private func installRoadLines(in style: MLNStyle) {
             for index in 0..<100 {
                 let suffix = String(index)
-                if let layer = style.layer(withIdentifier: "navi-road-event-\\(suffix)") { style.removeLayer(layer) }
-                if let source = style.source(withIdentifier: "navi-road-event-source-\\(suffix)") { style.removeSource(source) }
+                if let layer = style.layer(withIdentifier: "navi-road-event-\(suffix)") { style.removeLayer(layer) }
+                if let source = style.source(withIdentifier: "navi-road-event-source-\(suffix)") { style.removeSource(source) }
             }
             for (index, event) in roadLines.prefix(100).enumerated() where event.coordinates.count > 1 {
                 var coordinates = event.coordinates
                 let feature = MLNPolylineFeature(coordinates: &coordinates, count: UInt(coordinates.count))
                 let source = MLNShapeSource(
-                    identifier: "navi-road-event-source-\\(index)",
+                    identifier: "navi-road-event-source-\(index)",
                     features: [feature],
                     options: nil
                 )
                 style.addSource(source)
-                let layer = MLNLineStyleLayer(identifier: "navi-road-event-\\(index)", source: source)
+                let layer = MLNLineStyleLayer(identifier: "navi-road-event-\(index)", source: source)
                 let color: UIColor
                 switch event.kind {
                 case .closure: color = UIColor(red: 0.78, green: 0.08, blue: 0.12, alpha: 1)
