@@ -254,8 +254,13 @@ struct ModeMapSwitch: View {
                 let on = settings.defaultMode == m
                 Button { withAnimation(.easeOut(duration: 0.16)) { settings.defaultMode = m } } label: {
                     HStack(spacing: 7) {
-                        Image(systemName: icon(m)).font(.system(size: 16, weight: .bold))
-                        Text(title(m)).font(.system(size: 14, weight: .bold))
+                        Image(systemName: icon(m))
+                            .font(.system(size: 16, weight: .bold))
+                            .fixedSize()
+                        Text(title(m))
+                            .font(.system(size: 14, weight: .bold))
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                     .frame(maxWidth: .infinity)
                     .frame(height: 44)
