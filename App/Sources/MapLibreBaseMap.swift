@@ -88,7 +88,10 @@ struct MapLibrePin: Identifiable, Hashable {
     }
 
     var imageName: String {
-        "navi-pin-" + kind.rawValue + (glyphText.map { "-custom-" + $0 } ?? "")
+        let glyphID = glyphText.map { text in
+            text.unicodeScalars.map { String($0.value, radix: 16) }.joined(separator: "-")
+        }
+        return "navi-pin-" + kind.rawValue + (glyphID.map { "-custom-" + $0 } ?? "")
     }
 
     var color: UIColor {
@@ -645,9 +648,10 @@ struct MapLibreBaseMap: UIViewRepresentable {
 
         private func markerImage(for pin: MapLibrePin) -> UIImage {
             let compact = pin.kind == .signal || pin.kind == .plateCamera
-            let side: CGFloat = compact ? 26 : 34
-            let inset: CGFloat = compact ? 2 : 2
-            let badgeSide: CGFloat = compact ? 22 : 30
+            let isWazeReport = pin.id.hasPrefix("waze:")
+            let side: CGFloat = isWazeReport ? 42 : (compact ? 26 : 34)
+            let inset: CGFloat = 2
+            let badgeSide: CGFloat = isWazeReport ? 38 : (compact ? 22 : 30)
             let size = CGSize(width: side, height: side)
             let renderer = UIGraphicsImageRenderer(size: size)
             return renderer.image { _ in
@@ -676,13 +680,19 @@ struct MapLibreBaseMap: UIViewRepresentable {
                                                  attributes: attrs, context: nil)
                     text.draw(at: CGPoint(x: (size.width - rect.width) / 2, y: (size.height - rect.height) / 2), withAttributes: attrs)
                 } else if let text = pin.glyphText {
+                    // Waze report pictograms use Apple's full-colour emoji font; this avoids
+                    // missing SF Symbols silently becoming the same generic warning icon.
+                    let glyphFont = isWazeReport
+                        ? (UIFont(name: "AppleColorEmoji", size: 23) ?? UIFont.systemFont(ofSize: 21))
+                        : UIFont.systemFont(ofSize: 16, weight: .bold)
                     let attrs: [NSAttributedString.Key: Any] = [
-                        .font: UIFont.systemFont(ofSize: 16, weight: .bold),
+                        .font: glyphFont,
                         .foregroundColor: pin.color
                     ]
                     let value = text as NSString
                     let rect = value.boundingRect(with: size, options: .usesLineFragmentOrigin, attributes: attrs, context: nil)
-                    value.draw(at: CGPoint(x: (size.width - rect.width) / 2, y: (size.height - rect.height) / 2), withAttributes: attrs)
+                    let origin = CGPoint(x: (size.width - rect.width) / 2, y: (size.height - rect.height) / 2 - (isWazeReport ? 1 : 0))
+                    value.draw(at: origin, withAttributes: attrs)
                 } else {
                     let symbolSize: CGFloat = compact ? 13 : 16
                     let symbolSide: CGFloat = compact ? 16 : 20
