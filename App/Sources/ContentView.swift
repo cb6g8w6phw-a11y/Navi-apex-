@@ -319,7 +319,6 @@ struct BrowseOverlay: View {
     @Environment(\.sidePanel) private var panel
     @State private var showClosure = false
     @State private var keyboard: CGFloat = 0
-    @State private var fuelPeek = false
 
     private var hasSheet: Bool { model.selected != nil || !model.results.isEmpty }
     /** Room on the left of the notice for the weather and fuel pills, when they stand there. */
@@ -439,21 +438,20 @@ struct BrowseOverlay: View {
                                     HStack(spacing: 6) {
                                         ModeMapSwitch(settings: settings)
                                         if settings.fuelOn, let best = model.fuelBest, model.fuelInfo == nil, model.roadInfo == nil {
-                                            if settings.fuelOnReserve || fuelPeek {
-                                                FuelChip(station: best, meters: model.userLatLng.map { $0.distance(to: best.location) }) {
-                                                    withAnimation { model.fuelInfo = best }
-                                                }
-                                            } else {
-                                                Button { withAnimation { fuelPeek = true } } label: {
-                                                    Image(systemName: "fuelpump.fill")
-                                                        .font(.system(size: 13, weight: .semibold))
-                                                        .foregroundColor(Color(hex: 0x16A34A))
-                                                        .frame(width: 34, height: 28)
-                                                        .glassButton(Capsule())
-                                                }
-                                                .buttonStyle(.plain)
-                                                .accessibilityLabel("Pokaż ceny paliw")
+                                            // Keep the travel-mode row stable; a long fuel-price chip used to
+                                            // squeeze and overlap the Rower button on narrow iPhones.
+                                            Button {
+                                                withAnimation { model.fuelInfo = best }
+                                            } label: {
+                                                Image(systemName: "fuelpump.fill")
+                                                    .font(.system(size: 14, weight: .semibold))
+                                                    .foregroundColor(AeroDrive.goldBright)
+                                                    .frame(width: 38, height: 38)
+                                                    .background(Circle().fill(AeroDrive.panel))
+                                                    .overlay(Circle().stroke(AeroDrive.gold.opacity(0.55), lineWidth: 1))
                                             }
+                                            .buttonStyle(.plain)
+                                            .accessibilityLabel("Pokaż ceny paliw")
                                         }
                                     }
                                     .padding(.horizontal, 12)
