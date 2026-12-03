@@ -33,7 +33,7 @@ enum NaviMapStyle: String, CaseIterable, Identifiable {
 /// A map marker rendered in a native MapLibre style layer.
 struct MapLibrePin: Identifiable, Hashable {
     enum Kind: String {
-        case result, selected, saved, wazePolice, wazeAccident, wazeHazard, wazeWeather, wazeVehicle, wazeTraffic
+        case result, selected, saved, wazePolice, wazeAccident, wazeHazard, wazeWeather, wazeVehicle, wazeTraffic, wazeHeavyTraffic
         case camera, speedCamera, plateCamera, watchCamera, roadwork, closure, fuel, signal, vehicle, speedLimit, maneuver
     }
 
@@ -69,7 +69,7 @@ struct MapLibrePin: Identifiable, Hashable {
         case .wazeHazard: return "exclamationmark.triangle.fill"
         case .wazeWeather: return "cloud.snow.fill"
         case .wazeVehicle: return "car.side.fill"
-        case .wazeTraffic: return "car.2.fill"
+        case .wazeTraffic, .wazeHeavyTraffic: return "car.2.fill"
         case .camera: return "video.fill"
         case .speedCamera: return "camera.metering.center.weighted"
         case .plateCamera: return "rectangle.and.text.magnifyingglass"
@@ -97,7 +97,8 @@ struct MapLibrePin: Identifiable, Hashable {
         case .wazeAccident, .closure: return UIColor(red: 0.82, green: 0.12, blue: 0.16, alpha: 1)
         case .wazeHazard, .wazeWeather, .roadwork: return UIColor(red: 0.95, green: 0.55, blue: 0.06, alpha: 1)
         case .wazeVehicle: return UIColor(red: 0.16, green: 0.48, blue: 0.78, alpha: 1)
-        case .wazeTraffic: return UIColor(red: 0.85, green: 0.32, blue: 0.10, alpha: 1)
+        case .wazeTraffic: return UIColor(red: 0.94, green: 0.48, blue: 0.08, alpha: 1)
+        case .wazeHeavyTraffic: return UIColor(red: 0.82, green: 0.08, blue: 0.12, alpha: 1)
         case .camera, .speedCamera: return UIColor(red: 0.45, green: 0.24, blue: 0.68, alpha: 1)
         case .plateCamera: return UIColor(red: 0.38, green: 0.28, blue: 0.62, alpha: 1)
         case .watchCamera: return UIColor(red: 0.28, green: 0.40, blue: 0.52, alpha: 1)
