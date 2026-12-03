@@ -21,9 +21,7 @@ struct ContentView: View {
     }
 
     @State private var showWeather = false
-    @State private var showPlayer = false
     @State private var fuelPeek = false
-    @ObservedObject private var music = NowPlay.shared
 
     /** The pieces on the row under the search bar: only on the plain map, with nothing picked or being planned. */
     private var plainMap: Bool {
@@ -187,12 +185,6 @@ struct ContentView: View {
         .animation(.easeOut(duration: 0.2), value: model.tab)
         .kiteType()
         .preferredColorScheme(settings.colorScheme)
-        .overlay {
-            if showPlayer && model.nav == nil {
-                MusicPlayerOverlay(music: music, shown: $showPlayer)
-                    .transition(.opacity.combined(with: .scale(scale: 0.94)))
-            }
-        }
         .sheet(isPresented: $showWeather) {
             WeatherSheet(spot: model.userLatLng, settings: settings)
                 .presentationDetents([.medium, .large])
@@ -252,24 +244,26 @@ struct ModeMapSwitch: View {
     @ObservedObject var settings: AppSettings
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 7) {
             ForEach([TravelMode.drive, .walk, .bike]) { m in
                 let on = settings.defaultMode == m
-                Button { settings.defaultMode = m } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: icon(m))
-                        Text(title(m))
+                Button { withAnimation(.easeOut(duration: 0.16)) { settings.defaultMode = m } } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: icon(m)).font(.system(size: 16, weight: .bold))
+                        Text(title(m)).font(.system(size: 14, weight: .bold))
                     }
-                    .font(.system(size: 12, weight: .semibold))
-                    .padding(.horizontal, 8)
-                    .frame(height: 28)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 44)
                     .foregroundColor(on ? .white : .primary)
-                    .background(Capsule().fill(on ? Color(hex: tint(m)) : Color.primary.opacity(0.08)))
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(on ? Color(hex: tint(m)) : Color(uiColor: .secondarySystemBackground)))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(on ? Color.white.opacity(0.28) : Color.primary.opacity(0.08), lineWidth: 1))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(title(m))
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
-            Spacer(minLength: 0)
         }
     }
 

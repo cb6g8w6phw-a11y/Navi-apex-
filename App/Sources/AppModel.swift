@@ -105,6 +105,9 @@ final class AppModel: ObservableObject {
     @Published var results: [Place] = []
     @Published var resultsTitle = ""
     @Published var selected: Place?
+    /// Explicit target for the visible MapLibre camera when a place or pin is selected.
+    @Published var mapFocusCoordinate: LatLng?
+    @Published var mapFocusRevision = 0
     @Published var searching = false
     /** The search box is open (so weather and fuel step aside to the left edge). */
     @Published var searchActive = false
@@ -347,6 +350,8 @@ final class AppModel: ObservableObject {
         if p.distanceMeters == nil, let u = userLatLng { p.distanceMeters = u.distance(to: p.location) }
         selected = p
         detent = .half
+        mapFocusCoordinate = p.location
+        mapFocusRevision &+= 1
         guard let map else { return }
         let target = CLLocationCoordinate2D(latitude: p.location.lat, longitude: p.location.lng)
         let pad = sideInset > 0 ? UIEdgeInsets(top: 0, left: sideInset, bottom: 0, right: 0)

@@ -214,6 +214,9 @@ struct MapLibreBaseMap: UIViewRepresentable {
     /// Independent command for the location button; bypasses the legacy MapKit camera.
     var userRecenterCoordinate: CLLocationCoordinate2D?
     var userRecenterRevision: Int = 0
+    /// Explicit place/pin focus, independent of the legacy MapKit compatibility viewport.
+    var focusCoordinate: CLLocationCoordinate2D?
+    var focusRevision: Int = 0
     /// Map interaction callbacks; the app can route these into its existing place/report flows.
     var onMapTap: ((CLLocationCoordinate2D) -> Void)?
     var onPinTap: ((String) -> Void)?
@@ -305,24 +308,39 @@ struct MapLibreBaseMap: UIViewRepresentable {
                               direction: cameraDirection, animated: true)
             }
         } else if followsUser, let userCoordinate, cameraCenter == nil {
-            // Keep the live vehicle position locked to the centre at a proper driving zoom.
+            // A close, forward-looking driving view instead of the flat bird's-eye camera.
             let moved = CLLocation(latitude: map.centerCoordinate.latitude, longitude: map.centerCoordinate.longitude)
-                .distance(from: CLLocation(latitude: userCoordinate.latitude, longitude: userCoordinate.longitude)) > 2
+                .distance(from: CLLocation(latitude: userCoordinate.latitude, longitude: userCoordinate.longitude)) > 3
             if moved || !coordinator.lastFollowingUser {
-                map.setCenter(userCoordinate, zoomLevel: 17.2,
-                              direction: cameraDirection, animated: !coordinator.lastFollowingUser)
-            } else if abs(map.zoomLevel - 17.2) > 0.35 {
-                map.setCenter(userCoordinate, zoomLevel: 17.2,
-                              direction: cameraDirection, animated: true)
+                setDrivingCamera(map, center: userCoordinate, zoom: 18.0,
+                                 direction: cameraDirection, animated: !coordinator.lastFollowingUser)
+            } else if abs(map.zoomLevel - 18.0) > 0.35 || map.camera.pitch < 44 {
+                setDrivingCamera(map, center: userCoordinate, zoom: 18.0,
+                                 direction: cameraDirection, animated: true)
             }
         }
         coordinator.lastFollowingUser = followsUser
         if coordinator.lastUserRecenterRevision != userRecenterRevision {
             coordinator.lastUserRecenterRevision = userRecenterRevision
             if let target = userRecenterCoordinate {
-                map.setCenter(target, zoomLevel: 15.5, direction: 0, animated: true)
+                map.setCenter(target, zoomLevel: 16.2, direction: 0, animated: true)
             }
         }
+        if coordinator.lastFocusRevision != focusRevision {
+            coordinator.lastFocusRevision = focusRevision
+            if let target = focusCoordinate {
+                map.setCenter(target, zoomLevel: 16.8, direction: map.direction, animated: true)
+            }
+        }
+    }
+
+    private func setDrivingCamera(_ map: MLNMapView, center: CLLocationCoordinate2D,
+                                  zoom: Double, direction: CLLocationDirection, animated: Bool) {
+        map.setCenter(center, zoomLevel: zoom, direction: direction, animated: animated)
+        var camera = map.camera
+        camera.pitch = 48
+        camera.heading = direction
+        map.setCamera(camera, animated: animated)
     }
 
     /// Builds the MapLibre route surface directly from the app's existing route model.
@@ -379,6 +397,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
         var lastCameraRevision = -1
         var lastFollowingUser = false
         var lastUserRecenterRevision = 0
+        var lastFocusRevision = 0
         var onMapTap: ((CLLocationCoordinate2D) -> Void)?
         var onPinTap: ((String) -> Void)?
         var onRouteTap: ((Int) -> Void)?
@@ -705,43 +724,38 @@ struct MapLibreBaseMap: UIViewRepresentable {
         }
 
         private func installRoutes(in style: MLNStyle) {
-            // Remove the previous generation completely, including its shape sources.
-            for index in 0..<8 {
-                let suffix = String(index)
-                if let layer = style.layer(withIdentifier: "\(routePrefix)-\(suffix)") {
-                    style.removeLayer(layer)
-                }
-                if let casing = style.layer(withIdentifier: "\(routePrefix)-casing-\(suffix)") {
-                    style.removeLayer(casing)
-                }
-                if let source = style.source(withIdentifier: "\(routePrefix)-source-\(suffix)") {
-                    style.removeSource(source)
+            // Keep style layers alive while GPS progress advances. Updating a source shape
+            // is far cheaper than removing and recreating the entire route every location fix.
+            let activeCount = min(routes.count, 8)
+            if activeCount < 8 {
+                for index in activeCount..<8 {
+                    let suffix = String(index)
+                    if let layer = style.layer(withIdentifier: "\(routePrefix)-\(suffix)") { style.removeLayer(layer) }
+                    if let source = style.source(withIdentifier: "\(routePrefix)-source-\(suffix)") { style.removeSource(source) }
                 }
             }
-
             for (index, line) in routes.prefix(8).enumerated() where line.count > 1 {
                 var coordinates = line
                 let feature = MLNPolylineFeature(coordinates: &coordinates, count: UInt(coordinates.count))
                 feature.attributes = ["routeIndex": index]
-                let source = MLNShapeSource(
-                    identifier: "\(routePrefix)-source-\(index)",
-                    features: [feature],
-                    options: nil
-                )
-                style.addSource(source)
-
+                let sourceID = "\(routePrefix)-source-\(index)"
+                let layerID = "\(routePrefix)-\(index)"
+                if let source = style.source(withIdentifier: sourceID) as? MLNShapeSource {
+                    source.shape = feature
+                } else {
+                    let source = MLNShapeSource(identifier: sourceID, features: [feature], options: nil)
+                    style.addSource(source)
+                    style.addLayer(MLNLineStyleLayer(identifier: layerID, source: source))
+                }
                 let selected = hasSelectedRoute && index == routes.count - 1
-                let route = MLNLineStyleLayer(
-                    identifier: "\(routePrefix)-\(index)",
-                    source: source
-                )
-                route.lineColor = NSExpression(forConstantValue: selected
-                    ? UIColor(red: 0.12, green: 0.72, blue: 0.48, alpha: 0.92)
-                    : UIColor(red: 0.28, green: 0.58, blue: 0.82, alpha: 0.62))
-                route.lineWidth = NSExpression(forConstantValue: selected ? 4.2 : 2.6)
-                route.lineCap = NSExpression(forConstantValue: "round")
-                route.lineJoin = NSExpression(forConstantValue: "round")
-                style.addLayer(route)
+                if let layer = style.layer(withIdentifier: layerID) as? MLNLineStyleLayer {
+                    layer.lineColor = NSExpression(forConstantValue: selected
+                        ? UIColor(red: 0.12, green: 0.72, blue: 0.48, alpha: 0.96)
+                        : UIColor(red: 0.28, green: 0.58, blue: 0.82, alpha: 0.62))
+                    layer.lineWidth = NSExpression(forConstantValue: selected ? 4.8 : 2.6)
+                    layer.lineCap = NSExpression(forConstantValue: "round")
+                    layer.lineJoin = NSExpression(forConstantValue: "round")
+                }
             }
         }
     }

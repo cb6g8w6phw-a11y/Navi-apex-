@@ -10,9 +10,6 @@ struct NaviMapSurface: View {
     @ObservedObject var settings: AppSettings
     let dark: Bool
 
-    @State private var highwayCameras: [HighwayCamera] = []
-    @State private var pickedHighwayCamera: HighwayCamera?
-
     private var activeRoutes: [Route] {
         if let nav = model.nav { return [nav.route] }
         return model.directions?.current ?? []
@@ -108,15 +105,6 @@ struct NaviMapSurface: View {
             .map { $0 }
     }
 
-    private var visibleHighwayCameras: [HighwayCamera] {
-        guard (model.map?.zoomLevel ?? 0) >= 12 else { return [] }
-        guard let bounds = model.map?.visibleCoordinateBounds else { return highwayCameras }
-        return highwayCameras.filter { camera in
-            camera.lat >= bounds.sw.latitude - 0.05 && camera.lat <= bounds.ne.latitude + 0.05 &&
-            camera.lng >= bounds.sw.longitude - 0.05 && camera.lng <= bounds.ne.longitude + 0.05
-        }
-    }
-
     private var roadLines: [MapLibreRoadLine] {
         guard settings.traffic, let map = model.map,
               RoadEvents.covers(map.centerCoordinate), map.zoomLevel >= 8 else { return [] }
@@ -163,7 +151,6 @@ struct NaviMapSurface: View {
             work: model.nav == nil && model.directions == nil ? settings.work : nil,
             parking: model.nav == nil && model.directions == nil ? settings.parking : nil,
             waze: liveWaze,
-            cameras: visibleHighwayCameras,
             roadCameras: visibleRoadCameras,
             speedCameras: settings.speedCameras,
             plateCameras: settings.plateCameras,
@@ -247,6 +234,10 @@ struct NaviMapSurface: View {
                     CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng)
                 },
                 userRecenterRevision: model.userRecenterRevision,
+                focusCoordinate: model.mapFocusCoordinate.map {
+                    CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng)
+                },
+                focusRevision: model.mapFocusRevision,
                 onMapTap: { coordinate in
                     guard model.nav == nil, model.directions == nil else { return }
                     if model.selected != nil {
@@ -269,9 +260,6 @@ struct NaviMapSurface: View {
                     } else if id.hasPrefix("fuel:"),
                               let station = FuelPrices.shared.stations.first(where: { "fuel:\($0.id)" == id }) {
                         model.fuelInfo = station
-                    } else if id.hasPrefix("highway-camera:"),
-                              let camera = highwayCameras.first(where: { "highway-camera:\($0.id)" == id }) {
-                        pickedHighwayCamera = camera
                     } else if id.hasPrefix("road-camera:"),
                               let camera = model.mapRoadCameras.first(where: { "road-camera:\($0.id)" == id }) {
                         let detail = camera.kind == .speed
@@ -319,12 +307,6 @@ struct NaviMapSurface: View {
                 }
             )
             .ignoresSafeArea()
-        }
-        .task {
-            highwayCameras = await HighwayCameras.load(near: model.userLatLng)
-        }
-        .sheet(item: $pickedHighwayCamera) { camera in
-            LiveCameraShot(camera: camera)
         }
     }
 

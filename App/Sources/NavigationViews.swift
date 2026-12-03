@@ -7,11 +7,9 @@ struct NavigationOverlay: View {
     @State private var showSteps = false
     @State private var showAlong = false
     @State private var confirmEnd = false
-    @State private var showPlayer = false
     @State private var showClosure = false
     @State private var tripAside = false
     @Namespace private var tripMorph
-    @ObservedObject private var music = NowPlay.shared
     @Environment(\.colorScheme) private var scheme
     @Environment(\.sidePanel) private var panel
 
@@ -55,26 +53,6 @@ struct NavigationOverlay: View {
     var body: some View {
         // One column, so however many warnings are up, they push the map buttons down rather than cover them.
         VStack(spacing: 6) {
-            if nav.isCouch {
-                HStack(spacing: 10) {
-                    Text("Symulacja · \(nav.couchTitle)")
-                        .font(.system(size: 15, weight: .bold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                    Spacer(minLength: 8)
-                    Button { model.endNavigation() } label: {
-                        Label("Zamknij", systemImage: "xmark")
-                            .font(.system(size: 16, weight: .bold))
-                            .padding(.horizontal, 14)
-                            .frame(height: 40)
-                            .foregroundColor(.white)
-                            .background(Capsule().fill(Color(hex: 0xDC2626)))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Zamknij symulację")
-                }
-                .padding(.horizontal, 4)
-            }
             VStack(spacing: 6) {
                 if nav.arrived {
                     ArrivedCard(name: nav.destination.name, onPark: nav.route.mode == .drive ? { model.saveParking() } : nil,
@@ -87,18 +65,7 @@ struct NavigationOverlay: View {
                         FuelAheadChip(ahead: f) { withAnimation { nav.dismissFuel() } }
                     }
                 }
-                if nav.isCouch, !nav.arrived {
-                    ForEach(Array(nav.couchNotes.enumerated()), id: \.offset) { _, note in
-                        MindNoteCard(note: note)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    if let chip = nav.couchChip {
-                        HStack {
-                            UmweltChip(name: chip.name, blocked: chip.blocked)
-                            Spacer(minLength: 0)
-                        }
-                    }
-                } else if let note = nav.guidance, !nav.arrived {
+                if let note = nav.guidance, !nav.arrived {
                     MindNoteCard(note: note)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -206,17 +173,10 @@ struct NavigationOverlay: View {
             withAnimation(.spring(response: 0.55, dampingFraction: 0.78).delay(0.15)) { tripAside = true }
         }
         .task {
-            NowPlay.shared.attach()
             // Screenshot run: the end trip question.
             if DemoScript.step == "endtrip" {
                 try? await Task.sleep(nanoseconds: 4_000_000_000)
                 withAnimation { confirmEnd = true }
-            }
-        }
-        .overlay {
-            if showPlayer {
-                MusicPlayerOverlay(music: music, shown: $showPlayer)
-                    .transition(.opacity.combined(with: .scale(scale: 0.94)))
             }
         }
         .sheet(isPresented: $showClosure) {
