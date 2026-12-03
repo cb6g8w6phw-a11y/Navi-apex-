@@ -193,11 +193,19 @@ struct NaviMapSurface: View {
         // mapTick also changes after every legacy MapKit region update. It must not
         // drive MapLibre's camera, or a pan gesture is immediately overwritten by
         // the compatibility map and can produce an apparent runaway zoom.
-        (model.selected?.id.hashValue ?? 0)
+        let followStep = model.nav?.following == true
+            ? Int((model.nav?.progress?.alongMeters ?? 0) / 8)
+            : 0
+        let followHeading = model.nav?.following == true
+            ? Int(((model.nav?.progress?.routeBearing ?? 0) / 5).rounded())
+            : 0
+        return (model.selected?.id.hashValue ?? 0)
             &+ (model.directions?.destination.id.hashValue ?? 0)
             &+ (model.nav?.destination.id.hashValue ?? 0)
             &+ (model.directions?.selected ?? 0)
             &+ model.cameraCommandRevision
+            &+ followStep
+            &+ followHeading
     }
 
     var body: some View {
