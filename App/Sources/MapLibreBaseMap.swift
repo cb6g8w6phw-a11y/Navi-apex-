@@ -367,7 +367,7 @@ struct MapLibreBaseMap: UIViewRepresentable {
         @objc func handleTap(_ gesture: UITapGestureRecognizer) {
             guard gesture.state == .ended, let map else { return }
             let point = gesture.location(in: map)
-            let hits = map.visibleFeatures(at: point, inStyleLayersWithIdentifiers: ["navi-pins-circles", "navi-pins-glyphs"])
+            let hits = map.visibleFeatures(at: point, styleLayerIdentifiers: Set(["navi-pins-circles", "navi-pins-glyphs"]))
             if let pin = hits.first, let id = pin.attribute(forKey: "id") as? String {
                 onPinTap?(id)
                 return
