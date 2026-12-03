@@ -103,6 +103,9 @@ struct MapLibreBaseMap: UIViewRepresentable {
     var cameraZoom: Double = 15
     var cameraDirection: CLLocationDirection = 0
     var cameraRevision: Int = 0
+    /// Map interaction callbacks; the app can route these into its existing place/report flows.
+    var onMapTap: ((CLLocationCoordinate2D) -> Void)?
+    var onMapLongPress: ((CLLocationCoordinate2D) -> Void)?
 
     func makeUIView(context: Context) -> MLNMapView {
         let map = MLNMapView(frame: .zero, styleURL: style.styleURL)
@@ -114,6 +117,13 @@ struct MapLibreBaseMap: UIViewRepresentable {
         map.compassView.isHidden = false
         map.setCenter(initialCenter, zoomLevel: initialZoom, animated: false)
         context.coordinator.map = map
+        context.coordinator.onMapTap = onMapTap
+        context.coordinator.onMapLongPress = onMapLongPress
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTap(_:)))
+        let press = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleLongPress(_:)))
+        tap.require(toFail: press)
+        map.addGestureRecognizer(press)
+        map.addGestureRecognizer(tap)
         context.coordinator.setRoutes(selected: routeCoordinates, alternatives: alternativeRoutes)
         context.coordinator.setPins(pins)
         return map
@@ -122,6 +132,8 @@ struct MapLibreBaseMap: UIViewRepresentable {
     func updateUIView(_ map: MLNMapView, context: Context) {
         let coordinator = context.coordinator
         coordinator.map = map
+        coordinator.onMapTap = onMapTap
+        coordinator.onMapLongPress = onMapLongPress
         map.showsUserLocation = showsUserLocation
         if map.styleURL != style.styleURL {
             coordinator.beginStyleReload()
@@ -192,6 +204,18 @@ struct MapLibreBaseMap: UIViewRepresentable {
         private var pins: [MapLibrePin] = []
         private var styleLoaded = false
         var lastCameraRevision = -1
+        var onMapTap: ((CLLocationCoordinate2D) -> Void)?
+        var onMapLongPress: ((CLLocationCoordinate2D) -> Void)?
+
+        @objc func handleTap(_ gesture: UITapGestureRecognizer) {
+            guard gesture.state == .ended, let map else { return }
+            onMapTap?(map.convert(gesture.location(in: map), toCoordinateFrom: map))
+        }
+
+        @objc func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
+            guard gesture.state == .began, let map else { return }
+            onMapLongPress?(map.convert(gesture.location(in: map), toCoordinateFrom: map))
+        }
 
         func beginStyleReload() {
             styleLoaded = false
