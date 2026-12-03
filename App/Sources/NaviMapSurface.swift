@@ -285,7 +285,7 @@ struct NaviMapSurface: View {
                         let places = model.visibleResults + model.stopPreviews + model.parkingHits
                             + (model.directions?.stops ?? []) + (model.nav?.stops ?? [])
                         if let place = places.first(where: { $0.id == placeID }) {
-                            model.openDirections(to: place)
+                            model.select(place)
                         }
                     } else if id.hasPrefix("saved:") {
                         let placeID = String(id.dropFirst("saved:".count))
