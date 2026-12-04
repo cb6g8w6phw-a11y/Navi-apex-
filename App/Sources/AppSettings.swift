@@ -179,13 +179,15 @@ final class AppSettings: ObservableObject {
         // Off until the person says yes on the Waze screen.
         waze = d.bool(forKey: "waze")
         wazeAsked = d.bool(forKey: "wazeAsked")
+        let restoredWazeKinds: Set<WazeAlert.Kind>
         if !d.bool(forKey: "wazeKindsAllEnabledV2") {
-            wazeKinds = Set(WazeAlert.Kind.allCases)
+            restoredWazeKinds = Set(WazeAlert.Kind.allCases)
             d.set(true, forKey: "wazeKindsAllEnabledV2")
-            d.set(wazeKinds.map(\.rawValue), forKey: "wazeKinds")
+            d.set(restoredWazeKinds.map(\.rawValue), forKey: "wazeKinds")
         } else {
-            wazeKinds = Set((d.stringArray(forKey: "wazeKinds") ?? []).compactMap(WazeAlert.Kind.init(rawValue:)))
+            restoredWazeKinds = Set((d.stringArray(forKey: "wazeKinds") ?? []).compactMap(WazeAlert.Kind.init(rawValue:)))
         }
+        wazeKinds = restoredWazeKinds
         wazeOnMap = d.object(forKey: "wazeOnMap") as? Bool ?? true
         wazeVoice = d.object(forKey: "wazeVoice") as? Bool ?? true
         wazeDuringDrive = d.object(forKey: "wazeDuringDrive") as? Bool ?? true
