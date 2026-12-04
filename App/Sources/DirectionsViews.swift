@@ -149,72 +149,14 @@ struct EndpointsCard: View {
 /** The part of the trip sheet always in view: compact routes, a small Go, then how you travel. */
 struct TripHeader: View {
     @ObservedObject var model: AppModel
-    @ObservedObject private var settings = AppSettings.shared
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         if let d = model.directions {
-            VStack(alignment: .leading, spacing: 8) {
-                if d.transit {
-                    HStack(spacing: 7) {
-                        Text(d.pickedTrip.map { Fmt.duration($0.durationSeconds) } ?? "Transit")
-                            .font(.system(size: 16, weight: .heavy))
-                            .foregroundColor(Vela.accentText(scheme))
-                        Text("Komunikacją")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundColor(Vela.muted(scheme))
-                        Spacer(minLength: 0)
-                    }
-                } else if d.loading.contains(d.mode) || d.route == nil {
-                    HStack(spacing: 8) {
-                        if d.loading.contains(d.mode) {
-                            ProgressView()
-                            Text("Szukam tras…")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundColor(.primary)
-                        } else {
-                            Text(d.errors[d.mode] ?? "Nie znaleziono trasy.")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundColor(Vela.muted(scheme))
-                                .lineLimit(2)
-                            if model.location.denied {
-                                PillButton(title: "Otwórz ustawienia", icon: "location.fill", filled: true) { LocationService.openSettings() }
-                            } else if d.errors[d.mode] != nil {
-                                PillButton(title: "Spróbuj ponownie", icon: "arrow.clockwise") { model.reloadRoutes() }
-                            }
-                        }
-                        Spacer(minLength: 4)
-                        options
-                    }
-                } else {
-                    HStack {
-                        Spacer(minLength: 0)
-                        options
-                    }
-                }
-
-                ModeTabs(model: model, state: d)
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 9)
+            ModeTabs(model: model, state: d)
+                .padding(.horizontal, 16)
+                .padding(.top, 0)
+                .padding(.bottom, 0)
         }
-    }
-
-    private var options: some View {
-        Menu {
-            Toggle("Unikaj opłat", isOn: $settings.avoidTolls)
-            Toggle("Unikaj autostrad", isOn: $settings.avoidHighways)
-        } label: {
-            Image(systemName: "slider.horizontal.3")
-                .font(.system(size: 13, weight: .bold))
-                .foregroundColor(.primary)
-                .frame(width: 30, height: 30)
-                .background(Circle().fill(Vela.chip(scheme)))
-        }
-        .accessibilityLabel("Opcje trasy")
-        .onChange(of: settings.avoidTolls) { _ in model.reloadRoutes() }
-        .onChange(of: settings.avoidHighways) { _ in model.reloadRoutes() }
     }
 }
 
@@ -339,45 +281,40 @@ struct ModeTabs: View {
     }
 
     var body: some View {
-        HStack(spacing: 6) {
-                ForEach(TravelMode.allCases) { mode in
-                    let selected = !state.transit && mode == state.mode
-                    let loading = state.loading.contains(mode)
-                    let time = state.routes[mode]?.first.map { Fmt.shortDuration($0.durationSeconds) }
-                    Button { model.setMode(mode) } label: {
-                        VStack(spacing: 4) {
-                            HStack(spacing: 5) {
-                                Image(systemName: icon(mode))
-                                    .font(.system(size: 13, weight: .bold))
-                                Text(title(mode))
-                                    .font(.system(size: 12, weight: .bold))
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.8)
-                            }
-                            if loading {
-                                ProgressView().scaleEffect(0.55).frame(height: 11)
-                            } else {
-                                Text(time ?? "—")
-                                    .font(.system(size: 10, weight: .semibold).monospacedDigit())
-                                    .foregroundColor(selected ? Color.white.opacity(0.9) : Color(hex: 0x91A0AF))
-                            }
+        HStack(spacing: 0) {
+            ForEach(TravelMode.allCases) { mode in
+                let selected = !state.transit && mode == state.mode
+                let loading = state.loading.contains(mode)
+                let time = state.routes[mode]?.first.map { Fmt.shortDuration($0.durationSeconds) }
+                Button { model.setMode(mode) } label: {
+                    VStack(spacing: 5) {
+                        HStack(spacing: 6) {
+                            Image(systemName: icon(mode))
+                                .font(.system(size: 13, weight: .semibold))
+                            Text(title(mode))
+                                .font(.system(size: 13, weight: .semibold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
                         }
-                        .foregroundColor(selected ? .white : Color(hex: 0xD6DEE7))
-                        .frame(maxWidth: .infinity, minHeight: 49)
-                        .background(
-                            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                .fill(selected ? Color(hex: 0x176B62) : Color(hex: 0x1A2634))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                .stroke(selected ? Color(hex: 0x58BDAE).opacity(0.8) : Color.white.opacity(0.045), lineWidth: 1)
-                        )
-                        .contentShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                        if loading {
+                            ProgressView().scaleEffect(0.55).frame(height: 11)
+                        } else {
+                            Text(time ?? "—")
+                                .font(.system(size: 10, weight: .medium).monospacedDigit())
+                                .foregroundColor(selected ? Color(hex: 0xA9E9DE) : Color(hex: 0x8190A0))
+                        }
+                        Capsule()
+                            .fill(selected ? Color(hex: 0x75D9C7) : Color.clear)
+                            .frame(height: 2)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(title(mode))
-                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .foregroundColor(selected ? Color(hex: 0x75D9C7) : Color(hex: 0xC5D0DC))
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(title(mode))
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
         }
     }
 }
@@ -453,7 +390,7 @@ struct TripBody: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 10)
+                .padding(.top, 0)
                 .padding(.bottom, 36)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
