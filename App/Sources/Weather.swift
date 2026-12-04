@@ -237,7 +237,7 @@ private struct WeatherBadgeIcon: View {
                 }
             } else if motion == "snow" {
                 ForEach(0..<2, id: \.self) { index in
-                    Image(systemName: "雪flake")
+                    Image(systemName: "snowflake")
                         .font(.system(size: 5, weight: .bold))
                         .foregroundColor(Color(hex: 0xD9F0FF))
                         .offset(x: index == 0 ? -6 : 6, y: animationActive ? 6 : -2)
