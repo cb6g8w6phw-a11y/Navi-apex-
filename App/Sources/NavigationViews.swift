@@ -1048,6 +1048,7 @@ struct RouteWazeSummary: View {
     @MainActor
     private func loadReports() async {
         reports = nil
+        // Keep the compact distance list visible immediately below the route counters.
         expanded = true
         wazeUnavailable = false
         guard route.mode == .drive, route.polyline.count >= 2 else { reports = []; return }
