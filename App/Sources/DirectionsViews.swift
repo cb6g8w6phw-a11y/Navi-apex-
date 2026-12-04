@@ -62,10 +62,104 @@ struct DirectionsOverlay: View {
                     }
                     .allowsHitTesting(false)
                 }
+                if let d = model.directions, let route = d.route,
+                   model.wazeInfo == nil, model.roadInfo == nil, model.fuelInfo == nil {
+                    VStack {
+                        HStack {
+                            Spacer(minLength: 0)
+                            RouteQuickInfo(model: model, route: route)
+                                .frame(maxWidth: 245, alignment: .trailing)
+                                .padding(.trailing, 14)
+                        }
+                        .padding(.top, cardHeight + 10)
+                        Spacer(minLength: 0)
+                    }
+                    .allowsHitTesting(false)
+                }
             }
             // Never wider than the screen, whatever a row inside asks for: a long trip's row once
             // pushed the whole screen, from/to box included, off the right edge.
             .frame(width: geo.size.width)
+        }
+    }
+}
+
+private struct RouteQuickInfo: View {
+    @ObservedObject var model: AppModel
+    let route: Route
+    @ObservedObject private var settings = AppSettings.shared
+    @State private var weatherLine: String?
+
+    private var weatherParts: [String] {
+        weatherLine?.components(separatedBy: " · ") ?? []
+    }
+
+    private var weatherCondition: String {
+        weatherParts.count > 1 ? weatherParts[1] : (weatherParts.first ?? "")
+    }
+
+    private var weatherSymbol: String {
+        let value = weatherCondition.lowercased()
+        if value.contains("burz") || value.contains("storm") { return "cloud.bolt.rain.fill" }
+        if value.contains("deszcz") || value.contains("rain") { return "cloud.rain.fill" }
+        if value.contains("śnieg") || value.contains("snow") { return "cloud.snow.fill" }
+        if value.contains("mgł") || value.contains("fog") { return "cloud.fog.fill" }
+        if value.contains("lód") || value.contains("ice") { return "cloud.sleet.fill" }
+        if value.contains("wiatr") || value.contains("wind") { return "wind" }
+        return "cloud.sun.fill"
+    }
+
+    private var fuelEstimate: (litres: String, cost: String?) {
+        let litres = TripExtras.litres(km: route.distanceMeters / 1_000, consumption: settings.carConsumption)
+        let amount = String(format: "%.1f", litres).replacingOccurrences(of: ".", with: ",")
+        let cost = model.fuelBest.map { "~\(Int((litres * $0.price).rounded())) €" }
+        return (amount, cost)
+    }
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 5) {
+            if route.mode == .drive {
+                HStack(spacing: 5) {
+                    Image(systemName: "fuelpump.fill").foregroundColor(Color(hex: 0x80DCCB))
+                    Text("\(fuelEstimate.litres) l")
+                    if let cost = fuelEstimate.cost {
+                        Text("·")
+                        Text(cost).fontWeight(.bold)
+                    }
+                }
+                .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                .foregroundColor(Color(hex: 0xE8EEF5))
+                .padding(.horizontal, 9)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(Color(hex: 0x111B27).opacity(0.94)))
+                .overlay(Capsule().stroke(Color.white.opacity(0.08), lineWidth: 1))
+            }
+            if settings.weatherOn, weatherLine != nil {
+                HStack(spacing: 5) {
+                    Image(systemName: weatherSymbol).foregroundColor(Color(hex: 0x75D9C7))
+                    if weatherParts.count > 2 { Text(weatherParts[2]).fontWeight(.bold) }
+                    Text(weatherCondition)
+                    if weatherParts.count > 3, weatherParts[3] != "0%" {
+                        Text("·")
+                        Text(weatherParts[3])
+                    }
+                }
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundColor(Color(hex: 0xE8EEF5))
+                .lineLimit(1)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(Color(hex: 0x111B27).opacity(0.94)))
+                .overlay(Capsule().stroke(Color.white.opacity(0.08), lineWidth: 1))
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .task(id: "\(route.id)-\(settings.weatherOn)") {
+            guard settings.weatherOn else { weatherLine = nil; return }
+            let arrive = Date().addingTimeInterval(route.durationSeconds)
+            let lines = await RouteSky.lines(along: route.polyline, arrive: arrive)
+            guard !Task.isCancelled else { return }
+            weatherLine = lines.last ?? lines.first
         }
     }
 }
@@ -535,8 +629,6 @@ struct TripBody: View {
     @ObservedObject var model: AppModel
     @Environment(\.colorScheme) private var scheme
     @State private var pathNote: String?
-    @State private var sky: [String] = []
-    @State private var showRouteWeatherDetails = false
     @State private var lightsOnRoute: Int?
     @State private var findingParking = false
 
@@ -579,10 +671,8 @@ struct TripBody: View {
                     DispatchQueue.main.async { proxy.scrollTo("trip-content-top", anchor: .top) }
                 }
                 .task(id: d.route?.id) {
-                guard let r = model.directions?.route else { pathNote = nil; sky = []; lightsOnRoute = nil; return }
+                guard let r = model.directions?.route else { pathNote = nil; lightsOnRoute = nil; return }
                 pathNote = await TripExtras.pathNote(line: r.polyline, mode: r.mode)
-                let arrive = model.directions?.forecast?.arrive ?? Date().addingTimeInterval(r.durationSeconds)
-                sky = await RouteSky.lines(along: r.polyline, arrive: arrive)
                     lightsOnRoute = r.mode == .drive || r.mode == .bike ? await Overpass.signals(along: r.polyline)?.count : nil
                 }
             }
@@ -608,121 +698,8 @@ struct TripBody: View {
         }
     }
 
-    private func fuelCard(_ route: Route) -> some View {
-        let settings = AppSettings.shared
-        let litres = TripExtras.litres(km: route.distanceMeters / 1_000, consumption: settings.carConsumption)
-        let litresText = String(format: "%.1f", litres).replacingOccurrences(of: ".", with: ",")
-        let price = model.fuelBest?.price
-        let cost = price.map { Int((litres * $0).rounded()) }
-        let fact = TripExtras.costLine(meters: route.distanceMeters, consumption: settings.carConsumption,
-                                       litresLeft: settings.fuelLeft, price: price)
-        return VStack(alignment: .leading, spacing: 9) {
-            Label("KOSZT PRZEJAZDU", systemImage: "fuelpump.fill")
-                .font(.system(size: 10, weight: .heavy))
-                .tracking(0.8)
-                .foregroundColor(Vela.muted(scheme))
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text("\(litresText) l")
-                    .font(.system(size: 23, weight: .heavy, design: .rounded).monospacedDigit())
-                Text("szacowane zużycie")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(Vela.muted(scheme))
-                Spacer(minLength: 4)
-                if let cost {
-                    Text("~\(cost) €")
-                        .font(.system(size: 21, weight: .heavy, design: .rounded).monospacedDigit())
-                }
-            }
-            if let price {
-                Text("Cena paliwa: \(String(format: "%.2f", price).replacingOccurrences(of: ".", with: ",")) €/l")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(Vela.muted(scheme))
-            } else {
-                Text("Brak aktualnej ceny paliwa — koszt nie jest dostępny.")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(Vela.muted(scheme))
-            }
-            if fact.short {
-                Label(fact.text, systemImage: "exclamationmark.triangle.fill")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(Color(hex: 0xDC2626))
-            }
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Vela.chip(scheme)))
-    }
-
-    private var routeWeatherBanner: some View {
-        Group {
-            if let line = sky.first {
-                let parts = line.components(separatedBy: " · ")
-                let condition = parts.count > 1 ? parts[1] : line
-                let chance = parts.last?.contains("%") == true ? parts.last! : nil
-                let lowered = condition.lowercased()
-                let isStorm = lowered.contains("burz") || lowered.contains("gewitt") || lowered.contains("storm")
-                let isWet = lowered.contains("deszcz") || lowered.contains("regen") || lowered.contains("rain")
-                let isCold = lowered.contains("śnieg") || lowered.contains("schnee") || lowered.contains("snow")
-                    || lowered.contains("mgł") || lowered.contains("nebel") || lowered.contains("fog")
-                    || lowered.contains("lód") || lowered.contains("glätte") || lowered.contains("ice")
-                let tint = isStorm || isWet ? Color(hex: 0xD99A42) : (isCold ? Color(hex: 0x70A9D8) : Color(hex: 0x75D9C7))
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 10) {
-                        Image(systemName: isStorm ? "cloud.bolt.rain.fill" : (isWet ? "cloud.rain.fill" : (isCold ? "cloud.snow.fill" : "cloud.sun.fill")))
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundColor(tint)
-                            .frame(width: 26)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("\(condition.capitalized)\(chance.map { " • " + $0 } ?? "")")
-                                .font(.system(size: 13, weight: .bold))
-                                .foregroundColor(Color(hex: 0xE8EEF5))
-                                .lineLimit(1)
-                            Text("Pogoda na trasie")
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundColor(Color(hex: 0xAAB8C7))
-                        }
-                        Spacer(minLength: 4)
-                        Button {
-                            withAnimation(.easeInOut(duration: 0.22)) { showRouteWeatherDetails.toggle() }
-                        } label: {
-                            Image(systemName: showRouteWeatherDetails ? "info.circle.fill" : "info.circle")
-                                .font(.system(size: 17, weight: .medium))
-                                .foregroundColor(Color(hex: 0xB8C7D5))
-                                .frame(width: 34, height: 34)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Szczegóły pogody na trasie")
-                    }
-                    if showRouteWeatherDetails {
-                        VStack(alignment: .leading, spacing: 7) {
-                            ForEach(sky, id: \.self) { detail in
-                                Label(detail, systemImage: "cloud.sun.fill")
-                                    .font(.system(size: 12, weight: .medium))
-                                    .foregroundColor(Color(hex: 0xD5DFE9))
-                            }
-                        }
-                        .padding(.leading, 36)
-                        .padding(.top, 9)
-                    }
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 9)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(tint.opacity(0.13)))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(tint.opacity(0.22), lineWidth: 1))
-            }
-        }
-    }
-
     private func summary(_ r: Route, _ d: DirectionsState) -> some View {
         VStack(alignment: .leading, spacing: r.mode == .bike ? 8 : 10) {
-            if r.mode == .bike || r.mode == .walk {
-                routeWeatherBanner
-            }
-            if r.mode == .drive {
-                fuelCard(r)
-            }
             if let pathNote {
                 Text(pathNote)
                     .font(.system(size: 13, weight: .medium))

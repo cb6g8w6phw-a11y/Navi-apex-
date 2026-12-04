@@ -957,6 +957,20 @@ struct RouteWazeSummary: View {
         model.nav?.route.id == route.id ? (model.nav?.progress?.alongMeters ?? 0) : 0
     }
 
+    private func timedFetch<T: Sendable>(_ timeout: UInt64,
+                                          operation: @escaping @Sendable () async -> T?) async -> T? {
+        await withTaskGroup(of: T?.self) { group in
+            group.addTask { await operation() }
+            group.addTask {
+                try? await Task.sleep(nanoseconds: timeout)
+                return nil
+            }
+            let result = await group.next() ?? nil
+            group.cancelAll()
+            return result
+        }
+    }
+
     private var grouped: [(RouteReport.Category, Int)] {
         let groups = Dictionary(grouping: reports ?? [], by: \.category)
         return RouteReport.Category.allCases.compactMap { category in
@@ -976,7 +990,7 @@ struct RouteWazeSummary: View {
                         .foregroundColor(reports?.isEmpty == true ? Vela.open : Color(hex: 0x80DCCB))
                     if let reports {
                         if reports.isEmpty {
-                            Text("Brak zgłoszeń i utrudnień na trasie")
+                            Text(wazeUnavailable ? "Nie udało się sprawdzić źródeł zgłoszeń" : "Brak zgłoszeń i utrudnień na trasie")
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundColor(Color(hex: 0xD5DFE9))
                                 .lineLimit(1)
@@ -1051,8 +1065,8 @@ struct RouteWazeSummary: View {
                 }
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
-            if wazeUnavailable, reports?.isEmpty == true {
-                Text("Nie udało się pobrać aktualnych zgłoszeń Waze.")
+            if wazeUnavailable {
+                Text("Część źródeł zgłoszeń nie odpowiedziała — wynik może być niepełny.")
                     .font(.system(size: 9, weight: .medium))
                     .foregroundColor(Color(hex: 0x8797A8))
             }
@@ -1068,70 +1082,82 @@ struct RouteWazeSummary: View {
         wazeUnavailable = false
         guard route.mode == .drive, route.polyline.count >= 2 else { reports = []; return }
 
+        let line = route.polyline
+        let useWaze = settings.wazeOn
+        let speedCameras = settings.speedCameras
+        let plateCameras = settings.plateCameras
+        let useCameras = speedCameras || plateCameras
+        // Waze live reports, the live map feed and OSM cameras run in parallel.
+        // Each source has a fixed wait, so a stalled public service cannot leave the panel spinning.
+        async let closuresFetch: [WazeAlert]? = useWaze
+            ? timedFetch(15_000_000_000) { await Waze.alongRoute(line) } : []
+        async let liveFetch: [WazeAlert]? = useWaze
+            ? timedFetch(15_000_000_000) { await WazeLive.shared.alongRoute(line, here: line[0]) } : []
+        async let cameraFetch: [RoadCamera]? = useCameras
+            ? timedFetch(15_000_000_000) {
+                await Overpass.cameras(along: line, radius: 45, speed: speedCameras, plate: plateCameras)
+              } : []
+        let (closures, live, cameras) = await (closuresFetch, liveFetch, cameraFetch)
+        guard !Task.isCancelled else { return }
+        let wazeFailed = useWaze && closures == nil && live == nil
+        let cameraFailed = useCameras && cameras == nil
+        wazeUnavailable = wazeFailed || cameraFailed
+
         var found: [RouteReport] = []
-        if settings.wazeOn {
-            async let closuresTask = Waze.alongRoute(route.polyline)
-            let live = await WazeLive.shared.alongRoute(route.polyline, here: route.polyline[0])
-            let closures = await closuresTask
-            var merged: [String: WazeAlert] = [:]
-            for alert in (closures ?? []) + (live ?? []) { merged[alert.id] = alert }
-            if closures == nil && live == nil { wazeUnavailable = true }
-            for hit in Waze.project(Array(merged.values), on: route.polyline, maxOffset: 40) where settings.shows(hit.alert) {
-                    let alert = hit.alert
-                    let category: RouteReport.Category
-                    if alert.kind == .police {
-                        let sub = alert.subtype.uppercased()
-                        category = (sub.contains("CAMERA") || sub.contains("SPEED") || sub.contains("SECTION_CONTROL")) ? .camera : .police
-                    } else {
-                        switch alert.kind {
-                        case .accident: category = .accident
-                        case .hazard: category = .hazard
-                        case .weather: category = .weather
-                        case .roadworks: category = .roadworks
-                        case .closure: category = .closure
-                        case .jam: category = .jam
-                        case .police: category = .police
-                        }
-                    }
-                    found.append(RouteReport(id: "waze:\(alert.id)", category: category, title: alert.plTitle,
-                                             road: alert.street ?? "", along: hit.along, location: alert.location,
-                                             alert: alert, roadEvent: nil))
+        var merged: [String: WazeAlert] = [:]
+        for alert in (closures ?? []) + (live ?? []) { merged[alert.id] = alert }
+        for hit in Waze.project(Array(merged.values), on: line, maxOffset: 40) where settings.shows(hit.alert) {
+            let alert = hit.alert
+            let category: RouteReport.Category
+            if alert.kind == .police {
+                let sub = alert.subtype.uppercased()
+                category = (sub.contains("CAMERA") || sub.contains("SPEED") || sub.contains("SECTION_CONTROL")) ? .camera : .police
+            } else {
+                switch alert.kind {
+                case .accident: category = .accident
+                case .hazard: category = .hazard
+                case .weather: category = .weather
+                case .roadworks: category = .roadworks
+                case .closure: category = .closure
+                case .jam: category = .jam
+                case .police: category = .police
                 }
+            }
+            found.append(RouteReport(id: "waze:\(alert.id)", category: category, title: alert.plTitle,
+                                     road: alert.street ?? "", along: hit.along, location: alert.location,
+                                     alert: alert, roadEvent: nil))
         }
 
-        // Fixed speed and plate cameras use a narrow route query, then the same exact 40 m projection.
-        if settings.speedCameras || settings.plateCameras {
-            if let cameras = await Overpass.cameras(along: route.polyline, radius: 45,
-                                                    speed: settings.speedCameras, plate: settings.plateCameras) {
-                let cumulative = Geo.cumulative(route.polyline)
-                for camera in cameras {
-                    let hit = Geo.project(camera.location, on: route.polyline, cumulative: cumulative)
-                    guard hit.offset <= 40 else { continue }
-                    let subtype: String
-                    let title: String
-                    switch camera.kind {
-                    case .speed:
-                        subtype = camera.average ? "AVERAGE_SPEED_CAMERA" : "SPEED_CAMERA"
-                        title = camera.average ? "Odcinkowy pomiar prędkości" : "Fotoradar stacjonarny"
-                    case .plate:
-                        subtype = "PLATE_READER"
-                        title = "Czytnik tablic rejestracyjnych"
-                    case .watch:
-                        subtype = "ROAD_MONITORING"
-                        title = "Monitoring drogowy"
-                    }
-                    var note: [String] = []
-                    if let operatorName = camera.operatorName { note.append(operatorName) }
-                    if let limit = camera.maxspeedKmh { note.append("Limit \(Int(limit.rounded())) km/h") }
-                    let alert = WazeAlert(id: "camera:\(camera.id)", kind: .police, subtype: subtype,
-                                          location: camera.location, reportDescription: note.isEmpty ? nil : note.joined(separator: " · "))
-                    let roadName = route.maneuvers.min {
-                        abs($0.alongMeters - hit.along) < abs($1.alongMeters - hit.along)
-                    }?.road ?? ""
-                    found.append(RouteReport(id: "camera:\(camera.id)", category: .camera, title: title,
-                                             road: roadName, along: hit.along, location: camera.location,
-                                             alert: alert, roadEvent: nil))
+        // Fixed speed and plate cameras use the same selected route and 40 m projection.
+        if let cameras {
+            let cumulative = Geo.cumulative(line)
+            for camera in cameras {
+                let hit = Geo.project(camera.location, on: line, cumulative: cumulative)
+                guard hit.offset <= 40 else { continue }
+                let subtype: String
+                let title: String
+                switch camera.kind {
+                case .speed:
+                    subtype = camera.average ? "AVERAGE_SPEED_CAMERA" : "SPEED_CAMERA"
+                    title = camera.average ? "Odcinkowy pomiar prędkości" : "Fotoradar stacjonarny"
+                case .plate:
+                    subtype = "PLATE_READER"
+                    title = "Czytnik tablic rejestracyjnych"
+                case .watch:
+                    subtype = "ROAD_MONITORING"
+                    title = "Monitoring drogowy"
                 }
+                var note: [String] = []
+                if let operatorName = camera.operatorName { note.append(operatorName) }
+                if let limit = camera.maxspeedKmh { note.append("Limit \(Int(limit.rounded())) km/h") }
+                let alert = WazeAlert(id: "camera:\(camera.id)", kind: .police, subtype: subtype,
+                                      location: camera.location, reportDescription: note.isEmpty ? nil : note.joined(separator: " · "))
+                let roadName = route.maneuvers.min {
+                    abs($0.alongMeters - hit.along) < abs($1.alongMeters - hit.along)
+                }?.road ?? ""
+                found.append(RouteReport(id: "camera:\(camera.id)", category: .camera, title: title,
+                                         road: roadName, along: hit.along, location: camera.location,
+                                         alert: alert, roadEvent: nil))
             }
         }
 

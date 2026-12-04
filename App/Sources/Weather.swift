@@ -204,14 +204,13 @@ enum RouteSky {
         guard line.count >= 2 else { return [] }
         let cum = Geo.cumulative(line)
         let total = max(cum.last ?? 1, 1)
-        let ahead = max(0, arrive.timeIntervalSinceNow)
-        let marks: [(String, Double)] = ahead > 20 * 60
-            ? [(L.t("W drodze", "Unterwegs", "On the way"), 0.45), (L.t("Przy celu", "Am Ziel", "At the end"), 1)]
-            : [(L.t("Przy celu", "Am Ziel", "At the end"), 1)]
+        let forecastSpan = max(0, arrive.timeIntervalSinceNow)
+        // One representative point keeps the compact route badge quick.
+        let marks: [(String, Double)] = [(L.t("Na trasie", "Unterwegs", "Along route"), 0.55)]
         var out: [String] = []
         for (name, frac) in marks {
             let p = Geo.point(along: line, meters: total * min(frac, 0.98), cumulative: cum)
-            let when = Date().addingTimeInterval(ahead * frac)
+            let when = Date().addingTimeInterval(forecastSpan * frac)
             if let text = await one(p, at: when) { out.append("\(name) · \(text)") }
         }
         return out
@@ -222,12 +221,13 @@ enum RouteSky {
         comps.queryItems = [
             URLQueryItem(name: "latitude", value: String(format: "%.3f", p.lat)),
             URLQueryItem(name: "longitude", value: String(format: "%.3f", p.lng)),
-            URLQueryItem(name: "hourly", value: "temperature_2m,precipitation_probability,weather_code,visibility"),
+            URLQueryItem(name: "hourly", value: "temperature_2m,precipitation_probability,weather_code,visibility,wind_speed_10m"),
             URLQueryItem(name: "forecast_days", value: "2"),
             URLQueryItem(name: "timezone", value: "auto"),
         ]
-        guard let url = comps.url,
-              let (data, resp) = try? await URLSession.shared.data(from: url),
+        guard let url = comps.url else { return nil }
+        let request = URLRequest(url: url, timeoutInterval: 8)
+        guard let (data, resp) = try? await URLSession.shared.data(for: request),
               (resp as? HTTPURLResponse)?.statusCode == 200,
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let h = json["hourly"] as? [String: Any],
@@ -236,16 +236,19 @@ enum RouteSky {
               let codes = h["weather_code"] as? [Int] else { return nil }
         let rain = h["precipitation_probability"] as? [Int] ?? []
         let vis = h["visibility"] as? [Double] ?? []
+        let wind = h["wind_speed_10m"] as? [Double] ?? []
         let stamp = Self.stamp.string(from: when)
         guard let i = times.firstIndex(where: { $0 >= stamp }) ?? times.indices.last else { return nil }
         let code = codes[i]
         let temp = temps[i]
         let wet = i < rain.count ? rain[i] : 0
         let see = i < vis.count ? vis[i] : 20_000
-        return phrase(code: code, temp: temp, rain: wet, visibility: see, hour: TripClock.time.string(from: when))
+        let windSpeed = i < wind.count ? wind[i] : 0
+        return phrase(code: code, temp: temp, rain: wet, visibility: see,
+                      wind: windSpeed, hour: TripClock.time.string(from: when))
     }
 
-    private static func phrase(code: Int, temp: Double, rain: Int, visibility: Double, hour: String) -> String {
+    private static func phrase(code: Int, temp: Double, rain: Int, visibility: Double, wind: Double, hour: String) -> String {
         let t = "\(Int(temp.rounded()))°"
         let what: String
         if code == 45 || code == 48 || visibility < 1_000 {
@@ -258,6 +261,8 @@ enum RouteSky {
             what = L.t("śnieg", "Schnee", "snow")
         } else if (95...99).contains(code) {
             what = L.t("burza", "Gewitter", "storm")
+        } else if wind >= 50 {
+            what = L.t("silny wiatr", "starker Wind", "strong wind")
         } else {
             what = L.t("sucho", "trocken", "dry")
         }
