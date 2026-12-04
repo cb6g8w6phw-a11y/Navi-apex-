@@ -63,7 +63,7 @@ struct Category: Identifiable, Hashable {
 struct DirectionsState {
     var destination: Place
     /** Optional manually chosen start; nil means the live GPS position. */
-    var origin: Place?
+    var origin: Place? = nil
     /** True when the trip goes from the place back to you. */
     var reversed = false
     var mode: TravelMode
