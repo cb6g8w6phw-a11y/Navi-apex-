@@ -345,20 +345,44 @@ public enum Waze {
      */
     public static func project(_ alerts: [WazeAlert], on line: [LatLng], maxOffset: Double = 40) -> [(alert: WazeAlert, along: Double)] {
         guard line.count >= 2 else { return [] }
-        let cum = Geo.cumulative(line)
-        var out: [(WazeAlert, Double)] = []
-        for a in alerts {
-            let p = Geo.project(a.location, on: line, cumulative: cum)
-            guard p.offset <= maxOffset else { continue }
-            if let h = a.heading, a.kind != .closure {
-                let ahead = Geo.point(along: line, meters: p.along + 30, cumulative: cum)
-                let behind = Geo.point(along: line, meters: max(p.along - 30, 0), cumulative: cum)
-                let road = Geo.bearing(behind, ahead)
-                let diff = abs((h - road + 540).truncatingRemainder(dividingBy: 360) - 180)
-                if diff > 110 { continue }
+        let cumulative = Geo.cumulative(line)
+        var out: [(alert: WazeAlert, along: Double)] = []
+
+        // Project heading-bearing reports onto a segment that points in the same direction.
+        // A global nearest-point projection can otherwise snap a report to a nearby return lane
+        // or to a parallel section of a looping route.
+        for alert in alerts {
+            var best: (along: Double, offset: Double)?
+            if let heading = alert.heading, alert.kind != .closure {
+                for i in 0..<(line.count - 1) {
+                    let a = line[i], b = line[i + 1]
+                    let scaleX = cos(alert.location.lat * .pi / 180) * 111_320.0
+                    let ax = (a.lng - alert.location.lng) * scaleX
+                    let ay = (a.lat - alert.location.lat) * 110_540.0
+                    let bx = (b.lng - alert.location.lng) * scaleX
+                    let by = (b.lat - alert.location.lat) * 110_540.0
+                    let dx = bx - ax, dy = by - ay
+                    let lengthSquared = dx * dx + dy * dy
+                    let t = lengthSquared > 0 ? min(max(-(ax * dx + ay * dy) / lengthSquared, 0), 1) : 0
+                    let x = ax + t * dx, y = ay + t * dy
+                    let offset = (x * x + y * y).squareRoot()
+                    guard offset <= maxOffset else { continue }
+                    let bearing = Geo.bearing(a, b)
+                    let difference = abs((heading - bearing + 540).truncatingRemainder(dividingBy: 360) - 180)
+                    // Tight 55° tolerance; reports from the opposite carriageway are discarded.
+                    guard difference <= 55 else { continue }
+                    let along = cumulative[i] + t * (cumulative[i + 1] - cumulative[i])
+                    if best == nil || offset < best!.offset { best = (along, offset) }
+                }
+            } else {
+                let projected = Geo.project(alert.location, on: line, cumulative: cumulative)
+                // Without a heading we can only use a narrower corridor; closures have no
+                // meaningful travel direction and remain attached to the selected route.
+                let limit = alert.kind == .closure ? maxOffset : min(maxOffset, 25)
+                if projected.offset <= limit { best = (projected.along, projected.offset) }
             }
-            out.append((a, p.along))
+            if let best { out.append((alert, best.along)) }
         }
-        return out.sorted { $0.1 < $1.1 }
+        return out.sorted { $0.along < $1.along }
     }
 }
