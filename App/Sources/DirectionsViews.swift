@@ -154,57 +154,50 @@ struct TripHeader: View {
 
     var body: some View {
         if let d = model.directions {
-            VStack(alignment: .leading, spacing: 9) {
-                HStack(spacing: 8) {
-                    if d.transit {
-                        HStack(alignment: .firstTextBaseline, spacing: 7) {
-                            Text(d.pickedTrip.map { Fmt.duration($0.durationSeconds) } ?? "Transit")
-                                .font(.system(size: 17, weight: .heavy))
-                                .foregroundColor(Vela.accentText(scheme))
-                            Text("Komunikacją")
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundColor(Vela.muted(scheme))
-                        }
-                    } else if d.route != nil {
-                        Text("TRASA")
-                            .font(.system(size: 10, weight: .heavy))
-                            .tracking(1.1)
+            VStack(alignment: .leading, spacing: 8) {
+                if d.transit {
+                    HStack(spacing: 7) {
+                        Text(d.pickedTrip.map { Fmt.duration($0.durationSeconds) } ?? "Transit")
+                            .font(.system(size: 16, weight: .heavy))
+                            .foregroundColor(Vela.accentText(scheme))
+                        Text("Komunikacją")
+                            .font(.system(size: 12, weight: .medium))
                             .foregroundColor(Vela.muted(scheme))
-                    } else if d.loading.contains(d.mode) {
-                        ProgressView()
-                        Text("Szukam tras…")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundColor(.primary)
-                    } else {
-                        Text(d.errors[d.mode] ?? "Nie znaleziono trasy.")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundColor(Vela.muted(scheme))
-                            .lineLimit(2)
-                        if model.location.denied {
-                            PillButton(title: "Otwórz ustawienia", icon: "location.fill", filled: true) { LocationService.openSettings() }
-                        } else if d.errors[d.mode] != nil {
-                            PillButton(title: "Spróbuj ponownie", icon: "arrow.clockwise") { model.reloadRoutes() }
-                        }
+                        Spacer(minLength: 0)
                     }
-                    Spacer(minLength: 4)
-                    options
+                } else if d.loading.contains(d.mode) || d.route == nil {
+                    HStack(spacing: 8) {
+                        if d.loading.contains(d.mode) {
+                            ProgressView()
+                            Text("Szukam tras…")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundColor(.primary)
+                        } else {
+                            Text(d.errors[d.mode] ?? "Nie znaleziono trasy.")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundColor(Vela.muted(scheme))
+                                .lineLimit(2)
+                            if model.location.denied {
+                                PillButton(title: "Otwórz ustawienia", icon: "location.fill", filled: true) { LocationService.openSettings() }
+                            } else if d.errors[d.mode] != nil {
+                                PillButton(title: "Spróbuj ponownie", icon: "arrow.clockwise") { model.reloadRoutes() }
+                            }
+                        }
+                        Spacer(minLength: 4)
+                        options
+                    }
+                } else {
+                    HStack {
+                        Spacer(minLength: 0)
+                        options
+                    }
                 }
 
                 ModeTabs(model: model, state: d)
             }
-            .padding(.horizontal, 12)
-            .padding(.top, 10)
-            .padding(.bottom, 10)
-            .background(
-                RoundedRectangle(cornerRadius: 19, style: .continuous)
-                    .fill(Color(hex: 0x111B27))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 19, style: .continuous)
-                    .stroke(Color.white.opacity(0.06), lineWidth: 1)
-            )
-            .padding(.horizontal, 10)
-            .padding(.bottom, 5)
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 9)
         }
     }
 
@@ -346,12 +339,7 @@ struct ModeTabs: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text("WYBIERZ ŚRODEK TRANSPORTU")
-                .font(.system(size: 9, weight: .heavy))
-                .tracking(0.9)
-                .foregroundColor(Color(hex: 0x8E9BAA))
-            HStack(spacing: 6) {
+        HStack(spacing: 6) {
                 ForEach(TravelMode.allCases) { mode in
                     let selected = !state.transit && mode == state.mode
                     let loading = state.loading.contains(mode)
@@ -390,7 +378,6 @@ struct ModeTabs: View {
                     .accessibilityLabel(title(mode))
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
-            }
         }
     }
 }
@@ -402,7 +389,7 @@ struct RouteChips: View {
     let picked: Route
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 7) {
             ForEach(Array(state.current.enumerated()), id: \.element.id) { i, route in
                 let selected = route.id == picked.id
                 let delta = route.durationSeconds - picked.durationSeconds
@@ -423,9 +410,10 @@ struct RouteChips: View {
                                 .font(.system(size: 10, weight: .semibold)).foregroundColor(selected ? Color(hex: 0x80DCCB) : Color(hex: 0xAAB8C7))
                         }
                     }
-                    .padding(.horizontal, 13).padding(.vertical, 12)
-                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(selected ? Color(hex: 0x203C42) : Color(hex: 0x17212D)))
-                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(selected ? Color(hex: 0x5BBEAE).opacity(0.7) : Color.white.opacity(0.055), lineWidth: 1))
+                    .padding(.horizontal, 13).padding(.vertical, 11)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(selected ? Color(hex: 0x203C42) : Color(hex: 0x111B27)))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(selected ? Color(hex: 0x5BBEAE).opacity(0.65) : Color.white.opacity(0.045), lineWidth: 1))
                 }
                 .buttonStyle(.plain)
             }
@@ -464,10 +452,14 @@ struct TripBody: View {
                         Text(d.errors[d.mode] ?? "Nie znaleziono trasy.").foregroundColor(Color(hex: 0xC5D0DC)).padding(18)
                     }
                 }
-                .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 80)
+                .padding(.horizontal, 16)
+                .padding(.top, 10)
+                .padding(.bottom, 36)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .background(Color(hex: 0x0B1119))
+            .background(Color(hex: 0x111B27).ignoresSafeArea(edges: .bottom))
             .foregroundColor(Color(hex: 0xF3F6FA))
+            .scrollIndicators(.hidden)
             .task(id: d.route?.id) {
                 guard let r = model.directions?.route else { pathNote = nil; sky = []; lightsOnRoute = nil; return }
                 pathNote = await TripExtras.pathNote(line: r.polyline, mode: r.mode)
@@ -543,7 +535,7 @@ struct TripBody: View {
     }
 
     private func summary(_ r: Route, _ d: DirectionsState) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 13) {
                 HStack {
                     Label(r.durationSeconds <= (d.current.map(\.durationSeconds).min() ?? r.durationSeconds) + 30 ? "NAJLEPSZA TRASA" : "WYBRANA TRASA", systemImage: "checkmark.seal.fill")
@@ -581,15 +573,21 @@ struct TripBody: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(18)
-            .background(RoundedRectangle(cornerRadius: 22).fill(Color(hex: 0x17212D))
-                .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.white.opacity(0.06), lineWidth: 1)))
+            .padding(16)
+            .background(RoundedRectangle(cornerRadius: 19, style: .continuous).fill(Color(hex: 0x1A2634))
+                .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).stroke(Color.white.opacity(0.055), lineWidth: 1)))
 
             if d.current.count > 1 {
-                VStack(alignment: .leading, spacing: 9) {
-                    Text("PORÓWNAJ TRASY").font(.system(size: 10, weight: .heavy)).tracking(1).foregroundColor(Color(hex: 0x80DCCB))
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("PORÓWNAJ TRASY")
+                        .font(.system(size: 10, weight: .heavy))
+                        .tracking(1)
+                        .foregroundColor(Color(hex: 0xAAB8C7))
                     RouteChips(model: model, state: d, picked: r)
                 }
+                .padding(14)
+                .background(RoundedRectangle(cornerRadius: 19, style: .continuous).fill(Color(hex: 0x1A2634))
+                    .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).stroke(Color.white.opacity(0.055), lineWidth: 1)))
             }
             if r.mode == .drive, r.trafficSeconds != nil {
                 Label(r.delayLevel == 0 ? "Ruch bez większych opóźnień" : "\(Fmt.duration(max(0, r.durationSeconds - r.typicalSeconds))) dodatkowo względem zwykłego przejazdu", systemImage: "car.2.fill")
@@ -605,7 +603,15 @@ struct TripBody: View {
                 .padding(14).background(RoundedRectangle(cornerRadius: 18).fill(Color(hex: 0x17212D)))
                 fuelCard(r)
             }
-            if let pathNote { Text(pathNote).font(.subheadline).foregroundColor(Color(hex: 0xC5D0DC)).padding(12) }
+            if let pathNote {
+                Text(pathNote)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundColor(Color(hex: 0xC5D0DC))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14)
+                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(hex: 0x1A2634)))
+            }
             if !sky.isEmpty {
                 VStack(alignment: .leading, spacing: 9) {
                     Text("POGODA NA TRASIE").font(.system(size: 10, weight: .heavy)).tracking(1).foregroundColor(Color(hex: 0x80DCCB))
