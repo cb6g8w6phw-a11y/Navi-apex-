@@ -686,7 +686,7 @@ struct WazeSettingsView: View {
                         Text("Details: " + WazeWeb.shared.note).font(.caption2.monospaced())
                     }
                 }
-                Section("Pokazuj i ostrzegaj") {
+                Section {
                     // Only what Waze still shares (see Waze.shares): no switches that can't do anything.
                     ForEach(kinds.filter { Waze.shares.contains($0.0) }, id: \.0) { item in
                         let k = item.0
@@ -700,6 +700,8 @@ struct WazeSettingsView: View {
                             }
                         }
                     }
+                } header: {
+                    Text("Pokazuj i ostrzegaj")
                 } footer: {
                     Button("Włącz wszystkie kategorie") { settings.wazeKinds = Set(WazeAlert.Kind.allCases) }
                 }
