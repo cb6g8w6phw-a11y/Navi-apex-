@@ -67,7 +67,7 @@ struct BottomSheet<Header: View, Content: View>: View {
                     .onEnded { settle($0) }
             )
             .onTapGesture {
-                if detent == .peek { withAnimation(sheetSnap) { detent = .half } }
+                if detent != .full { withAnimation(sheetSnap) { detent = .full } }
             }
             content()
                 .frame(maxHeight: .infinity, alignment: .top)

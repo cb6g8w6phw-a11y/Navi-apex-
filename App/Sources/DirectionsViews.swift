@@ -12,14 +12,8 @@ struct DirectionsOverlay: View {
     private var sheetPeek: CGFloat {
         guard let d = model.directions else { return 150 }
         if d.transit { return 158 }
-        let rows: CGFloat
-        if d.route != nil {
-            let n = min(3, max(d.current.count, 1))
-            rows = CGFloat(n) * 36 + CGFloat(max(0, n - 1)) * 4
-        } else {
-            rows = 44
-        }
-        return 20 + rows + 8 + 62 + 12
+        // Handle + mode tabs + one compact selected-route summary.
+        return d.route == nil ? 112 : 126
     }
 
     /// The zone this pin or this line still has to enter. Hidden once you're already inside.
@@ -149,13 +143,39 @@ struct EndpointsCard: View {
 /** The part of the trip sheet always in view: compact routes, a small Go, then how you travel. */
 struct TripHeader: View {
     @ObservedObject var model: AppModel
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         if let d = model.directions {
-            ModeTabs(model: model, state: d)
-                .padding(.horizontal, 16)
-                .padding(.top, 0)
-                .padding(.bottom, 0)
+            VStack(alignment: .leading, spacing: 3) {
+                ModeTabs(model: model, state: d)
+                    .padding(.horizontal, 16)
+                if !d.transit, let route = d.route {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(route.summary.map { "Przez \($0)" } ?? "Wybrana trasa")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(Color(hex: 0xE7EDF4))
+                            .lineLimit(1)
+                        Text("\(Fmt.shortDuration(route.durationSeconds)) · \(Fmt.distance(route.distanceMeters)) · \(trafficLabel(route))")
+                            .font(.system(size: 10, weight: .medium).monospacedDigit())
+                            .foregroundColor(Color(hex: 0xAAB8C7))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.82)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, 7)
+                }
+            }
+        }
+    }
+
+    private func trafficLabel(_ route: Route) -> String {
+        guard route.mode == .drive, route.trafficSeconds != nil else { return "Trasa wybrana" }
+        switch route.delayLevel {
+        case 2: return "Korek"
+        case 1: return "Wolniejszy ruch"
+        default: return "Płynny ruch"
         }
     }
 }
@@ -369,9 +389,11 @@ struct TripBody: View {
 
     var body: some View {
         if let d = model.directions {
-            ScrollView {
-                SheetTopMarker()
-                VStack(alignment: .leading, spacing: d.mode == .bike ? 9 : 12) {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    SheetTopMarker()
+                        .id("trip-content-top")
+                    VStack(alignment: .leading, spacing: d.mode == .bike ? 9 : 12) {
                     if d.transit {
                         TransitBody(model: model, state: d)
                     } else if let r = d.route {
@@ -390,20 +412,30 @@ struct TripBody: View {
                         Text(d.errors[d.mode] ?? "Nie znaleziono trasy.").foregroundColor(Color(hex: 0xC5D0DC)).padding(18)
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 0)
-                .padding(.bottom, 18)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .background(Color(hex: 0x111B27).ignoresSafeArea(edges: .bottom))
-            .foregroundColor(Color(hex: 0xF3F6FA))
-            .scrollIndicators(.hidden)
-            .task(id: d.route?.id) {
+                    .padding(.horizontal, 16)
+                    .padding(.top, 0)
+                    .padding(.bottom, 18)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .background(Color(hex: 0x111B27).ignoresSafeArea(edges: .bottom))
+                .foregroundColor(Color(hex: 0xF3F6FA))
+                .scrollIndicators(.hidden)
+                .onAppear {
+                    if model.detent == .full {
+                        DispatchQueue.main.async { proxy.scrollTo("trip-content-top", anchor: .top) }
+                    }
+                }
+                .onChange(of: model.detent) { value in
+                    guard value == .full else { return }
+                    DispatchQueue.main.async { proxy.scrollTo("trip-content-top", anchor: .top) }
+                }
+                .task(id: d.route?.id) {
                 guard let r = model.directions?.route else { pathNote = nil; sky = []; lightsOnRoute = nil; return }
                 pathNote = await TripExtras.pathNote(line: r.polyline, mode: r.mode)
                 let arrive = model.directions?.forecast?.arrive ?? Date().addingTimeInterval(r.durationSeconds)
                 sky = await RouteSky.lines(along: r.polyline, arrive: arrive)
-                lightsOnRoute = r.mode == .drive || r.mode == .bike ? await Overpass.signals(along: r.polyline)?.count : nil
+                    lightsOnRoute = r.mode == .drive || r.mode == .bike ? await Overpass.signals(along: r.polyline)?.count : nil
+                }
             }
         }
     }
