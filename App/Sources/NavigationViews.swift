@@ -832,7 +832,7 @@ struct WazeInfoCard: View {
                     .foregroundColor(Color(hex: 0x80DCCB))
                 }
                 if let street = alert.street, !street.isEmpty {
-                    Label(street, systemImage: "road.lanes")
+                    Label(RoadName.clean(street), systemImage: "road.lanes")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundColor(Color(hex: 0xC5D0DC))
                         .lineLimit(2)
@@ -935,7 +935,7 @@ private struct RouteReport: Identifiable {
             case .camera: return Color(hex: 0x45B9E8)
             case .roadworks: return Color(hex: 0xE88B24)
             case .accident: return Color(hex: 0xE05252)
-            case .hazard: return Color(hex: 0xE5A33B)
+            case .hazard: return Color(hex: 0xE05252)
             case .jam: return Color(hex: 0xD94B45)
             case .closure: return Color(hex: 0xC83F42)
             case .weather: return Color(hex: 0x28A69A)
@@ -955,6 +955,13 @@ private struct RouteReport: Identifiable {
     func distanceText(currentAlong: Double = 0) -> String {
         let remaining = along - currentAlong
         return remaining < 0 ? "minęte" : "za " + String(format: "%.1f km", remaining / 1_000)
+    }
+
+    var isCritical: Bool {
+        if category == .accident || category == .hazard { return true }
+        let text = (title + " " + (alert?.subtype ?? "")).lowercased()
+        return text.contains("broken_vehicle") || text.contains("broken vehicle") ||
+               text.contains("uszkodzony pojazd") || text.contains("wypad")
     }
 }
 
@@ -1044,7 +1051,12 @@ struct RouteWazeSummary: View {
                     ForEach(reports) { report in
                         Button { open(report) } label: {
                             HStack(spacing: 9) {
-                                if let alert = report.alert {
+                                if report.isCritical {
+                                    Image(systemName: report.category == .accident ? "car.2.fill" : "exclamationmark.triangle.fill")
+                                        .font(.system(size: 19, weight: .heavy))
+                                        .foregroundColor(Color(hex: 0xFF6268))
+                                        .frame(width: 26, height: 26)
+                                } else if let alert = report.alert {
                                     WazeBadge(alert: alert, size: 26)
                                 } else {
                                     WazeBadge(kind: report.category.badgeKind, size: 26)
@@ -1052,11 +1064,11 @@ struct RouteWazeSummary: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(report.title)
                                         .font(.system(size: 12, weight: .semibold))
-                                        .foregroundColor(Color(hex: 0xF0F4F8))
+                                        .foregroundColor(report.isCritical ? Color(hex: 0xFF7777) : Color(hex: 0xF0F4F8))
                                         .lineLimit(1)
-                                    Text(report.road.isEmpty ? "Droga" : report.road)
-                                        .font(.system(size: 10, weight: .medium))
-                                        .foregroundColor(Color(hex: 0x9EADBC))
+                                    Text(report.road.isEmpty ? "Droga" : RoadName.clean(report.road))
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundColor(report.isCritical ? Color(hex: 0xFF7777) : Color(hex: 0x9EADBC))
                                         .lineLimit(1)
                                 }
                                 Spacer(minLength: 4)
@@ -1070,18 +1082,16 @@ struct RouteWazeSummary: View {
                             }
                             .padding(.horizontal, 8)
                             .padding(.vertical, 6)
-                            .background(RoundedRectangle(cornerRadius: 10).fill(Color(hex: 0x202D3A)))
+                            .background(RoundedRectangle(cornerRadius: 10)
+                                .fill(report.isCritical ? Color(hex: 0x421F28) : Color(hex: 0x202D3A)))
+                            .overlay(RoundedRectangle(cornerRadius: 10)
+                                .stroke(report.isCritical ? Color(hex: 0xE05252).opacity(0.72) : Color.clear, lineWidth: 1))
                             .contentShape(RoundedRectangle(cornerRadius: 10))
                         }
                         .buttonStyle(.plain)
                     }
                 }
                 .transition(.opacity.combined(with: .move(edge: .top)))
-            }
-            if wazeUnavailable {
-                Text("Część źródeł zgłoszeń nie odpowiedziała — wynik może być niepełny.")
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundColor(Color(hex: 0x8797A8))
             }
         }
         .task(id: route.id) { await loadReports() }
@@ -1137,7 +1147,7 @@ struct RouteWazeSummary: View {
                 }
             }
             found.append(RouteReport(id: "waze:\(alert.id)", category: category, title: alert.plTitle,
-                                     road: alert.street ?? "", along: hit.along, location: alert.location,
+                                     road: RoadName.clean(alert.street ?? ""), along: hit.along, location: alert.location,
                                      alert: alert, roadEvent: nil))
         }
 
@@ -1169,7 +1179,7 @@ struct RouteWazeSummary: View {
                     abs($0.alongMeters - hit.along) < abs($1.alongMeters - hit.along)
                 }?.road ?? ""
                 found.append(RouteReport(id: "camera:\(camera.id)", category: .camera, title: title,
-                                         road: roadName, along: hit.along, location: camera.location,
+                                         road: RoadName.clean(roadName), along: hit.along, location: camera.location,
                                          alert: alert, roadEvent: nil))
             }
         }
@@ -1193,7 +1203,7 @@ struct RouteWazeSummary: View {
             case .warning: category = (event.delayMinutes ?? 0) > 0 ? .jam : .hazard
             }
             found.append(RouteReport(id: "road:\(event.id)", category: category,
-                                     title: event.kindName, road: event.road,
+                                     title: event.kindName, road: RoadName.clean(event.road),
                                      along: hit.along, location: event.location,
                                      alert: nil, roadEvent: event))
         }

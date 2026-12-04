@@ -2,6 +2,19 @@ import CoreLocation
 import Foundation
 import SwiftUI
 
+/** Normalize road labels from external feeds, e.g. "A2 /:\\ E30" -> "A2 - E30". */
+enum RoadName {
+    static func clean(_ raw: String) -> String {
+        var value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        value = value.replacingOccurrences(of: #"[\s]*[/\\:]+[\s]*"#,
+                                           with: " - ", options: .regularExpression)
+        value = value.replacingOccurrences(of: #"[\s-]+"#, with: " ", options: .regularExpression)
+        value = value.replacingOccurrences(of: #"\s-\s"#, with: " - ", options: .regularExpression)
+        value = value.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "/:\\-")))
+        return value
+    }
+}
+
 /** One roadworks site, closure or traffic warning from the German motorway authority (Autobahn GmbH). */
 struct RoadEvent: Identifiable, Equatable {
     enum Kind { case roadworks, closure, warning }
@@ -323,6 +336,13 @@ struct RoadEventCard: View {
                     .background(Capsule().fill(directionColor.opacity(0.22)))
                     .fixedSize(horizontal: true, vertical: false)
                 Text(event.title).font(.headline).lineLimit(2)
+                let roadLabel = RoadName.clean(event.road)
+                if !roadLabel.isEmpty {
+                    Label(roadLabel, systemImage: "road.lanes")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundColor(Color(hex: 0xC5D0DC))
+                        .lineLimit(1)
+                }
                 if !event.subtitle.isEmpty {
                     Text(event.subtitle).font(.subheadline).foregroundColor(.secondary).lineLimit(2)
                 }

@@ -63,6 +63,7 @@ struct DirectionsOverlay: View {
                     .allowsHitTesting(false)
                 }
                 if let d = model.directions, let route = d.route,
+                   model.detent != .full,
                    model.wazeInfo == nil, model.roadInfo == nil, model.fuelInfo == nil {
                     VStack {
                         HStack {
@@ -89,15 +90,14 @@ private struct RouteQuickInfo: View {
     let route: Route
     @ObservedObject private var settings = AppSettings.shared
 
-    private var fuelEstimate: (litres: String, cost: String?, unitPrice: String?, warning: String?) {
+    private var fuelEstimate: (litres: String, cost: String?, warning: String?) {
         let litres = TripExtras.litres(km: route.distanceMeters / 1_000, consumption: settings.carConsumption)
         let amount = String(format: "%.1f", litres).replacingOccurrences(of: ".", with: ",")
         let price = model.fuelBest?.price
         let cost = price.map { "~\(Int((litres * $0).rounded())) €" }
-        let unitPrice = price.map { String(format: "%.2f €/l", $0).replacingOccurrences(of: ".", with: ",") }
         let fact = TripExtras.costLine(meters: route.distanceMeters, consumption: settings.carConsumption,
                                        litresLeft: settings.fuelLeft, price: price)
-        return (amount, cost, unitPrice, fact.short ? fact.text : nil)
+        return (amount, cost, fact.short ? fact.text : nil)
     }
 
     var body: some View {
@@ -109,10 +109,6 @@ private struct RouteQuickInfo: View {
                     if let cost = fuelEstimate.cost {
                         Text("·")
                         Text(cost).fontWeight(.bold)
-                    }
-                    if let unitPrice = fuelEstimate.unitPrice {
-                        Text("·")
-                        Text(unitPrice).foregroundColor(Color(hex: 0xAAB8C7))
                     }
                 }
                 .font(.system(size: 10, weight: .semibold).monospacedDigit())
