@@ -191,6 +191,82 @@ struct WeatherBall: View {
     }
 }
 
+/** A tiny, weather-specific motion accent. It animates only while the badge is on screen. */
+private struct WeatherBadgeIcon: View {
+    let reading: WeatherNow.Reading
+    let wind: Double?
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var animationActive = false
+
+    private var motion: String {
+        if reading.code == 45 || reading.code == 48 { return "fog" }
+        if (71...77).contains(reading.code) || reading.code == 85 || reading.code == 86 { return "snow" }
+        if (51...67).contains(reading.code) || (80...82).contains(reading.code) || (95...99).contains(reading.code) { return "rain" }
+        if reading.code == 0 { return "sun" }
+        if let wind, wind >= 40 { return "wind" }
+        return "still"
+    }
+
+    private var motionAnimation: Animation {
+        switch motion {
+        case "rain", "snow": return .linear(duration: motion == "snow" ? 2.2 : 1.35).repeatForever(autoreverses: true)
+        case "fog": return .easeInOut(duration: 3.2).repeatForever(autoreverses: true)
+        case "sun": return .easeInOut(duration: 2.8).repeatForever(autoreverses: true)
+        case "wind": return .easeInOut(duration: 1.9).repeatForever(autoreverses: true)
+        default: return .default
+        }
+    }
+
+    var body: some View {
+        ZStack {
+            Image(systemName: WeatherNow.symbol(reading, wind: wind))
+                .symbolRenderingMode(.multicolor)
+                .font(.system(size: 17, weight: .semibold))
+                .scaleEffect(motion == "sun" && animationActive ? 1.07 : 1)
+                .rotationEffect(.degrees(motion == "wind" && animationActive ? 3 : (motion == "wind" ? -3 : 0)))
+                .offset(x: motion == "wind" && animationActive ? 1.5 : 0)
+
+            if motion == "rain" {
+                ForEach(0..<2, id: \.self) { index in
+                    Capsule()
+                        .fill(Color(hex: 0x9CCFFF).opacity(0.9))
+                        .frame(width: 1.8, height: 4)
+                        .offset(x: index == 0 ? -5 : 5, y: animationActive ? 7 : 1)
+                        .opacity(animationActive ? 0.25 : 0.9)
+                }
+            } else if motion == "snow" {
+                ForEach(0..<2, id: \.self) { index in
+                    Image(systemName: "雪flake")
+                        .font(.system(size: 5, weight: .bold))
+                        .foregroundColor(Color(hex: 0xD9F0FF))
+                        .offset(x: index == 0 ? -6 : 6, y: animationActive ? 6 : -2)
+                        .opacity(animationActive ? 0.35 : 0.95)
+                }
+            } else if motion == "fog" {
+                VStack(spacing: 2) {
+                    Capsule().fill(Color(hex: 0xD6E0EA).opacity(0.75)).frame(width: 12, height: 1.5)
+                        .offset(x: animationActive ? 3 : -2)
+                    Capsule().fill(Color(hex: 0xD6E0EA).opacity(0.55)).frame(width: 9, height: 1.5)
+                        .offset(x: animationActive ? -3 : 2)
+                }
+                .offset(y: 7)
+            }
+        }
+        .frame(width: 21, height: 24)
+        .animation(reduceMotion ? nil : motionAnimation, value: animationActive)
+        .onAppear { if !reduceMotion && motion != "still" { animationActive = true } }
+        .onChange(of: motion) { _ in
+            animationActive = false
+            if !reduceMotion && motion != "still" { animationActive = true }
+        }
+        .onChange(of: reduceMotion) { enabled in
+            animationActive = !enabled && motion != "still"
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 /** Compact weather pill used in the upper-right map area in preview and live navigation. */
 struct WeatherMiniBadge: View {
     @ObservedObject private var weather = WeatherNow.shared
@@ -199,9 +275,7 @@ struct WeatherMiniBadge: View {
         if let reading = weather.reading {
             let wind = weather.detail?.wind
             HStack(spacing: 7) {
-                Image(systemName: WeatherNow.symbol(reading, wind: wind))
-                    .symbolRenderingMode(.multicolor)
-                    .font(.system(size: 17, weight: .semibold))
+                WeatherBadgeIcon(reading: reading, wind: wind)
                 Text("\(Int(reading.temperature.rounded()))°")
                     .font(.system(size: 13, weight: .bold))
                     .monospacedDigit()
