@@ -180,7 +180,7 @@ struct WeatherMiniBadge: View {
                 Image(systemName: WeatherNow.symbol(reading))
                     .symbolRenderingMode(.multicolor)
                     .font(.system(size: 17, weight: .semibold))
-                Text("\\(Int(reading.temperature.rounded()))°")
+                Text("\(Int(reading.temperature.rounded()))°")
                     .font(.system(size: 13, weight: .bold))
                     .monospacedDigit()
                     .foregroundColor(Color(hex: 0xF3F6FA))
@@ -191,7 +191,7 @@ struct WeatherMiniBadge: View {
             .overlay(Capsule().stroke(Color.white.opacity(0.10), lineWidth: 1))
             .shadow(color: .black.opacity(0.18), radius: 7, y: 2)
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("Pogoda, \\(Int(reading.temperature.rounded())) stopni")
+            .accessibilityLabel("Pogoda, \(Int(reading.temperature.rounded())) stopni")
         }
     }
 }
