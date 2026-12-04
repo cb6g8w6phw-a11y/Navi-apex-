@@ -165,8 +165,8 @@ struct TripHeader: View {
                     }
                     .frame(minHeight: 32)
                 } else if d.route != nil {
-                    HStack(alignment: .top, spacing: 6) {
-                        CompactRoutes(model: model, state: d)
+                    HStack {
+                        Spacer(minLength: 0)
                         options
                     }
                 } else if d.loading.contains(d.mode) {
