@@ -45,7 +45,7 @@ struct WelcomeView: View {
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 24).padding(.vertical, 12)
-            .background(.ultraThinMaterial)
+             .background(Vela.surface(.dark))
         }
         .background(PageBackdrop())
     }

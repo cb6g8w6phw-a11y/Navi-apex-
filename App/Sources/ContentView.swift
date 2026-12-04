@@ -690,8 +690,8 @@ struct SuggestionsPanel: View {
         }
         // Smaller and see-through: the map stays readable behind it.
         .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.ultraThinMaterial).opacity(0.72)
-                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(0.14), lineWidth: 0.75))
+            RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Vela.surface(.dark))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(0.09), lineWidth: 0.8))
         )
         .padding(.horizontal, 12)
         .frame(maxHeight: 260)

@@ -111,7 +111,7 @@ struct GoogleStreetViewScreen: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundColor(.white)
                             .padding(.horizontal, 16).frame(height: 42)
-                            .background(Capsule().fill(.ultraThinMaterial))
+                             .background(Capsule().fill(Vela.chip(.dark)))
                             .overlay(Capsule().stroke(Color.white.opacity(0.25), lineWidth: 0.75))
                     }
                     .environment(\.colorScheme, .dark)

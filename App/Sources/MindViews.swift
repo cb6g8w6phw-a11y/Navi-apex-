@@ -17,7 +17,7 @@ struct MindNoteCard: View {
             Spacer(minLength: 0)
         }
         .padding(12)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+         .background(Vela.surface(.dark), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private var color: Color {
@@ -43,6 +43,6 @@ struct UmweltChip: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(.ultraThinMaterial, in: Capsule())
+         .background(Vela.chip(.dark), in: Capsule())
     }
 }
