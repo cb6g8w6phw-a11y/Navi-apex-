@@ -109,11 +109,15 @@ private struct RouteQuickInfo: View {
         return "cloud.sun.fill"
     }
 
-    private var fuelEstimate: (litres: String, cost: String?) {
+    private var fuelEstimate: (litres: String, cost: String?, unitPrice: String?, warning: String?) {
         let litres = TripExtras.litres(km: route.distanceMeters / 1_000, consumption: settings.carConsumption)
         let amount = String(format: "%.1f", litres).replacingOccurrences(of: ".", with: ",")
-        let cost = model.fuelBest.map { "~\(Int((litres * $0.price).rounded())) €" }
-        return (amount, cost)
+        let price = model.fuelBest?.price
+        let cost = price.map { "~\(Int((litres * $0).rounded())) €" }
+        let unitPrice = price.map { String(format: "%.2f €/l", $0).replacingOccurrences(of: ".", with: ",") }
+        let fact = TripExtras.costLine(meters: route.distanceMeters, consumption: settings.carConsumption,
+                                       litresLeft: settings.fuelLeft, price: price)
+        return (amount, cost, unitPrice, fact.short ? fact.text : nil)
     }
 
     var body: some View {
@@ -126,13 +130,28 @@ private struct RouteQuickInfo: View {
                         Text("·")
                         Text(cost).fontWeight(.bold)
                     }
+                    if let unitPrice = fuelEstimate.unitPrice {
+                        Text("·")
+                        Text(unitPrice).foregroundColor(Color(hex: 0xAAB8C7))
+                    }
                 }
-                .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                .font(.system(size: 10, weight: .semibold).monospacedDigit())
                 .foregroundColor(Color(hex: 0xE8EEF5))
                 .padding(.horizontal, 9)
                 .padding(.vertical, 6)
                 .background(Capsule().fill(Color(hex: 0x111B27).opacity(0.94)))
                 .overlay(Capsule().stroke(Color.white.opacity(0.08), lineWidth: 1))
+                if let warning = fuelEstimate.warning {
+                    HStack(spacing: 5) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                        Text(warning).lineLimit(2)
+                    }
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundColor(Color(hex: 0xF2B45D))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(Color(hex: 0x111B27).opacity(0.94)))
+                }
             }
             if settings.weatherOn, weatherLine != nil {
                 HStack(spacing: 5) {
