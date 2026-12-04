@@ -98,7 +98,7 @@ struct NavigationOverlay: View {
                             Spacer(minLength: 0)
                         }
                     }
-                } else if let note = nav.guidance, !nav.arrived {
+                } else if let note = nav.guidance, !nav.arrived, nav.reckoningLabel == nil {
                     MindNoteCard(note: note)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -258,6 +258,11 @@ struct NavigationOverlay: View {
 
     /** Fotoradar, policja i roboty: cienki pasek nad skrętem, nie duża karta. */
     @ViewBuilder private var topAlerts: some View {
+        if let label = nav.reckoningLabel {
+            TopPing(icon: "location.slash.fill", tint: Color(hex: 0x38BDF8),
+                    title: label, detail: "pozycja z czujników")
+                .accessibilityLabel("Sygnał GPS niedokładny. Prowadzenie z czujników telefonu.")
+        }
         if let offer = nav.detourOffer {
             let minutes = Int((abs(offer.extraSeconds) / 60).rounded())
             let saved = offer.extraSeconds <= -60 ? "oszczędza \(minutes) min"
@@ -794,19 +799,25 @@ extension WazeAlert {
 struct WazeInfoCard: View {
     let alert: WazeAlert
     var directionMatch: Bool? = nil
+    var distanceMeters: Double? = nil
     let close: () -> Void
 
     private var tint: Color { Color(uiColor: MapIcons.wazeColor(alert.kind)) }
 
     var body: some View {
         HStack(alignment: .top, spacing: 11) {
-            WazeBadge(kind: alert.kind, size: 38)
+            WazeBadge(alert: alert, size: 38)
             VStack(alignment: .leading, spacing: 5) {
                 Text(alert.plTitle)
                     .font(.system(size: 15, weight: .bold))
                     .foregroundColor(Color(hex: 0xF3F6FA))
                     .fixedSize(horizontal: false, vertical: true)
                 directionBadge(directionMatch)
+                if let distanceMeters {
+                    Label("Za \\(Fmt.distance(distanceMeters))", systemImage: "location.north.circle.fill")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(Color(hex: 0x80DCCB))
+                }
                 if let street = alert.street, !street.isEmpty {
                     Label(street, systemImage: "road.lanes")
                         .font(.system(size: 12, weight: .medium))
@@ -894,16 +905,15 @@ private struct RouteReport: Identifiable {
             case .weather: return "Pogoda"
             }
         }
-        var icon: String {
+        var badgeKind: WazeAlert.Kind {
             switch self {
-            case .police: return "shield.lefthalf.filled"
-            case .camera: return "camera.metering.center.weighted"
-            case .roadworks: return "wrench.and.screwdriver.fill"
-            case .accident: return "car.side.front.open.fill"
-            case .hazard: return "exclamationmark.triangle.fill"
-            case .jam: return "car.2.fill"
-            case .closure: return "nosign"
-            case .weather: return "cloud.fog.fill"
+            case .police, .camera: return .police
+            case .roadworks: return .roadworks
+            case .accident: return .accident
+            case .hazard: return .hazard
+            case .jam: return .jam
+            case .closure: return .closure
+            case .weather: return .weather
             }
         }
         var tint: Color {
@@ -929,8 +939,9 @@ private struct RouteReport: Identifiable {
     let alert: WazeAlert?
     let roadEvent: RoadEvent?
 
-    var distanceText: String {
-        return "za " + String(format: "%.1f km", along / 1_000)
+    func distanceText(currentAlong: Double = 0) -> String {
+        let remaining = along - currentAlong
+        return remaining < 0 ? "minęte" : "za " + String(format: "%.1f km", remaining / 1_000)
     }
 }
 
@@ -941,6 +952,10 @@ struct RouteWazeSummary: View {
     @State private var reports: [RouteReport]?
     @State private var expanded = false
     @State private var wazeUnavailable = false
+
+    private var currentAlong: Double {
+        model.nav?.route.id == route.id ? (model.nav?.progress?.alongMeters ?? 0) : 0
+    }
 
     private var grouped: [(RouteReport.Category, Int)] {
         let groups = Dictionary(grouping: reports ?? [], by: \.category)
@@ -1002,11 +1017,11 @@ struct RouteWazeSummary: View {
                     ForEach(reports) { report in
                         Button { open(report) } label: {
                             HStack(spacing: 9) {
-                                Image(systemName: report.category.icon)
-                                    .font(.system(size: 13, weight: .bold))
-                                    .foregroundColor(report.category.tint)
-                                    .frame(width: 26, height: 26)
-                                    .background(Circle().fill(report.category.tint.opacity(0.14)))
+                                if let alert = report.alert {
+                                    WazeBadge(alert: alert, size: 26)
+                                } else {
+                                    WazeBadge(kind: report.category.badgeKind, size: 26)
+                                }
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(report.title)
                                         .font(.system(size: 12, weight: .semibold))
@@ -1018,7 +1033,7 @@ struct RouteWazeSummary: View {
                                         .lineLimit(1)
                                 }
                                 Spacer(minLength: 4)
-                                Text(report.distanceText)
+                                Text(report.distanceText(currentAlong: currentAlong))
                                     .font(.system(size: 11, weight: .bold).monospacedDigit())
                                     .foregroundColor(report.category.tint)
                                     .fixedSize()
@@ -1055,8 +1070,13 @@ struct RouteWazeSummary: View {
 
         var found: [RouteReport] = []
         if settings.wazeOn {
-            if let alerts = await Waze.alongRoute(route.polyline) {
-                for hit in Waze.project(alerts, on: route.polyline, maxOffset: 40) where settings.shows(hit.alert) {
+            async let closuresTask = Waze.alongRoute(route.polyline)
+            let live = await WazeLive.shared.alongRoute(route.polyline, here: route.polyline[0])
+            let closures = await closuresTask
+            var merged: [String: WazeAlert] = [:]
+            for alert in (closures ?? []) + (live ?? []) { merged[alert.id] = alert }
+            if closures == nil && live == nil { wazeUnavailable = true }
+            for hit in Waze.project(Array(merged.values), on: route.polyline, maxOffset: 40) where settings.shows(hit.alert) {
                     let alert = hit.alert
                     let category: RouteReport.Category
                     if alert.kind == .police {
@@ -1077,9 +1097,6 @@ struct RouteWazeSummary: View {
                                              road: alert.street ?? "", along: hit.along, location: alert.location,
                                              alert: alert, roadEvent: nil))
                 }
-            } else {
-                wazeUnavailable = true
-            }
         }
 
         // Fixed speed and plate cameras use a narrow route query, then the same exact 40 m projection.
@@ -1269,10 +1286,24 @@ struct AircraftCard: View {
 
 struct WazeBadge: View {
     let kind: WazeAlert.Kind
+    var alert: WazeAlert? = nil
     var size: CGFloat = 28
 
+    init(kind: WazeAlert.Kind, size: CGFloat = 28) {
+        self.kind = kind
+        self.size = size
+        self.alert = nil
+    }
+
+    init(alert: WazeAlert, size: CGFloat = 28) {
+        self.kind = alert.kind
+        self.alert = alert
+        self.size = size
+    }
+
     var body: some View {
-        Image(uiImage: MapIcons.waze(kind)).resizable().frame(width: size, height: size)
+        let image = alert.flatMap { MapIcons.image(MapIcons.wazeIconName($0), dark: true) } ?? MapIcons.waze(kind)
+        Image(uiImage: image).resizable().frame(width: size, height: size)
     }
 }
 

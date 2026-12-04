@@ -295,6 +295,7 @@ final class RoadEvents {
 struct RoadEventCard: View {
     let event: RoadEvent
     var directionMatch: Bool? = nil
+    var distanceMeters: Double? = nil
     let close: () -> Void
 
     var body: some View {
@@ -306,6 +307,11 @@ struct RoadEventCard: View {
                     .font(.subheadline.weight(.bold))
                     .foregroundColor(event.color)
                 let directionColor = directionMatch == true ? Color(hex: 0x16A34A) : Color(hex: 0x64748B)
+                if let distanceMeters {
+                    Label("Za \\(Fmt.distance(distanceMeters))", systemImage: "location.north.circle.fill")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(Color(hex: 0x80DCCB))
+                }
                 Label(directionMatch == true ? "Na Twojej trasie · Twój kierunek" : directionMatch == false ? "Kierunek przeciwny" : "Kierunek niepotwierdzony",
                       systemImage: directionMatch == true ? "checkmark.circle.fill" : "arrow.left.arrow.right")
                     .font(.system(size: 10, weight: .bold))

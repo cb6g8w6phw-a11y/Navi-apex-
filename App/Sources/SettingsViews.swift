@@ -700,9 +700,12 @@ struct WazeSettingsView: View {
                             }
                         }
                     }
+                } footer: {
+                    Button("Włącz wszystkie kategorie") { settings.wazeKinds = Set(WazeAlert.Kind.allCases) }
                 }
                 Section {
                     Toggle("Pokazuj raporty na mapie", isOn: $settings.wazeOnMap)
+                    Toggle("Ostrzegaj podczas aktywnej jazdy", isOn: $settings.wazeDuringDrive)
                     Toggle("Dźwięk i głos w trakcie jazdy", isOn: $settings.wazeVoice)
                     Picker("Ignoruj starsze niż", selection: $settings.wazeMaxAge) {
                         ForEach(ages, id: \.0) { Text($0.1).tag($0.0) }
@@ -710,7 +713,7 @@ struct WazeSettingsView: View {
                 } header: {
                     Text("Alerty")
                 } footer: {
-                    Text("W trakcie jazdy karta pokazuje zgłoszenia na trasie, tylko od kierowców jadących w tę samą stronę.")
+                    Text("Alerty działają także po rozpoczęciu nawigacji: aplikacja odświeża zgłoszenia na bieżącej trasie, w Twoim kierunku, i ostrzega o nich podczas jazdy.")
                 }
                 if Waze.shares.contains(.police) {
                     Section {

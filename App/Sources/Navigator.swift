@@ -47,6 +47,8 @@ final class Navigator: ObservableObject {
     @Published private(set) var guidance: GuidanceNote?
     /** Set while GPS is being carried by the sensors. */
     @Published private(set) var reckoningLabel: String?
+    /** A fused GPS/sensor position, including coast updates when GPS stops. */
+    var onPosition: ((CLLocation) -> Void)?
     /** Couch test: the car stays on a fetched route and real GPS is ignored. */
     @Published private(set) var couch = false
     @Published private(set) var couchTitle = ""
@@ -227,7 +229,9 @@ final class Navigator: ObservableObject {
                 consume(fused.location, label: fused.label)
                 return
             }
-            loc = raw
+            // Use the fused coordinate on recovery too, so the puck eases back to GPS
+            // instead of jumping from the sensor estimate to the first raw fix.
+            loc = fused.location
             reckoningLabel = nil
         } else {
             loc = raw
@@ -248,6 +252,7 @@ final class Navigator: ObservableObject {
         // The arrival time follows the traffic as it changes on the way, not only as it was at the start.
         p.remainingSeconds *= trafficScale
         progress = p
+        onPosition?(loc)
         // Parked in a car park short of the pin, or on the far side of the building: that's
         // arriving too, or the trip (and full-power GPS) would never end.
         if loc.speed >= 0 && loc.speed < 1, p.remainingMeters < 150 {
@@ -590,7 +595,7 @@ final class Navigator: ObservableObject {
 
     /** Live Waze reports along the route; asked again every 90 seconds, since they come and go. */
     private func loadWaze() {
-        guard route.mode == .drive, AppSettings.shared.wazeOn, !wazeLoading, !demoAlerts else { return }
+        guard route.mode == .drive, AppSettings.shared.wazeOn, AppSettings.shared.wazeDuringDrive, !wazeLoading, !demoAlerts else { return }
         wazeLoading = true
         wazeAt = Date()
         let line = route.polyline, id = route.id
@@ -627,6 +632,7 @@ final class Navigator: ObservableObject {
     private func checkWaze(_ p: RouteTracker.Progress) {
         guard !demoAlerts else { return }
         let s = AppSettings.shared
+        guard s.wazeOn, s.wazeDuringDrive else { wazeAhead = nil; return }
         if Date().timeIntervalSince(wazeAt) > 90 { loadWaze() }
         if let ahead = wazeAhead {
             // Keep the card up, counting down, until the report is passed.

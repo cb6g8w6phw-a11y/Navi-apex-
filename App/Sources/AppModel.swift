@@ -62,6 +62,8 @@ struct Category: Identifiable, Hashable {
 /** Directions to one place: routes for every mode, the one picked, and where from. */
 struct DirectionsState {
     var destination: Place
+    /** Optional manually chosen start; nil means the live GPS position. */
+    var origin: Place?
     /** True when the trip goes from the place back to you. */
     var reversed = false
     var mode: TravelMode
@@ -112,6 +114,7 @@ final class AppModel: ObservableObject {
     var topBannerShowing: Bool { notice != nil || wazeInfo != nil || roadInfo != nil || fuelInfo != nil }
     @Published var notice: String?
     @Published var detent: SheetDetent = .half
+    @Published var endpointsCardHeight: CGFloat = 110
     @Published var openNowOnly = false
     @Published var rating4Only = false
     @Published var sort: SortMode = .relevance
@@ -126,9 +129,11 @@ final class AppModel: ObservableObject {
     @Published var areaRisk: Int?
     @Published var showSettings = false
     /** A Waze report tapped on the map, shown in a small card. */
-    @Published var wazeInfo: WazeAlert?
+    @Published var wazeInfo: WazeAlert? { didSet { updateSelectedReportAnchor() } }
     /** A roadworks sign or closure tapped on the map, or one coming up on the route, in a small card. */
-    @Published var roadInfo: RoadEvent?
+    @Published var roadInfo: RoadEvent? { didSet { updateSelectedReportAnchor() } }
+    @Published private(set) var reportDistanceMeters: Double?
+    private var selectedReportAlong: Double?
     /** Direction of the selected report relative to the active route: true=same, false=opposite, nil=unknown. */
     @Published var reportDirectionMatch: Bool?
     /** A petrol station tapped on the map, and the cheapest one near you (for the chip). */
@@ -509,6 +514,63 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func setDirectionsOrigin(_ place: Place?) {
+        guard directions != nil else { return }
+        clearReportCards()
+        directions?.origin = place
+        reloadRoutes()
+    }
+
+    func setDirectionsDestination(_ place: Place) {
+        guard directions != nil else { return }
+        clearReportCards()
+        directions?.destination = place
+        reloadRoutes()
+    }
+
+    func clearReportCards() {
+        wazeInfo = nil
+        roadInfo = nil
+        reportDirectionMatch = nil
+        reportDistanceMeters = nil
+        selectedReportAlong = nil
+    }
+
+    private func updateSelectedReportAnchor() {
+        guard let line = nav?.route.polyline ?? directions?.route?.polyline, line.count >= 2 else {
+            selectedReportAlong = nil
+            reportDistanceMeters = nil
+            return
+        }
+        let point: LatLng?
+        if let alert = wazeInfo { point = alert.location }
+        else if let event = roadInfo { point = event.location }
+        else { point = nil }
+        guard let point else {
+            selectedReportAlong = nil
+            reportDistanceMeters = nil
+            return
+        }
+        let along = Geo.project(point, on: line).along
+        selectedReportAlong = along
+        let current = nav?.progress?.alongMeters ?? 0
+        reportDistanceMeters = max(0, along - current)
+    }
+
+    func updateSelectedReportProgress(along: Double) {
+        guard let selectedReportAlong else { return }
+        let remaining = selectedReportAlong - along
+        if remaining < -25 {
+            wazeInfo = nil
+            roadInfo = nil
+            reportDirectionMatch = nil
+            reportDistanceMeters = nil
+            self.selectedReportAlong = nil
+        } else {
+            reportDistanceMeters = max(0, remaining)
+        }
+    }
+
     func closeDirections() {
         autoStart = false
         directions = nil
@@ -590,7 +652,7 @@ final class AppModel: ObservableObject {
 
     private func loadAllModes() {
         guard let d = directions else { return }
-        guard let me = userLatLng else {
+        guard let me = d.origin?.location ?? userLatLng else {
             // Say so on the trip card itself, not just in passing.
             let why = location.denied ? Self.locationOffText : "Waiting for your location…"
             for m in TravelMode.allCases { directions?.errors[m] = why }
@@ -678,7 +740,7 @@ final class AppModel: ObservableObject {
 
     /** Transit trips for the current trip, leaving now or at the picked time. */
     func loadTransit() {
-        guard let d = directions, let me = userLatLng else { return }
+        guard let d = directions, let me = d.origin?.location ?? userLatLng else { return }
         let (from, to) = d.reversed ? (d.destination.location, me) : (me, d.destination.location)
         let destId = d.destination.id
         let time = d.transitTime, arriveBy = d.arriveBy
@@ -711,7 +773,7 @@ final class AppModel: ObservableObject {
     }
 
     private func loadForecast() {
-        guard let d = directions, d.mode == .drive, d.planKind != 0, let me = userLatLng else {
+        guard let d = directions, d.mode == .drive, d.planKind != 0, let me = d.origin?.location ?? userLatLng else {
             directions?.forecast = nil
             directions?.forecastBusy = false
             return
@@ -759,6 +821,12 @@ final class AppModel: ObservableObject {
         TripExtras.remember(id: d.destination.id, minutes: route.durationSeconds / 60)
         nav = n
         navSub = n.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        n.onPosition = { [weak self, weak n] loc in
+            guard let self, let n, self.nav === n else { return }
+            if n.following { self.followCamera(n, loc, animated: true) }
+            self.updateSelectedReportProgress(along: n.progress?.alongMeters ?? 0)
+            self.mapTick += 1
+        }
         n.onFinished = { [weak self, weak n] in
             guard let self, let n, self.nav === n else { return }
             self.endNavigation()
@@ -766,6 +834,7 @@ final class AppModel: ObservableObject {
         location.setNavigating(true, mode: route.mode.rawValue)
         NowPlay.shared.attach()
         map?.showsUserLocation = false
+        updateSelectedReportAnchor()
         if let loc = location.last { n.handle(loc); followCamera(n, loc, animated: false) }
     }
 
@@ -812,8 +881,6 @@ final class AppModel: ObservableObject {
         watchPump(loc)
         guard let n = nav, !n.isCouch else { return }
         n.handle(loc)
-        followCamera(n, loc, animated: true)
-        mapTick += 1
     }
 
     /// On a forecourt: ask once. Leaving the station closes the card, whichever answer was showing.

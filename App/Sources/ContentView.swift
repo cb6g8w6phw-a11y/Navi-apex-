@@ -77,9 +77,10 @@ struct ContentView: View {
             }
             if let info = model.wazeInfo, model.tab == .map {
                 VStack {
-                    WazeInfoCard(alert: info, directionMatch: model.reportDirectionMatch) { withAnimation { model.wazeInfo = nil; model.reportDirectionMatch = nil } }
+                    WazeInfoCard(alert: info, directionMatch: model.reportDirectionMatch,
+                                 distanceMeters: model.reportDistanceMeters) { withAnimation { model.wazeInfo = nil; model.reportDirectionMatch = nil } }
                         .padding(.leading, stripPad)
-                        .padding(.top, model.nav == nil ? 64 : 118)
+                        .padding(.top, model.directions != nil ? model.endpointsCardHeight + 14 : (model.nav == nil ? 64 : 118))
                         .transition(.move(edge: .top).combined(with: .opacity))
                     Spacer()
                 }
@@ -135,7 +136,8 @@ struct ContentView: View {
             if let event = model.roadInfo, model.tab == .map {
                 VStack {
                     VStack(spacing: 8) {
-                        RoadEventCard(event: event, directionMatch: model.reportDirectionMatch) { withAnimation { model.roadInfo = nil; model.reportDirectionMatch = nil } }
+                        RoadEventCard(event: event, directionMatch: model.reportDirectionMatch,
+                                      distanceMeters: model.reportDistanceMeters) { withAnimation { model.roadInfo = nil; model.reportDirectionMatch = nil } }
                         if event.id.hasPrefix("user-") {
                             Button("Usuń zgłoszenie") {
                                 ClosureBoard.shared.remove(event.id)
@@ -146,7 +148,7 @@ struct ContentView: View {
                         }
                     }
                     .padding(.leading, stripPad)
-                    .padding(.top, model.nav == nil ? 64 : 118)
+                    .padding(.top, model.directions != nil ? model.endpointsCardHeight + 14 : (model.nav == nil ? 64 : 118))
                     .transition(.move(edge: .top).combined(with: .opacity))
                     Spacer()
                 }

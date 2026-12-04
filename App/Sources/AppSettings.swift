@@ -90,6 +90,8 @@ final class AppSettings: ObservableObject {
     @Published var wazeOnMap: Bool { didSet { d.set(wazeOnMap, forKey: "wazeOnMap") } }
     /** Chime and say "Police reported ahead" while navigating. */
     @Published var wazeVoice: Bool { didSet { d.set(wazeVoice, forKey: "wazeVoice") } }
+    /** Keep Waze route alerts and spoken warnings active after navigation starts. */
+    @Published var wazeDuringDrive: Bool { didSet { d.set(wazeDuringDrive, forKey: "wazeDuringDrive") } }
     /** Reports older than this are ignored, in minutes; 0 keeps everything Waze still lists. */
     @Published var wazeMaxAge: Int { didSet { d.set(wazeMaxAge, forKey: "wazeMaxAge") } }
     /** A glow where police get reported, from what Kite has seen on this phone. */
@@ -177,10 +179,16 @@ final class AppSettings: ObservableObject {
         // Off until the person says yes on the Waze screen.
         waze = d.bool(forKey: "waze")
         wazeAsked = d.bool(forKey: "wazeAsked")
-        wazeKinds = (d.stringArray(forKey: "wazeKinds")).map { Set($0.compactMap(WazeAlert.Kind.init(rawValue:))) }
-            ?? [.police, .accident, .hazard, .weather]
+        if !d.bool(forKey: "wazeKindsAllEnabledV2") {
+            wazeKinds = Set(WazeAlert.Kind.allCases)
+            d.set(true, forKey: "wazeKindsAllEnabledV2")
+            d.set(wazeKinds.map(\.rawValue), forKey: "wazeKinds")
+        } else {
+            wazeKinds = Set((d.stringArray(forKey: "wazeKinds") ?? []).compactMap(WazeAlert.Kind.init(rawValue:)))
+        }
         wazeOnMap = d.object(forKey: "wazeOnMap") as? Bool ?? true
         wazeVoice = d.object(forKey: "wazeVoice") as? Bool ?? true
+        wazeDuringDrive = d.object(forKey: "wazeDuringDrive") as? Bool ?? true
         wazeHeatmap = d.bool(forKey: "wazeHeatmap")
         wazeMaxAge = d.object(forKey: "wazeMaxAge") as? Int ?? 120
         policeRisk = d.object(forKey: "policeRisk") as? Bool ?? true

@@ -686,9 +686,8 @@ struct VelaMapView: UIViewRepresentable {
             let shown = s.wazeOn && (s.wazeOnMap || s.wazeHeatmap) && gates[2] ? all.filter { s.shows($0) && ($0.kind == .police || s.wazeOnMap) } : []
             let anns: [KiteAnnotation] = shown.map { a in
                 let m = KiteAnnotation(layer: .waze, id: a.id, coordinate: coord(a.location))
-                let camera = a.subtype.contains("CAMERA")
-                m.icon = camera ? "cam-speed" : "waze-\(a.kind.rawValue)"
-                m.big = a.kind == .police || camera
+                m.icon = MapIcons.wazeIconName(a)
+                m.big = a.kind == .police || m.icon.hasPrefix("cam-")
                 m.opacity = max(0.55, 1 - Date().timeIntervalSince(a.reportedAt) / 14_400)
                 return m
             }

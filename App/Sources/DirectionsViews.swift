@@ -44,8 +44,8 @@ struct DirectionsOverlay: View {
                         .padding(.top, 6)
                         .background(GeometryReader { g in
                             Color.clear
-                                .onAppear { cardHeight = g.size.height }
-                                .onChange(of: g.size.height) { cardHeight = $0 }
+                                .onAppear { cardHeight = g.size.height; model.endpointsCardHeight = g.size.height }
+                                .onChange(of: g.size.height) { cardHeight = $0; model.endpointsCardHeight = $0 }
                         })
                 }
                 if let zone {
@@ -74,6 +74,7 @@ struct EndpointsCard: View {
     @ObservedObject var model: AppModel
     let state: DirectionsState
     @Environment(\.colorScheme) private var scheme
+    @State private var pickerKind: RouteEndpointKind?
 
     var body: some View {
         HStack(spacing: 10) {
@@ -84,7 +85,13 @@ struct EndpointsCard: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Wróć")
             VStack(spacing: 0) {
-                endpoint(icon: "circle", color: Vela.tealLight, text: state.reversed ? state.destination.name : L.t("Twoja lokalizacja", "Ihr Standort", "Your location"))
+                Button {
+                    model.clearReportCards()
+                    pickerKind = state.reversed ? .destination : .origin
+                } label: {
+                    endpoint(icon: "circle", color: Vela.tealLight,
+                             text: state.reversed ? state.destination.name : (state.origin?.name ?? L.t("Twoja lokalizacja", "Ihr Standort", "Your location")))
+                }.buttonStyle(.plain)
                 ForEach(Array(state.stops.enumerated()), id: \.offset) { i, stop in
                     Divider().padding(.leading, 30)
                     HStack(spacing: 12) {
@@ -99,7 +106,13 @@ struct EndpointsCard: View {
                     .frame(height: 22)
                 }
                 Divider().padding(.leading, 30)
-                endpoint(icon: "mappin.circle.fill", color: Vela.closed, text: state.reversed ? L.t("Twoja lokalizacja", "Ihr Standort", "Your location") : state.destination.name)
+                Button {
+                    model.clearReportCards()
+                    pickerKind = state.reversed ? .origin : .destination
+                } label: {
+                    endpoint(icon: "mappin.circle.fill", color: Vela.closed,
+                             text: state.reversed ? (state.origin?.name ?? L.t("Twoja lokalizacja", "Ihr Standort", "Your location")) : state.destination.name)
+                }.buttonStyle(.plain)
                 if !state.transit && state.stops.count < 8 {
                     Divider().padding(.leading, 30)
                     Button { model.addingStop = true } label: {
@@ -109,7 +122,7 @@ struct EndpointsCard: View {
                             Spacer()
                         }
                         .foregroundColor(Vela.accentText(scheme))
-                        .frame(height: 22)
+                        .frame(minHeight: 32)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -126,18 +139,115 @@ struct EndpointsCard: View {
         .foregroundColor(.primary)
         .padding(.leading, 2)
         .padding(.trailing, 6)
-        .padding(.vertical, 2)
+        .padding(.vertical, 7)
         .glass(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .padding(.horizontal, 12)
+        .sheet(item: $pickerKind) { kind in
+            RoutePlacePickerSheet(model: model, kind: kind) { place in
+                if kind == .origin { model.setDirectionsOrigin(place) }
+                else if let place { model.setDirectionsDestination(place) }
+                pickerKind = nil
+            }
+        }
     }
 
     private func endpoint(icon: String, color: Color, text: String) -> some View {
         HStack(spacing: 12) {
             Image(systemName: icon).font(.system(size: 12, weight: .bold)).foregroundColor(color).frame(width: 16)
-            Text(text).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+            Text(text).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
             Spacer()
         }
-        .frame(height: 22)
+        .frame(minHeight: 32)
+        .contentShape(Rectangle())
+    }
+}
+
+enum RouteEndpointKind: String, Identifiable, Equatable {
+    case origin, destination
+    var id: String { rawValue }
+}
+
+private struct RoutePlacePickerSheet: View {
+    @ObservedObject var model: AppModel
+    let kind: RouteEndpointKind
+    let onPick: (Place?) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+    @State private var results: [Place] = []
+    @State private var searching = false
+
+    private var savedPlaces: [Place] {
+        let all = [model.settings.home, model.settings.work].compactMap { $0 } + model.settings.saved + model.settings.recentPlaces
+        var seen = Set<String>()
+        return all.filter { seen.insert($0.id).inserted }
+    }
+
+    var body: some View {
+        NavigationView {
+            Form {
+                if kind == .origin {
+                    Section {
+                        Button {
+                            onPick(nil)
+                            dismiss()
+                        } label: {
+                            Label("Użyj bieżącej lokalizacji GPS", systemImage: "location.fill")
+                        }
+                    }
+                }
+                Section("Wyszukaj adres lub miasto") {
+                    HStack {
+                        TextField("Miasto, adres lub miejsce", text: $query)
+                            .submitLabel(.search)
+                            .onSubmit { search() }
+                        Button("Szukaj") { search() }.disabled(query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || searching)
+                    }
+                }
+                if searching {
+                    Section { HStack { ProgressView(); Text("Szukam miejsca…") } }
+                }
+                if !results.isEmpty {
+                    Section("Wyniki") {
+                        ForEach(results) { place in
+                            Button { onPick(place); dismiss() } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(place.name).foregroundColor(.primary)
+                                    if let address = place.address { Text(address).font(.caption).foregroundColor(.secondary) }
+                                }
+                            }
+                        }
+                    }
+                }
+                if !savedPlaces.isEmpty {
+                    Section("Zapisane i ostatnie miejsca") {
+                        ForEach(savedPlaces) { place in
+                            Button { onPick(place); dismiss() } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(place.name).foregroundColor(.primary)
+                                    if let address = place.address ?? place.category { Text(address).font(.caption).foregroundColor(.secondary) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle(kind == .origin ? "Punkt początkowy" : "Zmień cel trasy")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Anuluj") { dismiss() } } }
+        }
+        .kiteType()
+    }
+
+    private func search() {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return }
+        searching = true
+        Task {
+            let center = model.userLatLng ?? model.viewport.center
+            let found = await PlaceSearch.search(q, center: center, spanMeters: 100_000, useGoogle: !model.settings.noGoogle)
+            results = found.places
+            searching = false
+        }
     }
 }
 

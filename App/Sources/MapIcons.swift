@@ -160,6 +160,17 @@ enum MapIcons {
         }
     }
 
+    /** One icon name for the map and report cards, including camera subtypes. */
+    static func wazeIconName(_ alert: WazeAlert) -> String {
+        // Fixed camera records have their own map badge and matching detail-card icon.
+        // Waze police reports keep the same police badge in Settings, on the map and in cards.
+        guard alert.id.hasPrefix("camera:") else { return "waze-\(alert.kind.rawValue)" }
+        let subtype = alert.subtype.uppercased()
+        if subtype.contains("PLATE") { return "cam-plate" }
+        if subtype.contains("MONITORING") || subtype.contains("CCTV") { return "cam-watch" }
+        return "cam-speed"
+    }
+
     /** Waze report badges, in Waze's own colors: blue police, red crashes, amber hazards… */
     static func waze(_ k: WazeAlert.Kind) -> UIImage {
         switch k {

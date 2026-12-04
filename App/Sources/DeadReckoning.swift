@@ -44,7 +44,10 @@ final class DeadReckoning {
         started = true
         if motion.isDeviceMotionAvailable {
             motion.deviceMotionUpdateInterval = 1.0 / 30.0
-            motion.startDeviceMotionUpdates(using: .xArbitraryZVertical, to: .main) { [weak self] dm, _ in
+            let frames = CMMotionManager.availableAttitudeReferenceFrames()
+            let reference: CMAttitudeReferenceFrame = frames.contains(.xMagneticNorthZVertical)
+                ? .xMagneticNorthZVertical : .xArbitraryZVertical
+            motion.startDeviceMotionUpdates(using: reference, to: .main) { [weak self] dm, _ in
                 guard let self, let dm else { return }
                 self.integrate(dm)
             }
