@@ -386,3 +386,20 @@ public enum Waze {
         return out.sorted { $0.along < $1.along }
     }
 }
+
+
+/** Compares a report's travel heading with the local A-to-B bearing at its nearest route point. */
+public enum RouteDirection {
+    /** nil means the source did not provide enough directional data to make a safe claim. */
+    public static func matches(heading: Double?, at point: LatLng, on line: [LatLng], maxOffset: Double = 40) -> Bool? {
+        guard let heading, heading.isFinite, line.count >= 2 else { return nil }
+        let cumulative = Geo.cumulative(line)
+        let projected = Geo.project(point, on: line, cumulative: cumulative)
+        guard projected.offset <= maxOffset else { return nil }
+        let before = Geo.point(along: line, meters: max(0, projected.along - 25), cumulative: cumulative)
+        let after = Geo.point(along: line, meters: min(cumulative.last ?? projected.along, projected.along + 25), cumulative: cumulative)
+        let routeHeading = Geo.bearing(before, after)
+        let difference = abs((heading - routeHeading + 540).truncatingRemainder(dividingBy: 360) - 180)
+        return difference <= 55
+    }
+}

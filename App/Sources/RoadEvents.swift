@@ -294,6 +294,7 @@ final class RoadEvents {
 /** The small card when you tap a roadworks sign on the map. */
 struct RoadEventCard: View {
     let event: RoadEvent
+    var directionMatch: Bool? = nil
     let close: () -> Void
 
     var body: some View {
@@ -304,6 +305,14 @@ struct RoadEventCard: View {
                 Text(event.kindName)
                     .font(.subheadline.weight(.bold))
                     .foregroundColor(event.color)
+                let directionColor = directionMatch == true ? Color(hex: 0x16A34A) : Color(hex: 0x64748B)
+                Label(directionMatch == true ? "Na Twojej trasie · Twój kierunek" : directionMatch == false ? "Kierunek przeciwny" : "Kierunek niepotwierdzony",
+                      systemImage: directionMatch == true ? "checkmark.circle.fill" : "arrow.left.arrow.right")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundColor(directionMatch == true ? Color(hex: 0xB7F7CE) : Color(hex: 0xD5DFE9))
+                    .padding(.horizontal, 8).padding(.vertical, 5)
+                    .background(Capsule().fill(directionColor.opacity(0.22)))
+                    .fixedSize(horizontal: true, vertical: false)
                 Text(event.title).font(.headline).lineLimit(2)
                 if !event.subtitle.isEmpty {
                     Text(event.subtitle).font(.subheadline).foregroundColor(.secondary).lineLimit(2)

@@ -77,7 +77,7 @@ struct ContentView: View {
             }
             if let info = model.wazeInfo, model.tab == .map {
                 VStack {
-                    WazeInfoCard(alert: info) { withAnimation { model.wazeInfo = nil } }
+                    WazeInfoCard(alert: info, directionMatch: model.reportDirectionMatch) { withAnimation { model.wazeInfo = nil; model.reportDirectionMatch = nil } }
                         .padding(.leading, stripPad)
                         .padding(.top, model.nav == nil ? 64 : 118)
                         .transition(.move(edge: .top).combined(with: .opacity))
@@ -96,18 +96,18 @@ struct ContentView: View {
                                     FuelMini(station: best) { withAnimation { model.fuelInfo = best } }
                                 }
                             }
-                            .padding(.top, 8)
+                            .padding(.top, 0)
                             Spacer()
                         }
                         .padding(.horizontal, 12)
-                        .padding(.top, 8)
+                        .padding(.top, 58)
                     } else {
                         HStack(alignment: .top) {
-                            Spacer()
                             if showWeatherBall { WeatherBall { showWeather = true } }
+                            Spacer()
                         }
                         .padding(.horizontal, 16)
-                        .padding(.top, 8)
+                        .padding(.top, 58)
                     }
                     Spacer()
                 }
@@ -135,7 +135,7 @@ struct ContentView: View {
             if let event = model.roadInfo, model.tab == .map {
                 VStack {
                     VStack(spacing: 8) {
-                        RoadEventCard(event: event) { withAnimation { model.roadInfo = nil } }
+                        RoadEventCard(event: event, directionMatch: model.reportDirectionMatch) { withAnimation { model.roadInfo = nil; model.reportDirectionMatch = nil } }
                         if event.id.hasPrefix("user-") {
                             Button("Usuń zgłoszenie") {
                                 ClosureBoard.shared.remove(event.id)
@@ -172,6 +172,20 @@ struct ContentView: View {
         .environment(\.sidePanel, panel)
         .onAppear { model.sideInset = panel }
         .onChange(of: panel) { model.sideInset = $0 }
+        .onChange(of: model.tab) { tab in
+            if tab != .map {
+                model.wazeInfo = nil
+                model.roadInfo = nil
+                model.reportDirectionMatch = nil
+            }
+        }
+        .onChange(of: model.directions != nil) { active in
+            if active {
+                model.wazeInfo = nil
+                model.roadInfo = nil
+                model.reportDirectionMatch = nil
+            }
+        }
         .animation(.easeOut(duration: 0.25), value: model.wazeInfo?.id)
         .animation(.easeOut(duration: 0.25), value: model.roadInfo?.id)
         .animation(.easeOut(duration: 0.2), value: model.tab)
@@ -249,6 +263,7 @@ struct ModeMapSwitch: View {
                     HStack(spacing: 4) {
                         Image(systemName: icon(m))
                         Text(title(m))
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                     .font(.system(size: 12, weight: .semibold))
                     .padding(.horizontal, 8)
@@ -259,8 +274,8 @@ struct ModeMapSwitch: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(title(m))
             }
-            Spacer(minLength: 0)
         }
+        .fixedSize(horizontal: true, vertical: false)
     }
 
     private func icon(_ m: TravelMode) -> String {
@@ -465,7 +480,16 @@ struct BrowseOverlay: View {
             .animation(.spring(response: 0.3, dampingFraction: 0.85), value: hasSheet)
             .animation(.easeOut(duration: 0.2), value: idle)
         }
-        .onChange(of: searchFocused) { model.searchActive = $0 }
+        .onChange(of: searchFocused) { focused in
+            model.searchActive = focused
+            if focused {
+                withAnimation(.easeOut(duration: 0.18)) {
+                    model.wazeInfo = nil
+                    model.roadInfo = nil
+                    model.reportDirectionMatch = nil
+                }
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
             let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect) ?? .zero
             let h = max(0, UIScreen.main.bounds.height - end.origin.y)

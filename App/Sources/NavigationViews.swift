@@ -793,6 +793,7 @@ extension WazeAlert {
 /** A Waze report tapped on the map: what, where, how fresh, how many drivers agree. */
 struct WazeInfoCard: View {
     let alert: WazeAlert
+    var directionMatch: Bool? = nil
     let close: () -> Void
 
     private var tint: Color { Color(uiColor: MapIcons.wazeColor(alert.kind)) }
@@ -805,6 +806,7 @@ struct WazeInfoCard: View {
                     .font(.system(size: 15, weight: .bold))
                     .foregroundColor(Color(hex: 0xF3F6FA))
                     .fixedSize(horizontal: false, vertical: true)
+                directionBadge(directionMatch)
                 if let street = alert.street, !street.isEmpty {
                     Label(street, systemImage: "road.lanes")
                         .font(.system(size: 12, weight: .medium))
@@ -859,6 +861,17 @@ struct WazeInfoCard: View {
         .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous).stroke(tint.opacity(0.38), lineWidth: 1))
         .shadow(color: .black.opacity(0.24), radius: 14, y: 5)
         .padding(.horizontal, 12)
+    }
+
+    @ViewBuilder
+    private func directionBadge(_ match: Bool?) -> some View {
+        let color = match == true ? Color(hex: 0x16A34A) : Color(hex: 0x64748B)
+        Label(match == true ? "Na Twojej trasie · Twój kierunek" : match == false ? "Kierunek przeciwny" : "Kierunek niepotwierdzony",
+              systemImage: match == true ? "checkmark.circle.fill" : "arrow.left.arrow.right")
+            .font(.system(size: 10, weight: .bold))
+            .foregroundColor(match == true ? Color(hex: 0xB7F7CE) : Color(hex: 0xD5DFE9))
+            .padding(.horizontal, 8).padding(.vertical, 5)
+            .background(Capsule().fill(color.opacity(0.22)))
     }
 }
 
@@ -1107,6 +1120,10 @@ struct RouteWazeSummary: View {
         let roadEvents = RoadEvents.shared.events + ClosureBoard.shared.asEvents(for: route.mode)
         var seenRoads = Set<String>()
         for event in roadEvents where seenRoads.insert(event.id).inserted {
+            if event.line.count >= 2 {
+                let eventHeading = Geo.bearing(event.line.first!, event.line.last!)
+                if RouteDirection.matches(heading: eventHeading, at: event.location, on: route.polyline) == false { continue }
+            }
             let candidates = [event.location] + event.line
             let hit = candidates.map { Geo.project($0, on: route.polyline, cumulative: cumulative) }
                 .min { $0.offset < $1.offset }
@@ -1140,9 +1157,16 @@ struct RouteWazeSummary: View {
         model.frame([report.location], bottomFraction: 0.32, top: 150)
         if let alert = report.alert {
             model.roadInfo = nil
+            model.reportDirectionMatch = RouteDirection.matches(heading: alert.heading, at: alert.location, on: route.polyline)
             model.wazeInfo = alert
         } else if let event = report.roadEvent {
             model.wazeInfo = nil
+            if event.line.count >= 2 {
+                model.reportDirectionMatch = RouteDirection.matches(heading: Geo.bearing(event.line.first!, event.line.last!),
+                                                                     at: event.location, on: route.polyline)
+            } else {
+                model.reportDirectionMatch = nil
+            }
             model.roadInfo = event
         }
     }

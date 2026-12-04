@@ -129,6 +129,8 @@ final class AppModel: ObservableObject {
     @Published var wazeInfo: WazeAlert?
     /** A roadworks sign or closure tapped on the map, or one coming up on the route, in a small card. */
     @Published var roadInfo: RoadEvent?
+    /** Direction of the selected report relative to the active route: true=same, false=opposite, nil=unknown. */
+    @Published var reportDirectionMatch: Bool?
     /** A petrol station tapped on the map, and the cheapest one near you (for the chip). */
     @Published var fuelInfo: FuelStation?
     @Published var fuelBest: FuelStation?

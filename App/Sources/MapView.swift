@@ -1263,6 +1263,9 @@ struct VelaMapView: UIViewRepresentable {
                     guard let alert = (wazeAlerts + live.filter { !ids.contains($0.id) }).first(where: { $0.id == a.id }) else { return }
                     UISelectionFeedbackGenerator().selectionChanged()
                     model.roadInfo = nil
+                    model.reportDirectionMatch = (model.nav?.route ?? model.directions?.route).flatMap {
+                        RouteDirection.matches(heading: alert.heading, at: alert.location, on: $0.polyline)
+                    }
                     model.wazeInfo = alert
                 case .camera:
                     guard let numeric = Int64(a.id.dropFirst(3)), let camera = cameras[numeric] else { return }
@@ -1277,6 +1280,7 @@ struct VelaMapView: UIViewRepresentable {
                     if let limit = camera.maxspeedKmh { details.append("Limit: \(Int(limit.rounded())) km/h") }
                     UISelectionFeedbackGenerator().selectionChanged()
                     model.roadInfo = nil
+                    model.reportDirectionMatch = nil
                     model.wazeInfo = WazeAlert(id: a.id, kind: .police, subtype: subtype, location: camera.location,
                                                reportDescription: details.isEmpty ? nil : details.joined(separator: " · "))
                 case .fuel:
@@ -1288,12 +1292,20 @@ struct VelaMapView: UIViewRepresentable {
                     if let mine = ClosureBoard.shared.event(id: a.id) {
                         UISelectionFeedbackGenerator().selectionChanged()
                         model.wazeInfo = nil
+                        model.reportDirectionMatch = nil
                         model.roadInfo = mine
                         return
                     }
                     guard let event = RoadEvents.shared.events.first(where: { $0.id == a.id }) else { return }
                     UISelectionFeedbackGenerator().selectionChanged()
                     model.wazeInfo = nil
+                    let activeRoute = model.nav?.route ?? model.directions?.route
+                    if let route = activeRoute, event.line.count >= 2 {
+                        let eventHeading = Geo.bearing(event.line.first!, event.line.last!)
+                        model.reportDirectionMatch = RouteDirection.matches(heading: eventHeading, at: event.location, on: route.polyline)
+                    } else {
+                        model.reportDirectionMatch = nil
+                    }
                     model.roadInfo = event
                 case .mine:
                     guard let place = model.myPlace(a.id) else { return }
@@ -1316,6 +1328,7 @@ struct VelaMapView: UIViewRepresentable {
                 withAnimation(.easeOut(duration: 0.18)) {
                     model.wazeInfo = nil
                     model.roadInfo = nil
+                    model.reportDirectionMatch = nil
                 }
                 return
             }
