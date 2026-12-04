@@ -126,6 +126,27 @@ final class WeatherNow: ObservableObject {
 
     static func symbol(_ r: Reading) -> String { symbol(code: r.code, isDay: r.isDay) }
 
+    /** Short localized condition for the compact map badge, including strong dry-weather wind. */
+    static func symbol(_ r: Reading, wind: Double?) -> String {
+        if let wind, wind >= 40, !(45...99).contains(r.code) { return "wind" }
+        return symbol(r)
+    }
+
+    static func condition(_ r: Reading, wind: Double?) -> String {
+        if r.code == 45 || r.code == 48 { return L.t("Mgła", "Nebel", "Fog") }
+        if (51...57).contains(r.code) { return L.t("Lekki deszcz", "Nieselregen", "Light rain") }
+        if (61...67).contains(r.code) || (80...82).contains(r.code) { return L.t("Pada", "Regen", "Rain") }
+        if (71...77).contains(r.code) || r.code == 85 || r.code == 86 { return L.t("Śnieg", "Schnee", "Snow") }
+        if (95...99).contains(r.code) { return L.t("Burza", "Gewitter", "Thunderstorm") }
+        if let wind, wind >= 40 { return L.t("Wiatr", "Wind", "Windy") }
+        switch r.code {
+        case 0: return L.t("Słonecznie", "Sonnig", "Sunny")
+        case 1, 2: return L.t("Częściowe zachmurzenie", "Teilweise bewölkt", "Partly cloudy")
+        case 3: return L.t("Zachmurzenie", "Bewölkt", "Cloudy")
+        default: return L.t("Zachmurzenie", "Bewölkt", "Cloudy")
+        }
+    }
+
     static func words(_ code: Int) -> String {
         switch code {
         case 0: return "Clear"
@@ -176,14 +197,20 @@ struct WeatherMiniBadge: View {
 
     var body: some View {
         if let reading = weather.reading {
+            let wind = weather.detail?.wind
             HStack(spacing: 7) {
-                Image(systemName: WeatherNow.symbol(reading))
+                Image(systemName: WeatherNow.symbol(reading, wind: wind))
                     .symbolRenderingMode(.multicolor)
                     .font(.system(size: 17, weight: .semibold))
                 Text("\(Int(reading.temperature.rounded()))°")
                     .font(.system(size: 13, weight: .bold))
                     .monospacedDigit()
                     .foregroundColor(Color(hex: 0xF3F6FA))
+                Text(WeatherNow.condition(reading, wind: wind))
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(Color(hex: 0xD5DFE9))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.82)
             }
             .padding(.horizontal, 11)
             .frame(height: 36)
@@ -191,7 +218,7 @@ struct WeatherMiniBadge: View {
             .overlay(Capsule().stroke(Color.white.opacity(0.10), lineWidth: 1))
             .shadow(color: .black.opacity(0.18), radius: 7, y: 2)
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("Pogoda, \(Int(reading.temperature.rounded())) stopni")
+            .accessibilityLabel("Pogoda: \(WeatherNow.condition(reading, wind: wind)), \(Int(reading.temperature.rounded())) stopni")
         }
     }
 }

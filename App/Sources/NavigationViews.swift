@@ -83,16 +83,17 @@ struct NavigationOverlay: View {
                     topAlerts
                     InstructionBanner(nav: nav)
                         .fixedSize(horizontal: false, vertical: true)
+                    if let f = fuelCorner {
+                        FuelAheadChip(ahead: f) { withAnimation { nav.dismissFuel() } }
+                    }
                     if model.settings.weatherOn, !nav.arrived {
                         HStack {
                             Spacer(minLength: 0)
                             WeatherMiniBadge()
                         }
                         .padding(.trailing, 4)
+                        .padding(.top, 2)
                         .transition(.opacity)
-                    }
-                    if let f = fuelCorner {
-                        FuelAheadChip(ahead: f) { withAnimation { nav.dismissFuel() } }
                     }
                 }
                 if nav.isCouch, !nav.arrived {

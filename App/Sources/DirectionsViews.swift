@@ -88,26 +88,6 @@ private struct RouteQuickInfo: View {
     @ObservedObject var model: AppModel
     let route: Route
     @ObservedObject private var settings = AppSettings.shared
-    @State private var weatherLine: String?
-
-    private var weatherParts: [String] {
-        weatherLine?.components(separatedBy: " · ") ?? []
-    }
-
-    private var weatherCondition: String {
-        weatherParts.count > 1 ? weatherParts[1] : (weatherParts.first ?? "")
-    }
-
-    private var weatherSymbol: String {
-        let value = weatherCondition.lowercased()
-        if value.contains("burz") || value.contains("storm") { return "cloud.bolt.rain.fill" }
-        if value.contains("deszcz") || value.contains("rain") { return "cloud.rain.fill" }
-        if value.contains("śnieg") || value.contains("snow") { return "cloud.snow.fill" }
-        if value.contains("mgł") || value.contains("fog") { return "cloud.fog.fill" }
-        if value.contains("lód") || value.contains("ice") { return "cloud.sleet.fill" }
-        if value.contains("wiatr") || value.contains("wind") { return "wind" }
-        return "cloud.sun.fill"
-    }
 
     private var fuelEstimate: (litres: String, cost: String?, unitPrice: String?, warning: String?) {
         let litres = TripExtras.litres(km: route.distanceMeters / 1_000, consumption: settings.carConsumption)
@@ -153,33 +133,12 @@ private struct RouteQuickInfo: View {
                     .background(Capsule().fill(Color(hex: 0x111B27).opacity(0.94)))
                 }
             }
-            if settings.weatherOn, weatherLine != nil {
-                HStack(spacing: 5) {
-                    Image(systemName: weatherSymbol).foregroundColor(Color(hex: 0x75D9C7))
-                    if weatherParts.count > 2 { Text(weatherParts[2]).fontWeight(.bold) }
-                    Text(weatherCondition)
-                    if weatherParts.count > 3, weatherParts[3] != "0%" {
-                        Text("·")
-                        Text(weatherParts[3])
-                    }
-                }
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundColor(Color(hex: 0xE8EEF5))
-                .lineLimit(1)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 6)
-                .background(Capsule().fill(Color(hex: 0x111B27).opacity(0.94)))
-                .overlay(Capsule().stroke(Color.white.opacity(0.08), lineWidth: 1))
+            if settings.weatherOn {
+                WeatherMiniBadge()
+                    .padding(.top, 2)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .task(id: "\(route.id)-\(settings.weatherOn)") {
-            guard settings.weatherOn else { weatherLine = nil; return }
-            let arrive = Date().addingTimeInterval(route.durationSeconds)
-            let lines = await RouteSky.lines(along: route.polyline, arrive: arrive)
-            guard !Task.isCancelled else { return }
-            weatherLine = lines.last ?? lines.first
-        }
     }
 }
 
