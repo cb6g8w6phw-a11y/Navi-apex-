@@ -363,6 +363,7 @@ struct TripBody: View {
     @Environment(\.colorScheme) private var scheme
     @State private var pathNote: String?
     @State private var sky: [String] = []
+    @State private var showRouteWeatherDetails = false
     @State private var lightsOnRoute: Int?
     @State private var findingParking = false
 
@@ -471,6 +472,68 @@ struct TripBody: View {
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Vela.chip(scheme)))
     }
 
+    private var routeWeatherBanner: some View {
+        Group {
+            if let line = sky.first {
+                let parts = line.components(separatedBy: " · ")
+                let condition = parts.count > 1 ? parts[1] : line
+                let chance = parts.last?.contains("%") == true ? parts.last! : nil
+                let lowered = condition.lowercased()
+                let isStorm = lowered.contains("burz") || lowered.contains("gewitt") || lowered.contains("storm")
+                let isWet = lowered.contains("deszcz") || lowered.contains("regen") || lowered.contains("rain")
+                let isCold = lowered.contains("śnieg") || lowered.contains("schnee") || lowered.contains("snow")
+                    || lowered.contains("mgł") || lowered.contains("nebel") || lowered.contains("fog")
+                    || lowered.contains("lód") || lowered.contains("glätte") || lowered.contains("ice")
+                let tint = isStorm || isWet ? Color(hex: 0xD99A42) : (isCold ? Color(hex: 0x70A9D8) : Color(hex: 0x75D9C7))
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 10) {
+                        Image(systemName: isStorm ? "cloud.bolt.rain.fill" : (isWet ? "cloud.rain.fill" : (isCold ? "cloud.snow.fill" : "cloud.sun.fill")))
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundColor(tint)
+                            .frame(width: 26)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(condition.capitalized)\(chance.map { " • " + $0 } ?? "")")
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundColor(Color(hex: 0xE8EEF5))
+                                .lineLimit(1)
+                            Text("Pogoda na trasie")
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundColor(Color(hex: 0xAAB8C7))
+                        }
+                        Spacer(minLength: 4)
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.22)) { showRouteWeatherDetails.toggle() }
+                        } label: {
+                            Image(systemName: showRouteWeatherDetails ? "info.circle.fill" : "info.circle")
+                                .font(.system(size: 17, weight: .medium))
+                                .foregroundColor(Color(hex: 0xB8C7D5))
+                                .frame(width: 34, height: 34)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Szczegóły pogody na trasie")
+                    }
+                    if showRouteWeatherDetails {
+                        VStack(alignment: .leading, spacing: 7) {
+                            ForEach(sky, id: \.self) { detail in
+                                Label(detail, systemImage: "cloud.sun.fill")
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundColor(Color(hex: 0xD5DFE9))
+                            }
+                        }
+                        .padding(.leading, 36)
+                        .padding(.top, 9)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(tint.opacity(0.13)))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(tint.opacity(0.22), lineWidth: 1))
+            }
+        }
+    }
+
     private func summary(_ r: Route, _ d: DirectionsState) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 13) {
@@ -496,6 +559,9 @@ struct TripBody: View {
                     metric("flag.checkered", Fmt.arrival(r.durationSeconds), "Przyjazd")
                 }
                 .padding(14).background(RoundedRectangle(cornerRadius: 16).fill(Color(hex: 0x243241)))
+                if r.mode == .bike || r.mode == .walk {
+                    routeWeatherBanner
+                }
                 if !d.reversed {
                     Button { model.startNavigation() } label: {
                         HStack(spacing: 9) {
@@ -548,15 +614,6 @@ struct TripBody: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(14)
                     .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(hex: 0x1A2634)))
-            }
-            if !sky.isEmpty {
-                VStack(alignment: .leading, spacing: 9) {
-                    Text("POGODA NA TRASIE").font(.system(size: 10, weight: .heavy)).tracking(1).foregroundColor(Color(hex: 0x80DCCB))
-                    ForEach(sky, id: \.self) { line in
-                        Label(line, systemImage: "cloud.sun.fill").font(.system(size: 13, weight: .semibold)).foregroundColor(Color(hex: 0xE2EAF2))
-                    }
-                }
-                .padding(15).background(RoundedRectangle(cornerRadius: 18).fill(Color(hex: 0x17212D)))
             }
             if let n = lightsOnRoute {
                 Label(n == 0 ? "Na tej trasie nie ma świateł w mapie." : "Na trasie \(n) sygnalizacji świetlnych.", systemImage: "trafficlight")

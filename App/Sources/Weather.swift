@@ -261,7 +261,7 @@ enum RouteSky {
         } else {
             what = L.t("sucho", "trocken", "dry")
         }
-        return "\(hour) · \(what) · \(t)"
+        return "\(hour) · \(what) · \(t) · \(rain)%"
     }
 
     private static let stamp: DateFormatter = {
