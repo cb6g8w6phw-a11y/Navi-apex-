@@ -8,10 +8,10 @@ struct DirectionsOverlay: View {
     /** How tall the from/to card is, so the sheet at full height stops below it. */
     @State private var cardHeight: CGFloat = 110
 
-    /// Short planner: a few route rows, Go, modes. Not the tall Apple Maps sheet.
+    /// Compact planner with the three travel modes integrated into the route panel.
     private var sheetPeek: CGFloat {
         guard let d = model.directions else { return 150 }
-        if d.transit { return 124 }
+        if d.transit { return 158 }
         let rows: CGFloat
         if d.route != nil {
             let n = min(3, max(d.current.count, 1))
@@ -19,8 +19,7 @@ struct DirectionsOverlay: View {
         } else {
             rows = 44
         }
-        let go: CGFloat = (!d.reversed && d.route != nil) ? 36 : 0
-        return 20 + rows + 6 + go + 4 + 32 + 8
+        return 20 + rows + 8 + 62 + 12
     }
 
     /// The zone this pin or this line still has to enter. Hidden once you're already inside.
@@ -155,62 +154,57 @@ struct TripHeader: View {
 
     var body: some View {
         if let d = model.directions {
-            VStack(alignment: .leading, spacing: 6) {
-                if d.transit {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(d.pickedTrip.map { Fmt.duration($0.durationSeconds) } ?? "Transit")
-                            .font(.system(size: 18, weight: .heavy)).foregroundColor(Vela.accentText(scheme))
-                        Text("Komunikacją").font(.system(size: 12, weight: .medium)).foregroundColor(Vela.muted(scheme))
-                        Spacer(minLength: 0)
-                    }
-                    .frame(minHeight: 32)
-                } else if d.route != nil {
-                    HStack {
-                        Spacer(minLength: 0)
-                        options
-                    }
-                } else if d.loading.contains(d.mode) {
-                    HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 9) {
+                HStack(spacing: 8) {
+                    if d.transit {
+                        HStack(alignment: .firstTextBaseline, spacing: 7) {
+                            Text(d.pickedTrip.map { Fmt.duration($0.durationSeconds) } ?? "Transit")
+                                .font(.system(size: 17, weight: .heavy))
+                                .foregroundColor(Vela.accentText(scheme))
+                            Text("Komunikacją")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundColor(Vela.muted(scheme))
+                        }
+                    } else if d.route != nil {
+                        Text("TRASA")
+                            .font(.system(size: 10, weight: .heavy))
+                            .tracking(1.1)
+                            .foregroundColor(Vela.muted(scheme))
+                    } else if d.loading.contains(d.mode) {
                         ProgressView()
-                        Text("Szukam tras…").font(.system(size: 14, weight: .semibold))
-                        Spacer()
-                        options
-                    }
-                    .frame(height: 36)
-                } else {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(d.errors[d.mode] ?? "Nie znaleziono trasy.").font(.system(size: 14, weight: .semibold))
+                        Text("Szukam tras…")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundColor(.primary)
+                    } else {
+                        Text(d.errors[d.mode] ?? "Nie znaleziono trasy.")
+                            .font(.system(size: 13, weight: .semibold))
                             .foregroundColor(Vela.muted(scheme))
                             .lineLimit(2)
-                        HStack {
-                            if model.location.denied {
-                                PillButton(title: "Otwórz ustawienia", icon: "location.fill", filled: true) { LocationService.openSettings() }
-                            } else if d.errors[d.mode] != nil {
-                                PillButton(title: "Spróbuj ponownie", icon: "arrow.clockwise") { model.reloadRoutes() }
-                            }
-                            Spacer(minLength: 0)
-                            options
+                        if model.location.denied {
+                            PillButton(title: "Otwórz ustawienia", icon: "location.fill", filled: true) { LocationService.openSettings() }
+                        } else if d.errors[d.mode] != nil {
+                            PillButton(title: "Spróbuj ponownie", icon: "arrow.clockwise") { model.reloadRoutes() }
                         }
                     }
+                    Spacer(minLength: 4)
+                    options
                 }
-                if !d.transit, !d.reversed, d.route != nil {
-                    Button { model.startNavigation() } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "location.north.fill").font(.system(size: 13, weight: .bold))
-                            Text(L.t("Jedź", "Los", "Go")).font(.system(size: 15, weight: .heavy))
-                        }
-                        .foregroundColor(Vela.onAccent(scheme))
-                        .frame(maxWidth: .infinity, minHeight: 32)
-                        .background(Capsule().fill(Vela.accent(scheme)))
-                        .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Jedź")
-                }
+
                 ModeTabs(model: model, state: d)
             }
             .padding(.horizontal, 12)
-            .padding(.bottom, 4)
+            .padding(.top, 10)
+            .padding(.bottom, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 19, style: .continuous)
+                    .fill(Color(hex: 0x111B27))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 19, style: .continuous)
+                    .stroke(Color.white.opacity(0.06), lineWidth: 1)
+            )
+            .padding(.horizontal, 10)
+            .padding(.bottom, 5)
         }
     }
 
@@ -222,7 +216,7 @@ struct TripHeader: View {
             Image(systemName: "slider.horizontal.3")
                 .font(.system(size: 13, weight: .bold))
                 .foregroundColor(.primary)
-                .frame(width: 28, height: 28)
+                .frame(width: 30, height: 30)
                 .background(Circle().fill(Vela.chip(scheme)))
         }
         .accessibilityLabel("Opcje trasy")
@@ -335,45 +329,69 @@ struct ModeTabs: View {
     let state: DirectionsState
     @Environment(\.colorScheme) private var scheme
 
-    private func icon(_ m: TravelMode) -> String {
-        switch m {
+    private func icon(_ mode: TravelMode) -> String {
+        switch mode {
         case .drive: return "car.fill"
         case .bike: return "bicycle"
         case .walk: return "figure.walk"
         }
     }
 
-    var body: some View {
-        // Four equal tiles, always all in view, so the right one is easy to hit.
-        HStack(spacing: 8) {
-            ForEach(TravelMode.allCases) { m in
-                let on = !state.transit && m == state.mode
-                tile(icon: icon(m), on: on, loading: state.loading.contains(m),
-                     time: state.routes[m]?.first.map { Fmt.shortDuration($0.durationSeconds) }) { model.setMode(m) }
-                    .accessibilityLabel(m.label)
-            }
-            tile(icon: "tram.fill", on: state.transit, loading: state.trips == nil,
-                 time: state.trips?.map(\.durationSeconds).min().map(Fmt.shortDuration)) { model.showTransit() }
-                .accessibilityLabel("Komunikacja")
+    private func title(_ mode: TravelMode) -> String {
+        switch mode {
+        case .drive: return "Auto"
+        case .bike: return "Rower"
+        case .walk: return "Pieszo"
         }
     }
 
-    private func tile(icon: String, on: Bool, loading: Bool, time: String?, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 1) {
-                Image(systemName: icon).font(.system(size: 13, weight: .semibold))
-                if loading {
-                    ProgressView().scaleEffect(0.55).frame(height: 12)
-                } else {
-                    Text(time ?? "–").font(.system(size: 10, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text("WYBIERZ ŚRODEK TRANSPORTU")
+                .font(.system(size: 9, weight: .heavy))
+                .tracking(0.9)
+                .foregroundColor(Color(hex: 0x8E9BAA))
+            HStack(spacing: 6) {
+                ForEach(TravelMode.allCases) { mode in
+                    let selected = !state.transit && mode == state.mode
+                    let loading = state.loading.contains(mode)
+                    let time = state.routes[mode]?.first.map { Fmt.shortDuration($0.durationSeconds) }
+                    Button { model.setMode(mode) } label: {
+                        VStack(spacing: 4) {
+                            HStack(spacing: 5) {
+                                Image(systemName: icon(mode))
+                                    .font(.system(size: 13, weight: .bold))
+                                Text(title(mode))
+                                    .font(.system(size: 12, weight: .bold))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                            }
+                            if loading {
+                                ProgressView().scaleEffect(0.55).frame(height: 11)
+                            } else {
+                                Text(time ?? "—")
+                                    .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                                    .foregroundColor(selected ? Color.white.opacity(0.9) : Color(hex: 0x91A0AF))
+                            }
+                        }
+                        .foregroundColor(selected ? .white : Color(hex: 0xD6DEE7))
+                        .frame(maxWidth: .infinity, minHeight: 49)
+                        .background(
+                            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                .fill(selected ? Color(hex: 0x176B62) : Color(hex: 0x1A2634))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                .stroke(selected ? Color(hex: 0x58BDAE).opacity(0.8) : Color.white.opacity(0.045), lineWidth: 1)
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(title(mode))
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: 28)
-            .foregroundColor(on ? Vela.onAccent(scheme) : .primary)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(on ? Vela.accent(scheme) : Vela.chip(scheme)))
-            .contentShape(RoundedRectangle(cornerRadius: 18))
         }
-        .buttonStyle(.plain)
     }
 }
 
