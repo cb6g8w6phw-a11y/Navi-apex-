@@ -371,7 +371,7 @@ struct TripBody: View {
         if let d = model.directions {
             ScrollView {
                 SheetTopMarker()
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: d.mode == .bike ? 9 : 12) {
                     if d.transit {
                         TransitBody(model: model, state: d)
                     } else if let r = d.route {
@@ -392,7 +392,7 @@ struct TripBody: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 0)
-                .padding(.bottom, 36)
+                .padding(.bottom, 18)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .background(Color(hex: 0x111B27).ignoresSafeArea(edges: .bottom))
@@ -535,8 +535,8 @@ struct TripBody: View {
     }
 
     private func summary(_ r: Route, _ d: DirectionsState) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 13) {
+        VStack(alignment: .leading, spacing: r.mode == .bike ? 8 : 10) {
+            VStack(alignment: .leading, spacing: r.mode == .bike ? 9 : 11) {
                 HStack {
                     Label(r.durationSeconds <= (d.current.map(\.durationSeconds).min() ?? r.durationSeconds) + 30 ? "NAJLEPSZA TRASA" : "WYBRANA TRASA", systemImage: "checkmark.seal.fill")
                         .font(.system(size: 10, weight: .heavy)).tracking(1).foregroundColor(Color(hex: 0x80DCCB))
@@ -548,7 +548,7 @@ struct TripBody: View {
                     }
                 }
                 HStack(alignment: .lastTextBaseline, spacing: 7) {
-                    Text(Fmt.shortDuration(r.durationSeconds)).font(.system(size: 43, weight: .bold, design: .rounded).monospacedDigit()).tracking(-1.5)
+                    Text(Fmt.shortDuration(r.durationSeconds)).font(.system(size: r.mode == .bike ? 38 : 41, weight: .bold, design: .rounded).monospacedDigit()).tracking(-1.4)
                     Text("do celu").font(.system(size: 14, weight: .medium)).foregroundColor(Color(hex: 0xAAB8C7))
                 }
                 Text(r.summary.map { "Przez \($0)" } ?? "Najlepszy wariant przejazdu")
@@ -558,7 +558,7 @@ struct TripBody: View {
                     Spacer()
                     metric("flag.checkered", Fmt.arrival(r.durationSeconds), "Przyjazd")
                 }
-                .padding(14).background(RoundedRectangle(cornerRadius: 16).fill(Color(hex: 0x243241)))
+                .padding(r.mode == .bike ? 10 : 12).background(RoundedRectangle(cornerRadius: 15).fill(Color(hex: 0x243241)))
                 if r.mode == .bike || r.mode == .walk {
                     routeWeatherBanner
                 }
@@ -570,14 +570,14 @@ struct TripBody: View {
                             Spacer()
                             Image(systemName: "arrow.right")
                         }
-                        .foregroundColor(Color(hex: 0x071A1B)).padding(.horizontal, 17).frame(height: 52)
+                        .foregroundColor(Color(hex: 0x071A1B)).padding(.horizontal, 15).frame(height: r.mode == .bike ? 46 : 50)
                         .background(RoundedRectangle(cornerRadius: 16).fill(Color(hex: 0x75D9C7)))
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .padding(16)
-            .background(RoundedRectangle(cornerRadius: 19, style: .continuous).fill(Color(hex: 0x1A2634))
+            .padding(r.mode == .bike ? 11 : 14)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(hex: 0x1A2634))
                 .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).stroke(Color.white.opacity(0.055), lineWidth: 1)))
 
             if d.current.count > 1 {
@@ -642,6 +642,7 @@ struct TripBody: View {
             if let usual = TripExtras.usual(id: d.destination.id) {
                 Text(usual).font(.subheadline).foregroundColor(Color(hex: 0xB8C5D2))
             }
+            if r.mode == .drive {
             HStack(spacing: 8) {
                 Button {
                     guard !findingParking else { return }
@@ -677,6 +678,7 @@ struct TripBody: View {
                     .font(.subheadline.weight(.semibold)).padding(12)
                     .background(RoundedRectangle(cornerRadius: 14).fill(Color(hex: 0x17212D)))
                 }.buttonStyle(.plain)
+            }
             }
         }
     }
