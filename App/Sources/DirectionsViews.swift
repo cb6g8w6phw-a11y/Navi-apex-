@@ -399,10 +399,6 @@ struct TripBody: View {
                     } else if let r = d.route {
                         summary(r, d)
                         if let url = d.destination.shareURL { shareButton(url) }
-                        if d.current.count > 1 {
-                            Text("POZOSTAŁE WARIANTY").font(.system(size: 10, weight: .heavy)).tracking(1).foregroundColor(Color(hex: 0x80DCCB))
-                            alternates(d, picked: r)
-                        }
                         Text("NAWIGACJA").font(.system(size: 10, weight: .heavy)).tracking(1).foregroundColor(Color(hex: 0x80DCCB))
                         StepsList(route: r)
                     } else if d.loading.contains(d.mode) {
@@ -749,35 +745,7 @@ struct TripBody: View {
         return share
     }
 
-    private func alternates(_ d: DirectionsState, picked: Route) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(d.current.enumerated()), id: \.element.id) { i, r in
-                if r.id != picked.id {
-                    Button { model.selectRoute(i) } label: {
-                        HStack {
-                            Image(systemName: "arrow.triangle.branch").foregroundColor(.secondary).frame(width: 22)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("\(Fmt.duration(r.durationSeconds)) · \(Fmt.distance(r.distanceMeters))").font(.subheadline.weight(.medium))
-                                if let s = r.summary { Text("przez \(s)").font(.caption).foregroundColor(.secondary) }
-                                if Self.overlap(r, picked) < 0.4 {
-                                    Text("Inne drogi: omija najbardziej zatłoczoną")
-                                        .font(.caption2.weight(.bold)).foregroundColor(Vela.accentText(scheme))
-                                }
-                            }
-                            Spacer()
-                            let diff = r.durationSeconds - picked.durationSeconds
-                            // Under half a minute apart would round to "+1 min": call it the same.
-                            Text(abs(diff) < 30 ? "Tyle samo" : diff > 0 ? "+\(Fmt.duration(diff))" : "−\(Fmt.duration(-diff))")
-                                .font(.caption).foregroundColor(.secondary)
-                        }
-                        .padding(.vertical, 8)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
-    }
+
 }
 
 struct StepsList: View {
