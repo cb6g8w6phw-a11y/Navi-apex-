@@ -33,7 +33,7 @@ final class KiteAnnotation: NSObject, MKAnnotation {
     /** Which ones can be tapped. */
     var tappable: Bool {
         switch layer {
-        case .result, .mine, .waze, .roadEvent, .fuel, .bubble: return true
+        case .result, .mine, .waze, .roadEvent, .camera, .fuel, .bubble: return true
         default: return false
         }
     }
@@ -1200,10 +1200,16 @@ struct VelaMapView: UIViewRepresentable {
         }
 
         @objc func tapped(_ g: UITapGestureRecognizer) {
-            guard let map = g.view as? MKMapView, model.nav == nil, Date().timeIntervalSince(pinDroppedAt) > 1 else { return }
+            guard let map = g.view as? MKMapView, Date().timeIntervalSince(pinDroppedAt) > 1 else { return }
             let pt = g.location(in: map)
             if let hit = annotation(at: pt, on: map) {
                 openTapped(hit, map: map)
+                return
+            }
+            // During navigation, an empty map tap only dismisses a report card; it must not
+            // interfere with following or the route camera.
+            if model.nav != nil {
+                emptyTap(at: pt, map)
                 return
             }
             // Apple's own places (a shop, a gym) often draw the big marker without delivering
@@ -1238,8 +1244,12 @@ struct VelaMapView: UIViewRepresentable {
 
         /** Turn a tapped pin or a place on the basemap into a route. */
         private func openTapped(_ annotation: MKAnnotation, map: MKMapView) {
-            guard model.nav == nil, Date().timeIntervalSince(pinDroppedAt) > 1 else { return }
+            guard Date().timeIntervalSince(pinDroppedAt) > 1 else { return }
             if annotation is MKUserLocation { return }
+            if model.nav != nil {
+                guard let pin = annotation as? KiteAnnotation,
+                      pin.layer == .waze || pin.layer == .roadEvent || pin.layer == .camera else { return }
+            }
             if model.directions != nil, Date().timeIntervalSince(lastPickAt) < 0.5 { return }
             lastPickAt = Date()
             map.deselectAnnotation(annotation, animated: false)
@@ -1248,9 +1258,27 @@ struct VelaMapView: UIViewRepresentable {
                 case .bubble:
                     if model.directions != nil, !a.routeSelected { model.selectRoute(a.routeIndex) }
                 case .waze:
-                    guard model.directions == nil, let alert = wazeAlerts.first(where: { $0.id == a.id }) else { return }
+                    let live = model.nav?.liveAlerts ?? []
+                    let ids = Set(wazeAlerts.map(\.id))
+                    guard let alert = (wazeAlerts + live.filter { !ids.contains($0.id) }).first(where: { $0.id == a.id }) else { return }
                     UISelectionFeedbackGenerator().selectionChanged()
+                    model.roadInfo = nil
                     model.wazeInfo = alert
+                case .camera:
+                    guard let numeric = Int64(a.id.dropFirst(3)), let camera = cameras[numeric] else { return }
+                    let subtype: String
+                    switch camera.kind {
+                    case .speed: subtype = camera.average ? "AVERAGE_SPEED_CAMERA" : "SPEED_CAMERA"
+                    case .plate: subtype = "PLATE_READER"
+                    case .watch: subtype = "ROAD_MONITORING"
+                    }
+                    var details: [String] = []
+                    if let operatorName = camera.operatorName, !operatorName.isEmpty { details.append("Operator: \(operatorName)") }
+                    if let limit = camera.maxspeedKmh { details.append("Limit: \(Int(limit.rounded())) km/h") }
+                    UISelectionFeedbackGenerator().selectionChanged()
+                    model.roadInfo = nil
+                    model.wazeInfo = WazeAlert(id: a.id, kind: .police, subtype: subtype, location: camera.location,
+                                               reportDescription: details.isEmpty ? nil : details.joined(separator: " · "))
                 case .fuel:
                     let fuel = FuelPrices.shared
                     guard let station = (fuel.stations + fuel.ahead).first(where: { $0.id == a.id }) else { return }
@@ -1259,11 +1287,13 @@ struct VelaMapView: UIViewRepresentable {
                 case .roadEvent:
                     if let mine = ClosureBoard.shared.event(id: a.id) {
                         UISelectionFeedbackGenerator().selectionChanged()
+                        model.wazeInfo = nil
                         model.roadInfo = mine
                         return
                     }
                     guard let event = RoadEvents.shared.events.first(where: { $0.id == a.id }) else { return }
                     UISelectionFeedbackGenerator().selectionChanged()
+                    model.wazeInfo = nil
                     model.roadInfo = event
                 case .mine:
                     guard let place = model.myPlace(a.id) else { return }
@@ -1282,6 +1312,16 @@ struct VelaMapView: UIViewRepresentable {
         }
 
         private func emptyTap(at pt: CGPoint, _ map: MKMapView) {
+            if model.wazeInfo != nil || model.roadInfo != nil {
+                withAnimation(.easeOut(duration: 0.18)) {
+                    model.wazeInfo = nil
+                    model.roadInfo = nil
+                }
+                return
+            }
+            if model.nav != nil {
+                return
+            }
             if let d = model.directions {
                 // Tapping another route's line picks that route.
                 let c = map.convert(pt, toCoordinateFrom: map)

@@ -75,21 +75,15 @@ struct ContentView: View {
                 .inSidePanel(panel)
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
-            if let info = model.wazeInfo, model.nav == nil, model.tab == .map {
+            if let info = model.wazeInfo, model.tab == .map {
                 VStack {
                     WazeInfoCard(alert: info) { withAnimation { model.wazeInfo = nil } }
                         .padding(.leading, stripPad)
-                        .padding(.top, 64)
+                        .padding(.top, model.nav == nil ? 64 : 118)
                         .transition(.move(edge: .top).combined(with: .opacity))
                     Spacer()
                 }
                 .inSidePanel(panel)
-                .task(id: info.id) {
-                    // Out of the way by itself after a while, like a toast.
-                    guard !DemoScript.active else { return }
-                    try? await Task.sleep(nanoseconds: 9_000_000_000)
-                    if model.wazeInfo?.id == info.id { withAnimation { model.wazeInfo = nil } }
-                }
             }
             // Fuel, the tiny music square and weather share the row under the search bar.
             if plainMap && !model.searchActive {
@@ -138,7 +132,7 @@ struct ContentView: View {
                 }
                 .inSidePanel(panel)
             }
-            if let event = model.roadInfo, model.tab == .map, model.nav == nil {
+            if let event = model.roadInfo, model.tab == .map {
                 VStack {
                     VStack(spacing: 8) {
                         RoadEventCard(event: event) { withAnimation { model.roadInfo = nil } }
@@ -152,15 +146,11 @@ struct ContentView: View {
                         }
                     }
                     .padding(.leading, stripPad)
-                    .padding(.top, 64)
+                    .padding(.top, model.nav == nil ? 64 : 118)
                     .transition(.move(edge: .top).combined(with: .opacity))
                     Spacer()
                 }
                 .inSidePanel(panel)
-                .task(id: event.id) {
-                    try? await Task.sleep(nanoseconds: 12_000_000_000)
-                    if model.roadInfo?.id == event.id { withAnimation { model.roadInfo = nil } }
-                }
             }
         }
         .overlay(alignment: .bottom) {

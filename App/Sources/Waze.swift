@@ -23,9 +23,12 @@ public struct WazeAlert: Hashable, Sendable, Identifiable {
     public var reliability: Int
     /** Which way the reporting driver was heading, in degrees, when Waze has it. */
     public var heading: Double?
+    /** Optional comment supplied with the report, when Waze includes one. */
+    public var reportDescription: String?
 
     public init(id: String, kind: Kind, subtype: String = "", location: LatLng, street: String? = nil,
-                reportedAt: Date = Date(), thumbsUp: Int = 0, reliability: Int = 5, heading: Double? = nil) {
+                reportedAt: Date = Date(), thumbsUp: Int = 0, reliability: Int = 5, heading: Double? = nil,
+                reportDescription: String? = nil) {
         self.id = id
         self.kind = kind
         self.subtype = subtype
@@ -35,6 +38,17 @@ public struct WazeAlert: Hashable, Sendable, Identifiable {
         self.thumbsUp = thumbsUp
         self.reliability = reliability
         self.heading = heading
+        self.reportDescription = reportDescription
+    }
+
+    /** Compass direction, when Waze supplies the reporting driver's heading. */
+    public var directionText: String? {
+        guard let heading, heading.isFinite else { return nil }
+        let points = ["Północ", "Północny wschód", "Wschód", "Południowy wschód",
+                      "Południe", "Południowy zachód", "Zachód", "Północny zachód"]
+        let normalized = (heading.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360)
+        let index = Int(((normalized + 22.5).truncatingRemainder(dividingBy: 360)) / 45)
+        return points[index]
     }
 
     /** A short name for the warning card and the voice: "Police", "Pothole", "Car stopped on the road". */
@@ -76,27 +90,38 @@ public struct WazeAlert: Hashable, Sendable, Identifiable {
     /** A short Polish name for the window while driving. */
     public var plTitle: String {
         switch subtype {
-        case "POLICE_HIDING": return "Policja w ukryciu"
-        case "POLICE_WITH_MOBILE_CAMERA", "POLICE_MOBILE_CAMERA": return "Radar z radiowozu"
-        case "POLICE_VISIBLE": return "Policja"
+        case "POLICE_HIDING": return "Ukryty patrol"
+        case "POLICE_WITH_MOBILE_CAMERA", "POLICE_MOBILE_CAMERA": return "Kontrola prędkości z radiowozu"
+        case "POLICE_VISIBLE": return "Widoczny patrol"
+        case "SPEED_CAMERA", "CAMERA", "POLICE_CAMERA", "FIXED_SPEED_CAMERA": return "Fotoradar stacjonarny"
+        case "RED_LIGHT_CAMERA", "TRAFFIC_LIGHT_CAMERA": return "Fotoradar na czerwonym świetle"
+        case "AVERAGE_SPEED_CAMERA", "SECTION_CONTROL", "AVERAGE_SPEED_CONTROL": return "Odcinkowy pomiar prędkości"
+        case "PLATE_READER": return "Czytnik tablic rejestracyjnych"
+        case "ROAD_MONITORING": return "Monitoring drogowy"
         case "ACCIDENT_MAJOR": return "Poważny wypadek"
-        case "ACCIDENT_MINOR": return "Wypadek"
+        case "ACCIDENT_MINOR": return "Kolizja"
+        case "HAZARD_ON_ROAD": return "Zagrożenie na drodze"
         case "HAZARD_ON_ROAD_POT_HOLE": return "Dziura w jezdni"
-        case "HAZARD_ON_ROAD_CAR_STOPPED": return "Auto na jezdni"
-        case "HAZARD_ON_SHOULDER_CAR_STOPPED": return "Auto na poboczu"
+        case "HAZARD_ON_ROAD_CAR_STOPPED": return "Uszkodzony pojazd na drodze"
+        case "HAZARD_ON_SHOULDER_CAR_STOPPED": return "Uszkodzony pojazd na poboczu"
         case "HAZARD_ON_ROAD_ROAD_KILL", "HAZARD_ON_SHOULDER_ANIMALS": return "Zwierzę na drodze"
-        case "HAZARD_ON_ROAD_OBJECT": return "Przedmiot na jezdni"
-        case "HAZARD_ON_ROAD_TRAFFIC_LIGHT_FAULT": return "Światła nie działają"
-        case "HAZARD_ON_ROAD_LANE_CLOSED": return "Pas zamknięty"
+        case "HAZARD_ON_ROAD_OBJECT": return "Przeszkoda na drodze"
+        case "HAZARD_ON_ROAD_TRAFFIC_LIGHT_FAULT": return "Awaria sygnalizacji świetlnej"
+        case "HAZARD_ON_ROAD_LANE_CLOSED": return "Zablokowany pas"
         case "HAZARD_ON_ROAD_OIL": return "Plama na jezdni"
-        case "HAZARD_ON_ROAD_ICE", "HAZARD_WEATHER_FREEZING_RAIN": return "Gołoledź"
+        case "HAZARD_ON_ROAD_ICE", "HAZARD_WEATHER_FREEZING_RAIN": return "Śliska nawierzchnia"
         case "HAZARD_WEATHER_FOG": return "Mgła"
         case "HAZARD_WEATHER_HAIL": return "Grad"
         case "HAZARD_WEATHER_FLOOD", "HAZARD_WEATHER_HEAVY_RAIN": return "Zalana droga"
-        case "HAZARD_WEATHER_HEAVY_SNOW": return "Śnieg"
-        case "JAM_STAND_STILL_TRAFFIC": return "Korek, stoisz"
+        case "HAZARD_WEATHER_HEAVY_SNOW": return "Intensywne opady śniegu"
+        case "HAZARD_ON_SHOULDER_MISSING_SIGN": return "Brak znaku drogowego"
+        case "ROAD_CLOSED_HAZARD": return "Droga zamknięta z powodu zagrożenia"
+        case "ROAD_CLOSED_CONSTRUCTION": return "Zamknięcie z powodu robót drogowych"
+        case "ROAD_CLOSED_EVENT": return "Droga zamknięta z powodu wydarzenia"
+        case "JAM_LIGHT_TRAFFIC": return "Niewielkie spowolnienie"
+        case "JAM_MODERATE_TRAFFIC": return "Spowolnienie"
         case "JAM_HEAVY_TRAFFIC": return "Duży korek"
-        case "JAM_MODERATE_TRAFFIC": return "Wolny ruch"
+        case "JAM_STAND_STILL_TRAFFIC": return "Zator drogowy"
         case "HAZARD_ON_ROAD_CONSTRUCTION": return "Roboty drogowe"
         case "HAZARD_ON_ROAD_EMERGENCY_VEHICLE": return "Pojazd służb"
         default: break
@@ -278,7 +303,7 @@ public enum Waze {
 
     public static func kind(type: String, subtype: String) -> WazeAlert.Kind? {
         switch type {
-        case "POLICE", "POLICEMAN": return .police
+        case "POLICE", "POLICEMAN", "CAMERA", "SPEED_CAMERA", "RED_LIGHT_CAMERA", "AVERAGE_SPEED_CAMERA": return .police
         case "ACCIDENT": return .accident
         case "ROAD_CLOSED": return .closure
         case "JAM": return .jam
@@ -303,11 +328,14 @@ public enum Waze {
             let id = a["uuid"] as? String ?? a["id"] as? String ?? "\(type)\(x),\(y)"
             let ms = (a["pubMillis"] as? NSNumber)?.doubleValue
             let street = (a["street"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            let description = (a["description"] as? String ?? a["reportDescription"] as? String ?? a["comments"] as? String)
+                .flatMap { value in value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : value }
             return WazeAlert(id: id, kind: kind, subtype: sub, location: LatLng(y, x), street: street,
                              reportedAt: ms.map { Date(timeIntervalSince1970: $0 / 1000) } ?? Date(),
                              thumbsUp: (a["nThumbsUp"] as? NSNumber)?.intValue ?? 0,
                              reliability: (a["reliability"] as? NSNumber)?.intValue ?? 5,
-                             heading: (a["magvar"] as? NSNumber)?.doubleValue)
+                             heading: (a["magvar"] as? NSNumber)?.doubleValue,
+                             reportDescription: description)
         }
     }
 

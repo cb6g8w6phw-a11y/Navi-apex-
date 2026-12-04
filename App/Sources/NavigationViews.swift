@@ -781,6 +781,9 @@ struct WazeCard: View {
 extension WazeAlert {
     /** "Reported 12 min ago". */
     var reportedText: String {
+        if ["SPEED_CAMERA", "FIXED_SPEED_CAMERA", "AVERAGE_SPEED_CAMERA", "PLATE_READER", "ROAD_MONITORING"].contains(subtype) {
+            return "stały punkt na mapie"
+        }
         let mins = max(Int(Date().timeIntervalSince(reportedAt) / 60), 0)
         let when = mins < 1 ? "przed chwilą" : mins < 60 ? "\(mins) min temu" : mins < 1440 ? "\(mins / 60) godz. temu" : "\(mins / 1440) dni temu"
         return "zgłoszone \(when)"
@@ -791,41 +794,70 @@ extension WazeAlert {
 struct WazeInfoCard: View {
     let alert: WazeAlert
     let close: () -> Void
-    @Environment(\.colorScheme) private var scheme
+
+    private var tint: Color { Color(uiColor: MapIcons.wazeColor(alert.kind)) }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            WazeBadge(kind: alert.kind, size: 40)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(alert.plTitle).font(.headline)
-                Text([alert.street, alert.reportedText].compactMap { $0 }.joined(separator: " · "))
-                    .font(.subheadline).foregroundColor(.secondary)
+        HStack(alignment: .top, spacing: 11) {
+            WazeBadge(kind: alert.kind, size: 38)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(alert.plTitle)
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundColor(Color(hex: 0xF3F6FA))
+                    .fixedSize(horizontal: false, vertical: true)
+                if let street = alert.street, !street.isEmpty {
+                    Label(street, systemImage: "road.lanes")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundColor(Color(hex: 0xC5D0DC))
+                        .lineLimit(2)
+                }
+                HStack(spacing: 5) {
+                    if let direction = alert.directionText {
+                        Label(direction, systemImage: "location.north.fill")
+                    }
+                    Label(alert.reportedText, systemImage: "clock")
+                }
+                .font(.system(size: 11, weight: .medium))
+                .foregroundColor(Color(hex: 0xAAB8C7))
+                if let note = alert.reportDescription, !note.isEmpty {
+                    Text(note)
+                        .font(.system(size: 12, weight: .regular))
+                        .foregroundColor(Color(hex: 0xD5DFE9))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 HStack(spacing: 10) {
                     if alert.thumbsUp > 0 {
-                        Label("\(alert.thumbsUp) confirmed", systemImage: "hand.thumbsup.fill")
+                        Label("\(alert.thumbsUp) potwierdzeń", systemImage: "hand.thumbsup.fill")
                     }
-                    // Waze's 0-10 trust in the report, as five dots.
                     HStack(spacing: 3) {
                         ForEach(0..<5, id: \.self) { i in
-                            Circle().fill(i < (alert.reliability + 1) / 2 ? Color(uiColor: MapIcons.wazeColor(alert.kind)) : Color.secondary.opacity(0.25))
+                            Circle()
+                                .fill(i < (alert.reliability + 1) / 2 ? tint : Color.white.opacity(0.18))
                                 .frame(width: 6, height: 6)
                         }
                     }
-                    .accessibilityLabel("Reliability \(alert.reliability) out of 10")
-                    Text("via Waze")
+                    .accessibilityLabel("Wiarygodność zgłoszenia")
+                    Text("Waze")
                 }
-                .font(.caption).foregroundColor(.secondary)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundColor(Color(hex: 0xAAB8C7))
             }
             Spacer(minLength: 0)
             Button(action: close) {
-                Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundColor(.secondary)
+                Image(systemName: "xmark")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(Color(hex: 0xD5DFE9))
                     .frame(width: 28, height: 28)
+                    .background(Circle().fill(Color.white.opacity(0.08)))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Close")
+            .accessibilityLabel("Zamknij szczegóły zgłoszenia")
         }
-        .padding(14)
-        .glass(RoundedRectangle(cornerRadius: 18))
+        .padding(13)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(Color(hex: 0x111B27)))
+        .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous).stroke(tint.opacity(0.38), lineWidth: 1))
+        .shadow(color: .black.opacity(0.24), radius: 14, y: 5)
         .padding(.horizontal, 12)
     }
 }

@@ -12,8 +12,9 @@ struct DirectionsOverlay: View {
     private var sheetPeek: CGFloat {
         guard let d = model.directions else { return 150 }
         if d.transit { return 158 }
-        // Handle + mode tabs + one compact selected-route summary.
-        return d.route == nil ? 112 : 126
+        // Keep the map visible while fitting the mode tabs, route choices and Go button.
+        guard d.route != nil else { return 170 }
+        return 126 + CGFloat(min(max(d.current.count, 1), 3)) * 63
     }
 
     /// The zone this pin or this line still has to enter. Hidden once you're already inside.
@@ -143,39 +144,41 @@ struct EndpointsCard: View {
 /** The part of the trip sheet always in view: compact routes, a small Go, then how you travel. */
 struct TripHeader: View {
     @ObservedObject var model: AppModel
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         if let d = model.directions {
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 7) {
                 ModeTabs(model: model, state: d)
                     .padding(.horizontal, 16)
                 if !d.transit, let route = d.route {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(route.summary.map { "Przez \($0)" } ?? "Wybrana trasa")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(Color(hex: 0xE7EDF4))
-                            .lineLimit(1)
-                        Text("\(Fmt.shortDuration(route.durationSeconds)) · \(Fmt.distance(route.distanceMeters)) · \(trafficLabel(route))")
-                            .font(.system(size: 10, weight: .medium).monospacedDigit())
+                    VStack(alignment: .leading, spacing: 7) {
+                        Text("PORÓWNAJ TRASY")
+                            .font(.system(size: 10, weight: .heavy))
+                            .tracking(1)
                             .foregroundColor(Color(hex: 0xAAB8C7))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.82)
+                        RouteChips(model: model, state: d, picked: route)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 18)
-                    .padding(.bottom, 7)
+                    .padding(.horizontal, 13)
+
+                    if !d.reversed {
+                        Button { model.startNavigation() } label: {
+                            HStack(spacing: 9) {
+                                Image(systemName: "location.north.fill")
+                                Text("Rozpocznij nawigację").font(.system(size: 15, weight: .bold))
+                                Spacer()
+                                Image(systemName: "arrow.right")
+                            }
+                            .foregroundColor(Color(hex: 0x071A1B))
+                            .padding(.horizontal, 15)
+                            .frame(height: 44)
+                            .background(RoundedRectangle(cornerRadius: 14).fill(Color(hex: 0x75D9C7)))
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.horizontal, 13)
+                    }
                 }
             }
-        }
-    }
-
-    private func trafficLabel(_ route: Route) -> String {
-        guard route.mode == .drive, route.trafficSeconds != nil else { return "Trasa wybrana" }
-        switch route.delayLevel {
-        case 2: return "Korek"
-        case 1: return "Wolniejszy ruch"
-        default: return "Płynny ruch"
+            .padding(.bottom, 7)
         }
     }
 }
@@ -590,36 +593,11 @@ struct TripBody: View {
                 if r.mode == .bike || r.mode == .walk {
                     routeWeatherBanner
                 }
-                if !d.reversed {
-                    Button { model.startNavigation() } label: {
-                        HStack(spacing: 9) {
-                            Image(systemName: "location.north.fill")
-                            Text("Rozpocznij nawigację").font(.system(size: 16, weight: .bold))
-                            Spacer()
-                            Image(systemName: "arrow.right")
-                        }
-                        .foregroundColor(Color(hex: 0x071A1B)).padding(.horizontal, 15).frame(height: r.mode == .bike ? 46 : 50)
-                        .background(RoundedRectangle(cornerRadius: 16).fill(Color(hex: 0x75D9C7)))
-                    }
-                    .buttonStyle(.plain)
-                }
             }
             .padding(r.mode == .bike ? 11 : 14)
             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(hex: 0x1A2634))
                 .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).stroke(Color.white.opacity(0.055), lineWidth: 1)))
 
-            if d.current.count > 1 {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("PORÓWNAJ TRASY")
-                        .font(.system(size: 10, weight: .heavy))
-                        .tracking(1)
-                        .foregroundColor(Color(hex: 0xAAB8C7))
-                    RouteChips(model: model, state: d, picked: r)
-                }
-                .padding(14)
-                .background(RoundedRectangle(cornerRadius: 19, style: .continuous).fill(Color(hex: 0x1A2634))
-                    .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).stroke(Color.white.opacity(0.055), lineWidth: 1)))
-            }
             if r.mode == .drive, r.trafficSeconds != nil {
                 Label(r.delayLevel == 0 ? "Ruch bez większych opóźnień" : "\(Fmt.duration(max(0, r.durationSeconds - r.typicalSeconds))) dodatkowo względem zwykłego przejazdu", systemImage: "car.2.fill")
                     .font(.system(size: 13, weight: .semibold)).foregroundColor(delayColor(r))

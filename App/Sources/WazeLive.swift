@@ -417,6 +417,7 @@ public actor WazeLive {
         let seconds = report.first { $0.number == 4 }?.value ?? 0
         let address = report.first { $0.number == 8 }?.bytes.flatMap(ProtoReader.fields) ?? []
         let street = address.first { $0.number == 2 }?.string.flatMap { $0.isEmpty ? nil : $0 }
+        let description = report.compactMap(\.string).first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         let heading = info.first { $0.number == 6 }.map { Double(Int32(truncatingIfNeeded: $0.value)) }
         let numeric = f.first { $0.number == 1 }?.value ?? 0
         let id = f.first { $0.number == 6 }?.string.flatMap { $0.isEmpty ? nil : $0 } ?? "rt\(numeric)"
