@@ -83,6 +83,14 @@ struct NavigationOverlay: View {
                     topAlerts
                     InstructionBanner(nav: nav)
                         .fixedSize(horizontal: false, vertical: true)
+                    if model.settings.weatherOn, !nav.arrived {
+                        HStack {
+                            Spacer(minLength: 0)
+                            WeatherMiniBadge()
+                        }
+                        .padding(.trailing, 4)
+                        .transition(.opacity)
+                    }
                     if let f = fuelCorner {
                         FuelAheadChip(ahead: f) { withAnimation { nav.dismissFuel() } }
                     }
@@ -135,6 +143,7 @@ struct NavigationOverlay: View {
                     if showRiskChip, let risk = nav.policeRisk { PoliceRiskChip(score: risk) }
                     SpeedBadge(mps: nav.speedMps, limitKmh: nav.speedLimitKmh)
                 }
+                .padding(.bottom, 34)
                 Spacer(minLength: 8)
                 if nav.following, !nav.arrived, !chipShowing, let road = nav.currentRoad {
                     Text(road)
@@ -814,9 +823,12 @@ struct WazeInfoCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                 directionBadge(directionMatch)
                 if let distanceMeters {
-                    Label("Za \\(Fmt.distance(distanceMeters))", systemImage: "location.north.circle.fill")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundColor(Color(hex: 0x80DCCB))
+                    HStack(spacing: 5) {
+                        Image(systemName: "location.north.circle.fill")
+                        Text("za " + String(format: "%.1f km", distanceMeters / 1_000))
+                    }
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(Color(hex: 0x80DCCB))
                 }
                 if let street = alert.street, !street.isEmpty {
                     Label(street, systemImage: "road.lanes")

@@ -308,9 +308,12 @@ struct RoadEventCard: View {
                     .foregroundColor(event.color)
                 let directionColor = directionMatch == true ? Color(hex: 0x16A34A) : Color(hex: 0x64748B)
                 if let distanceMeters {
-                    Label("Za \\(Fmt.distance(distanceMeters))", systemImage: "location.north.circle.fill")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundColor(Color(hex: 0x80DCCB))
+                    HStack(spacing: 5) {
+                        Image(systemName: "location.north.circle.fill")
+                        Text("za " + String(format: "%.1f km", distanceMeters / 1_000))
+                    }
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(Color(hex: 0x80DCCB))
                 }
                 Label(directionMatch == true ? "Na Twojej trasie · Twój kierunek" : directionMatch == false ? "Kierunek przeciwny" : "Kierunek niepotwierdzony",
                       systemImage: directionMatch == true ? "checkmark.circle.fill" : "arrow.left.arrow.right")

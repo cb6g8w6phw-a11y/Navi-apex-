@@ -114,9 +114,6 @@ struct ContentView: View {
                 }
                 .inSidePanel(panel)
                 .animation(.easeOut(duration: 0.2), value: columnMode)
-                .task(id: weatherSpot) {
-                    if settings.weatherOn, let p = model.userLatLng { await WeatherNow.shared.refresh(lat: p.lat, lng: p.lng) }
-                }
             }
             if let st = model.fuelInfo, model.tab == .map, model.nav == nil {
                 VStack {
@@ -171,6 +168,11 @@ struct ContentView: View {
                 .onAppear { screen = g.size }
                 .onChange(of: g.size) { screen = $0 }
         })
+        .task(id: weatherSpot) {
+            if settings.weatherOn, let p = model.userLatLng {
+                await WeatherNow.shared.refresh(lat: p.lat, lng: p.lng)
+            }
+        }
         .environment(\.sidePanel, panel)
         .onAppear { model.sideInset = panel }
         .onChange(of: panel) { model.sideInset = $0 }

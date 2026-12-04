@@ -170,6 +170,32 @@ struct WeatherBall: View {
     }
 }
 
+/** Compact weather pill used in the upper-right map area in preview and live navigation. */
+struct WeatherMiniBadge: View {
+    @ObservedObject private var weather = WeatherNow.shared
+
+    var body: some View {
+        if let reading = weather.reading {
+            HStack(spacing: 7) {
+                Image(systemName: WeatherNow.symbol(reading))
+                    .symbolRenderingMode(.multicolor)
+                    .font(.system(size: 17, weight: .semibold))
+                Text("\\(Int(reading.temperature.rounded()))°")
+                    .font(.system(size: 13, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundColor(Color(hex: 0xF3F6FA))
+            }
+            .padding(.horizontal, 11)
+            .frame(height: 36)
+            .background(Capsule().fill(Color(hex: 0x111B27).opacity(0.96)))
+            .overlay(Capsule().stroke(Color.white.opacity(0.10), lineWidth: 1))
+            .shadow(color: .black.opacity(0.18), radius: 7, y: 2)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Pogoda, \\(Int(reading.temperature.rounded())) stopni")
+        }
+    }
+}
+
 // MARK: Rain radar (Deutscher Wetterdienst)
 
 /** The DWD's rain radar, asked for as map tiles from their open WMS server. Covers Germany and its surroundings. */
