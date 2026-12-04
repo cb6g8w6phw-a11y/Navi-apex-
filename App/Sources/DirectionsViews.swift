@@ -607,7 +607,7 @@ struct TripBody: View {
             if r.mode == .drive {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("ZGŁOSZENIA I SYTUACJA NA DRODZE").font(.system(size: 10, weight: .heavy)).tracking(0.8).foregroundColor(Color(hex: 0x80DCCB))
-                    RouteWazeSummary(route: r)
+                    RouteWazeSummary(route: r, model: model)
                 }
                 .padding(14).background(RoundedRectangle(cornerRadius: 18).fill(Color(hex: 0x17212D)))
                 fuelCard(r)

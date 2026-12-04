@@ -863,60 +863,289 @@ struct WazeInfoCard: View {
 }
 
 /**
- * Before starting a drive: what Waze drivers have reported along this route right now, like
- * "2 police · 1 crash". Quiet when Waze is off or didn't answer.
+ * Reports projected onto the selected route. Waze reports are filtered to 40 m and
+ * direction-matched; fixed cameras and Autobahn events are projected onto the same polyline.
  */
-struct RouteWazeSummary: View {
-    let route: Route
-    @ObservedObject private var settings = AppSettings.shared
-    @State private var counts: [(WazeAlert.Kind, Int)]?
-    /** For the build's screenshots, since Waze turns away the build's computers. */
-    static var demo: [(WazeAlert.Kind, Int)]?
-
-    var body: some View {
-        // A VStack, not a Group: an empty Group has nothing to hang .task on, so it would never ask.
-        VStack(alignment: .leading, spacing: 0) {
-            if let counts {
-                if counts.isEmpty {
-                    Label(L.t("Brak zamknięć na tej trasie", "Keine Sperrungen auf der Route", "No road closures on this route"), systemImage: "checkmark.shield.fill")
-                        .font(.system(size: 16, weight: .semibold)).foregroundColor(Vela.open)
-                } else {
-                    WrapLayout(spacing: 8, lineSpacing: 8) {
-                        ForEach(counts, id: \.0) { item in
-                            let tint = Color(uiColor: MapIcons.wazeColor(item.0))
-                            HStack(spacing: 6) {
-                                WazeBadge(kind: item.0, size: 24)
-                                Text("\(item.1) \(Self.label(item.0, item.1))").font(.system(size: 16, weight: .bold))
-                            }
-                            .padding(.leading, 6).padding(.trailing, 12)
-                            .frame(height: 38)
-                            .background(Capsule().fill(tint.opacity(0.18)))
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
-                }
+private struct RouteReport: Identifiable {
+    enum Category: String, CaseIterable {
+        case police, camera, roadworks, accident, hazard, jam, closure, weather
+        var title: String {
+            switch self {
+            case .police: return "Policja"
+            case .camera: return "Fotoradary"
+            case .roadworks: return "Roboty drogowe"
+            case .accident: return "Wypadki"
+            case .hazard: return "Zagrożenia"
+            case .jam: return "Korki"
+            case .closure: return "Zamknięcia"
+            case .weather: return "Pogoda"
             }
         }
-        .task(id: route.id) {
-            if let demo = Self.demo { counts = demo; return }
-            guard settings.wazeOn, route.mode == .drive else { counts = nil; return }
-            counts = nil
-            guard let found = await Waze.alongRoute(route.polyline) else { return }
-            let on = Waze.project(found, on: route.polyline).map(\.alert).filter { settings.shows($0) }
-            let grouped = Dictionary(grouping: on, by: \.kind)
-            counts = WazeAlert.Kind.allCases.compactMap { k in grouped[k].map { (k, $0.count) } }
+        var icon: String {
+            switch self {
+            case .police: return "shield.lefthalf.filled"
+            case .camera: return "camera.metering.center.weighted"
+            case .roadworks: return "wrench.and.screwdriver.fill"
+            case .accident: return "car.side.front.open.fill"
+            case .hazard: return "exclamationmark.triangle.fill"
+            case .jam: return "car.2.fill"
+            case .closure: return "nosign"
+            case .weather: return "cloud.fog.fill"
+            }
+        }
+        var tint: Color {
+            switch self {
+            case .police: return Color(hex: 0x398CE5)
+            case .camera: return Color(hex: 0x45B9E8)
+            case .roadworks: return Color(hex: 0xE88B24)
+            case .accident: return Color(hex: 0xE05252)
+            case .hazard: return Color(hex: 0xE5A33B)
+            case .jam: return Color(hex: 0xD94B45)
+            case .closure: return Color(hex: 0xC83F42)
+            case .weather: return Color(hex: 0x28A69A)
+            }
         }
     }
 
-    static func label(_ k: WazeAlert.Kind, _ n: Int) -> String {
-        switch k {
-        case .police: return "police"
-        case .accident: return n == 1 ? "crash" : "crashes"
-        case .hazard: return n == 1 ? "hazard" : "hazards"
-        case .weather: return "weather"
-        case .roadworks: return "roadworks"
-        case .closure: return n == 1 ? "closure" : "closures"
-        case .jam: return n == 1 ? "jam" : "jams"
+    let id: String
+    let category: Category
+    let title: String
+    let road: String
+    let along: Double
+    let location: LatLng
+    let alert: WazeAlert?
+    let roadEvent: RoadEvent?
+
+    var distanceText: String {
+        if along < 1_000 { return "za \(Int(along.rounded())) m" }
+        return "za " + String(format: "%.1f km", along / 1_000).replacingOccurrences(of: ".", with: ",")
+    }
+}
+
+struct RouteWazeSummary: View {
+    let route: Route
+    let model: AppModel
+    @ObservedObject private var settings = AppSettings.shared
+    @State private var reports: [RouteReport]?
+    @State private var expanded = false
+    @State private var wazeUnavailable = false
+
+    private var grouped: [(RouteReport.Category, Int)] {
+        let groups = Dictionary(grouping: reports ?? [], by: \.category)
+        return RouteReport.Category.allCases.compactMap { category in
+            groups[category].map { (category, $0.count) }
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let reports {
+                if reports.isEmpty {
+                    Label("Brak zamknięć i zgłoszeń na tej trasie", systemImage: "checkmark.shield.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(Vela.open)
+                } else {
+                    WrapLayout(spacing: 7, lineSpacing: 7) {
+                        ForEach(grouped, id: \.0) { item in
+                            HStack(spacing: 5) {
+                                Image(systemName: item.0.icon)
+                                    .font(.system(size: 11, weight: .bold))
+                                Text("\(item.1)× \(item.0.title)")
+                                    .font(.system(size: 12, weight: .bold))
+                                    .lineLimit(1)
+                            }
+                            .foregroundColor(item.0.tint)
+                            .padding(.horizontal, 9)
+                            .frame(height: 30)
+                            .background(Capsule().fill(item.0.tint.opacity(0.14)))
+                            .overlay(Capsule().stroke(item.0.tint.opacity(0.22), lineWidth: 1))
+                        }
+                    }
+
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(expanded ? "Ukryj listę zgłoszeń" : "Pokaż zgłoszenia · \(reports.count)")
+                                .font(.system(size: 12, weight: .semibold))
+                            Spacer()
+                            Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                                .font(.system(size: 10, weight: .bold))
+                        }
+                        .foregroundColor(Color(hex: 0xAFC0D0))
+                        .padding(.top, 1)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+
+                    if expanded {
+                        VStack(spacing: 5) {
+                            ForEach(reports) { report in
+                                Button { open(report) } label: {
+                                    HStack(spacing: 9) {
+                                        Image(systemName: report.category.icon)
+                                            .font(.system(size: 14, weight: .bold))
+                                            .foregroundColor(report.category.tint)
+                                            .frame(width: 27, height: 27)
+                                            .background(Circle().fill(report.category.tint.opacity(0.14)))
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(report.title)
+                                                .font(.system(size: 12, weight: .semibold))
+                                                .foregroundColor(Color(hex: 0xF0F4F8))
+                                                .lineLimit(1)
+                                            Text(report.road.isEmpty ? "Droga" : report.road)
+                                                .font(.system(size: 10, weight: .medium))
+                                                .foregroundColor(Color(hex: 0x9EADBC))
+                                                .lineLimit(1)
+                                        }
+                                        Spacer(minLength: 4)
+                                        Text(report.distanceText)
+                                            .font(.system(size: 11, weight: .bold).monospacedDigit())
+                                            .foregroundColor(report.category.tint)
+                                            .fixedSize()
+                                        Image(systemName: "chevron.right")
+                                            .font(.system(size: 9, weight: .bold))
+                                            .foregroundColor(Color(hex: 0x718294))
+                                    }
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 7)
+                                    .background(RoundedRectangle(cornerRadius: 11).fill(Color(hex: 0x202D3A)))
+                                    .contentShape(RoundedRectangle(cornerRadius: 11))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+                }
+            } else {
+                HStack(spacing: 8) {
+                    ProgressView().tint(Color(hex: 0x75D9C7))
+                    Text("Sprawdzam zgłoszenia na trasie…")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundColor(Color(hex: 0xAFC0D0))
+                }
+            }
+            if wazeUnavailable, reports?.isEmpty == true {
+                Text("Nie udało się pobrać aktualnych zgłoszeń Waze.")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundColor(Color(hex: 0x8797A8))
+            }
+        }
+        .task(id: route.id) { await loadReports() }
+    }
+
+    @MainActor
+    private func loadReports() async {
+        reports = nil
+        expanded = false
+        wazeUnavailable = false
+        guard route.mode == .drive, route.polyline.count >= 2 else { reports = []; return }
+
+        var found: [RouteReport] = []
+        if settings.wazeOn {
+            if let alerts = await Waze.alongRoute(route.polyline) {
+                for hit in Waze.project(alerts, on: route.polyline, maxOffset: 40) where settings.shows(hit.alert) {
+                    let alert = hit.alert
+                    let category: RouteReport.Category
+                    if alert.kind == .police {
+                        let sub = alert.subtype.uppercased()
+                        category = (sub.contains("CAMERA") || sub.contains("SPEED") || sub.contains("SECTION_CONTROL")) ? .camera : .police
+                    } else {
+                        switch alert.kind {
+                        case .accident: category = .accident
+                        case .hazard: category = .hazard
+                        case .weather: category = .weather
+                        case .roadworks: category = .roadworks
+                        case .closure: category = .closure
+                        case .jam: category = .jam
+                        case .police: category = .police
+                        }
+                    }
+                    found.append(RouteReport(id: "waze:\(alert.id)", category: category, title: alert.plTitle,
+                                             road: alert.street ?? "", along: hit.along, location: alert.location,
+                                             alert: alert, roadEvent: nil))
+                }
+            } else {
+                wazeUnavailable = true
+            }
+        }
+
+        // Fixed speed and plate cameras use a narrow route query, then the same exact 40 m projection.
+        if settings.speedCameras || settings.plateCameras {
+            if let cameras = await Overpass.cameras(along: route.polyline, radius: 40,
+                                                    speed: settings.speedCameras, plate: settings.plateCameras) {
+                let cumulative = Geo.cumulative(route.polyline)
+                for camera in cameras {
+                    let hit = Geo.project(camera.location, on: route.polyline, cumulative: cumulative)
+                    guard hit.offset <= 40 else { continue }
+                    let subtype: String
+                    let title: String
+                    switch camera.kind {
+                    case .speed:
+                        subtype = camera.average ? "AVERAGE_SPEED_CAMERA" : "SPEED_CAMERA"
+                        title = camera.average ? "Odcinkowy pomiar prędkości" : "Fotoradar stacjonarny"
+                    case .plate:
+                        subtype = "PLATE_READER"
+                        title = "Czytnik tablic rejestracyjnych"
+                    case .watch:
+                        subtype = "ROAD_MONITORING"
+                        title = "Monitoring drogowy"
+                    }
+                    var note: [String] = []
+                    if let operatorName = camera.operatorName { note.append(operatorName) }
+                    if let limit = camera.maxspeedKmh { note.append("Limit \(Int(limit.rounded())) km/h") }
+                    let alert = WazeAlert(id: "camera:\(camera.id)", kind: .police, subtype: subtype,
+                                          location: camera.location, reportDescription: note.isEmpty ? nil : note.joined(separator: " · "))
+                    found.append(RouteReport(id: "camera:\(camera.id)", category: .camera, title: title,
+                                             road: "", along: hit.along, location: camera.location,
+                                             alert: alert, roadEvent: nil))
+                }
+            }
+        }
+
+        // Autobahn and Apex user reports are also measured against this exact selected route.
+        let cumulative = Geo.cumulative(route.polyline)
+        let roadEvents = RoadEvents.shared.events + ClosureBoard.shared.asEvents(for: route.mode)
+        var seenRoads = Set<String>()
+        for event in roadEvents where seenRoads.insert(event.id).inserted {
+            let candidates = [event.location] + event.line
+            let hit = candidates.map { Geo.project($0, on: route.polyline, cumulative: cumulative) }
+                .min { $0.offset < $1.offset }
+            guard let hit, hit.offset <= 40 else { continue }
+            let category: RouteReport.Category
+            switch event.kind {
+            case .roadworks: category = .roadworks
+            case .closure: category = .closure
+            case .warning: category = (event.delayMinutes ?? 0) > 0 ? .jam : .hazard
+            }
+            found.append(RouteReport(id: "road:\(event.id)", category: category,
+                                     title: event.kindName, road: event.road,
+                                     along: hit.along, location: event.location,
+                                     alert: nil, roadEvent: event))
+        }
+
+        // One marker can arrive from both Waze and OSM. Avoid counting the same fixed camera twice.
+        var unique: [RouteReport] = []
+        for item in found.sorted(by: { $0.along < $1.along }) {
+            if item.category == .camera,
+               unique.contains(where: { $0.category == .camera && $0.location.distance(to: item.location) < 35 }) {
+                continue
+            }
+            unique.append(item)
+        }
+        reports = unique.sorted { $0.along < $1.along }
+    }
+
+    private func open(_ report: RouteReport) {
+        UISelectionFeedbackGenerator().selectionChanged()
+        model.frame([report.location], bottomFraction: 0.32, top: 150)
+        if let alert = report.alert {
+            model.roadInfo = nil
+            model.wazeInfo = alert
+        } else if let event = report.roadEvent {
+            model.wazeInfo = nil
+            model.roadInfo = event
         }
     }
 }
