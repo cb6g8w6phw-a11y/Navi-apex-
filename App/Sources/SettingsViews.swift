@@ -123,7 +123,7 @@ struct SettingsView: View {
                                 switchOn: $settings.fuelOn) { FuelSettingsView(settings: settings) }
                     }
                     settingsGroup {
-                        menuRow("Mapa i wyświetlanie", detail: "Motyw, jednostki, parking",
+                        menuRow("Mapa i wyświetlanie", detail: "Jednostki, parking, pogoda",
                                 icon: "circle.lefthalf.filled", color: 0x334155, grouped: true) { mapPage }
                         groupLine
                         menuRow("Muzyka", detail: "Apple Music, Spotify i własne linki",

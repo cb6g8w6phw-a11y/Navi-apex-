@@ -1125,7 +1125,7 @@ struct StopPicker: View {
     }
 }
 
-/** The sheet itself is glass, with no colour painted behind it. */
+/** Solid dark backdrop for the stop picker sheet. */
 private struct StopSheetBackdrop: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 16.4, *) {
@@ -1137,29 +1137,17 @@ private struct StopSheetBackdrop: ViewModifier {
 }
 
 private struct StopSheetGlass: View {
-    var body: some View {
-        if #available(iOS 26.0, *) {
-            Rectangle().fill(.clear).glassEffect(.regular, in: Rectangle())
-        } else {
-            Rectangle().fill(.ultraThinMaterial)
-        }
-    }
+    var body: some View { Rectangle().fill(Vela.sheet(.dark)) }
 }
 
-/** One stop row, glass only, not a tinted card. */
+/** Solid navy row matching the rest of the app. */
 private struct StopGlassRow: View {
     var body: some View {
-        if #available(iOS 26.0, *) {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(.clear)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .padding(.vertical, 3)
-                .padding(.horizontal, 2)
-        } else {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(.ultraThinMaterial)
-                .padding(.vertical, 3)
-                .padding(.horizontal, 2)
-        }
+        RoundedRectangle(cornerRadius: 18, style: .continuous)
+            .fill(Vela.surface(.dark))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .stroke(Color.white.opacity(0.07), lineWidth: 1))
+            .padding(.vertical, 3)
+            .padding(.horizontal, 2)
     }
 }
