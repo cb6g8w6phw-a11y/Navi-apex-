@@ -1029,7 +1029,8 @@ final class Navigator: ObservableObject {
         let to = destination.location, hw = avoidHighways, tolls = avoidTolls, via = stops.map(\.location)
         Task {
             let r = await Directions.routes(from: from, to: to, mode: .drive, avoidHighways: hw, avoidTolls: tolls,
-                                            useGoogle: !AppSettings.shared.noGoogle, via: via, heading: heading)
+                                            useGoogle: !AppSettings.shared.noGoogle, via: via, heading: heading,
+                                            alternatives: true)
             self.detourLoading = false
             guard !self.stopped, self.route.id == routeID, let now = self.progress else { return }
             let usable = r.routes.filter { $0.polyline.count >= 2 }
@@ -1038,7 +1039,7 @@ final class Navigator: ObservableObject {
                 ?? usable.filter { now.remainingSeconds - $0.durationSeconds >= 180 }.min(by: { $0.durationSeconds < $1.durationSeconds })
             guard let best else { return }
             let extra = best.durationSeconds - now.remainingSeconds
-            if extra > 8 * 60 { return }
+            guard extra <= -300 else { return }
             self.detourOffer = DetourOffer(route: best, extraSeconds: extra, eventID: id)
             let minutes = Int((abs(extra) / 60).rounded())
             let cost = extra <= -60 ? "oszczędza \(minutes) minut" : extra >= 60 ? "dokłada \(minutes) minut" : "zajmuje mniej więcej tyle samo"
@@ -1071,7 +1072,7 @@ final class Navigator: ObservableObject {
         Task {
             let r = await Directions.routes(from: from, to: to, mode: mode, avoidHighways: hw, avoidTolls: tolls,
                                             useGoogle: !AppSettings.shared.noGoogle, via: self.stops.map(\.location),
-                                            heading: heading)
+                                            heading: heading, alternatives: true)
             self.detourLoading = false
             guard !self.stopped, self.route.id == id, let now = self.progress else { return }
             let clear = r.routes.filter { alt in
@@ -1079,6 +1080,7 @@ final class Navigator: ObservableObject {
             }
             guard let best = clear.min(by: { $0.durationSeconds < $1.durationSeconds }) else { return }
             let extra = best.durationSeconds - now.remainingSeconds
+            guard extra <= -300 else { return }
             self.detourOffer = DetourOffer(route: best, extraSeconds: extra, eventID: ev.id)
             let minutes = Int((abs(extra) / 60).rounded())
             let cost = extra >= 60 ? "dokłada \(minutes) minut" : extra <= -60 ? "oszczędza \(minutes) minut" : "zajmuje mniej więcej tyle samo"
@@ -1177,7 +1179,8 @@ final class Navigator: ObservableObject {
         let heading = Self.heading(loc), id = route.id, planned = p.remainingSeconds / trafficScale
         let to = destination.location, hw = avoidHighways, tolls = avoidTolls, via = stops.map(\.location)
         Task {
-            let r = await Directions.routes(from: from, to: to, mode: .drive, avoidHighways: hw, avoidTolls: tolls, via: via, heading: heading)
+            let r = await Directions.routes(from: from, to: to, mode: .drive, avoidHighways: hw, avoidTolls: tolls,
+                                            via: via, heading: heading, alternatives: true)
             let routes = ClosureBoard.prefer(r.routes, mode: .drive)
             self.trafficLoading = false
             guard let fresh = routes.first, self.route.id == id, !self.rerouting, let now = self.progress,
@@ -1186,7 +1189,7 @@ final class Navigator: ObservableObject {
             let saving = current - fresh.durationSeconds
             // The same way, more or less: just a better arrival time.
             let sameWay = abs(fresh.distanceMeters - now.remainingMeters) < max(300, now.remainingMeters * 0.03)
-            if !sameWay, saving > max(180, current * 0.08) {
+            if !sameWay, saving >= 300 {
                 let id = "traffic-live"
                 guard !self.detourTried.contains(id) else { return }
                 self.detourTried.insert(id)

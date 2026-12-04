@@ -273,14 +273,28 @@ struct NavigationOverlay: View {
                     title: label, detail: "pozycja z czujników")
                 .accessibilityLabel("Sygnał GPS niedokładny. Prowadzenie z czujników telefonu.")
         }
-        if let offer = nav.detourOffer {
+        if let offer = nav.detourOffer, offer.extraSeconds <= -300 {
             let minutes = Int((abs(offer.extraSeconds) / 60).rounded())
-            let saved = offer.extraSeconds <= -60 ? "oszczędza \(minutes) min"
-                : offer.extraSeconds >= 60 ? "+\(minutes) min" : "tyle samo"
-            TopPing(icon: "arrow.triangle.branch", tint: Color(hex: 0x16A34A),
-                    title: "Korek · zrób objazd", detail: saved)
-                .onTapGesture { withAnimation { nav.acceptDetour() } }
-                .transition(.move(edge: .top).combined(with: .opacity))
+            Button {
+                withAnimation { nav.acceptDetour() }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.triangle.branch")
+                        .font(.system(size: 11, weight: .bold))
+                    Text("Szybszy objazd")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text("−\(minutes) min")
+                        .font(.system(size: 11, weight: .heavy).monospacedDigit())
+                }
+                .foregroundColor(Color(hex: 0xB9F5D0))
+                .padding(.horizontal, 10)
+                .frame(height: 29)
+                .background(Capsule().fill(Color(hex: 0x123126).opacity(0.94)))
+                .overlay(Capsule().stroke(Color(hex: 0x3B9C70).opacity(0.55), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .transition(.move(edge: .top).combined(with: .opacity))
         }
         if let cam = nav.cameraAhead {
             let title = cam.kind == .speed ? "Fotoradar" : "Kamera tablic"
@@ -963,6 +977,12 @@ private struct RouteReport: Identifiable {
         return text.contains("broken_vehicle") || text.contains("broken vehicle") ||
                text.contains("uszkodzony pojazd") || text.contains("wypad")
     }
+
+    var isSpeedCamera: Bool {
+        guard category == .camera else { return false }
+        let subtype = alert?.subtype.uppercased() ?? ""
+        return subtype.contains("SPEED") || subtype.contains("SECTION_CONTROL") || subtype == "CAMERA"
+    }
 }
 
 struct RouteWazeSummary: View {
@@ -991,10 +1011,17 @@ struct RouteWazeSummary: View {
         }
     }
 
-    private var grouped: [(RouteReport.Category, Int)] {
-        let groups = Dictionary(grouping: reports ?? [], by: \.category)
-        return RouteReport.Category.allCases.compactMap { category in
-            groups[category].map { (category, $0.count) }
+    /// The compact counter and expanded list share this exact filtered collection.
+    private var visibleReports: [RouteReport] {
+        (reports ?? []).filter { $0.isSpeedCamera || $0.isCritical }
+    }
+
+    private var grouped: [(String, Int)] {
+        let items = visibleReports
+        let hazards = items.filter { $0.isCritical }.count
+        let cameras = items.filter { $0.isSpeedCamera }.count
+        return [("Zagrożenia", hazards), ("Fotoradar", cameras)].compactMap {
+            $0.1 > 0 ? ($0.0, $0.1) : nil
         }
     }
 
@@ -1005,24 +1032,24 @@ struct RouteWazeSummary: View {
                 withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() }
             } label: {
                 HStack(spacing: 8) {
-                    Image(systemName: reports == nil ? "arrow.triangle.2.circlepath" : (reports?.isEmpty == true ? "checkmark.shield.fill" : "exclamationmark.triangle.fill"))
+                    Image(systemName: reports == nil ? "arrow.triangle.2.circlepath" : (visibleReports.isEmpty ? "checkmark.shield.fill" : "exclamationmark.triangle.fill"))
                         .font(.system(size: 13, weight: .bold))
-                        .foregroundColor(reports?.isEmpty == true ? Vela.open : Color(hex: 0x80DCCB))
-                    if let reports {
-                        if reports.isEmpty {
-                            Text(wazeUnavailable ? "Nie udało się sprawdzić źródeł zgłoszeń" : "Brak zgłoszeń i utrudnień na trasie")
+                        .foregroundColor(visibleReports.isEmpty ? Vela.open : Color(hex: 0x80DCCB))
+                    if reports != nil {
+                        if visibleReports.isEmpty {
+                            Text(wazeUnavailable ? "Nie udało się sprawdzić zagrożeń i fotoradarów" : "Brak zagrożeń i fotoradarów na trasie")
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundColor(Color(hex: 0xD5DFE9))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
                         } else {
-                            Text(grouped.map { "\($0.1)× \($0.0.title)" }.joined(separator: "  ·  "))
+                            Text(grouped.map { "\($0.1)× \($0.0)" }.joined(separator: "  ·  "))
                                 .font(.system(size: 11, weight: .bold))
                                 .foregroundColor(Color(hex: 0xF0F4F8))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.72)
                             Spacer(minLength: 2)
-                            Text("\(reports.count)")
+                            Text("\(visibleReports.count)")
                                 .font(.system(size: 11, weight: .heavy).monospacedDigit())
                                 .foregroundColor(Color(hex: 0x80DCCB))
                         }
@@ -1031,7 +1058,7 @@ struct RouteWazeSummary: View {
                             .font(.system(size: 11, weight: .medium))
                             .foregroundColor(Color(hex: 0xAFC0D0))
                     }
-                    if reports?.isEmpty == false {
+                    if !visibleReports.isEmpty {
                         Image(systemName: expanded ? "chevron.up" : "chevron.down")
                             .font(.system(size: 9, weight: .bold))
                             .foregroundColor(Color(hex: 0xAFC0D0))
@@ -1044,11 +1071,11 @@ struct RouteWazeSummary: View {
                 .contentShape(RoundedRectangle(cornerRadius: 11))
             }
             .buttonStyle(.plain)
-            .disabled(reports?.isEmpty != false)
+             .disabled(visibleReports.isEmpty)
 
-            if expanded, let reports, !reports.isEmpty {
+            if expanded, reports != nil, !visibleReports.isEmpty {
                 VStack(spacing: 5) {
-                    ForEach(reports) { report in
+                    ForEach(visibleReports) { report in
                         Button { open(report) } label: {
                             HStack(spacing: 9) {
                                 if report.isCritical {
@@ -1100,8 +1127,8 @@ struct RouteWazeSummary: View {
     @MainActor
     private func loadReports() async {
         reports = nil
-        // Keep the compact distance list visible immediately below the route counters.
-        expanded = true
+        // Start collapsed; the driver opens the focused hazard/camera list only when needed.
+        expanded = false
         wazeUnavailable = false
         guard route.mode == .drive, route.polyline.count >= 2 else { reports = []; return }
 
