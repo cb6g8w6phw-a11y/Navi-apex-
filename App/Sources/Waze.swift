@@ -348,40 +348,17 @@ public enum Waze {
         let cumulative = Geo.cumulative(line)
         var out: [(alert: WazeAlert, along: Double)] = []
 
-        // Project heading-bearing reports onto a segment that points in the same direction.
-        // A global nearest-point projection can otherwise snap a report to a nearby return lane
-        // or to a parallel section of a looping route.
+        // Keep reports close to the selected route unless their own heading clearly
+        // points against the local A-to-B direction. Missing or ambiguous headings
+        // are not evidence of an opposing carriageway.
         for alert in alerts {
-            var best: (along: Double, offset: Double)?
-            if let heading = alert.heading, alert.kind != .closure {
-                for i in 0..<(line.count - 1) {
-                    let a = line[i], b = line[i + 1]
-                    let scaleX = cos(alert.location.lat * .pi / 180) * 111_320.0
-                    let ax = (a.lng - alert.location.lng) * scaleX
-                    let ay = (a.lat - alert.location.lat) * 110_540.0
-                    let bx = (b.lng - alert.location.lng) * scaleX
-                    let by = (b.lat - alert.location.lat) * 110_540.0
-                    let dx = bx - ax, dy = by - ay
-                    let lengthSquared = dx * dx + dy * dy
-                    let t = lengthSquared > 0 ? min(max(-(ax * dx + ay * dy) / lengthSquared, 0), 1) : 0
-                    let x = ax + t * dx, y = ay + t * dy
-                    let offset = (x * x + y * y).squareRoot()
-                    guard offset <= maxOffset else { continue }
-                    let bearing = Geo.bearing(a, b)
-                    let difference = abs((heading - bearing + 540).truncatingRemainder(dividingBy: 360) - 180)
-                    // Tight 55° tolerance; reports from the opposite carriageway are discarded.
-                    guard difference <= 55 else { continue }
-                    let along = cumulative[i] + t * (cumulative[i + 1] - cumulative[i])
-                    if best == nil || offset < best!.offset { best = (along, offset) }
-                }
-            } else {
-                let projected = Geo.project(alert.location, on: line, cumulative: cumulative)
-                // Without a heading we can only use a narrower corridor; closures have no
-                // meaningful travel direction and remain attached to the selected route.
-                let limit = alert.kind == .closure ? maxOffset : min(maxOffset, 25)
-                if projected.offset <= limit { best = (projected.along, projected.offset) }
+            let projected = Geo.project(alert.location, on: line, cumulative: cumulative)
+            guard projected.offset <= maxOffset else { continue }
+            if alert.kind != .closure,
+               RouteDirection.matches(heading: alert.heading, at: alert.location, on: line, maxOffset: maxOffset) == false {
+                continue
             }
-            if let best { out.append((alert, best.along)) }
+            out.append((alert, projected.along))
         }
         return out.sorted { $0.along < $1.along }
     }
@@ -400,6 +377,8 @@ public enum RouteDirection {
         let after = Geo.point(along: line, meters: min(cumulative.last ?? projected.along, projected.along + 25), cumulative: cumulative)
         let routeHeading = Geo.bearing(before, after)
         let difference = abs((heading - routeHeading + 540).truncatingRemainder(dividingBy: 360) - 180)
-        return difference <= 55
+        if difference <= 60 { return true }
+        if difference >= 120 { return false }
+        return nil
     }
 }

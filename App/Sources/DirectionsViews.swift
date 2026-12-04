@@ -395,11 +395,15 @@ struct RouteChips: View {
                             }
                         }
                         Spacer(minLength: 4)
-                        if !selected {
+                        VStack(alignment: .trailing, spacing: 1) {
                             Text(Fmt.shortDuration(route.durationSeconds))
                                 .font(.system(size: 15, weight: .bold, design: .rounded).monospacedDigit())
                                 .foregroundColor(.white)
-                        } else {
+                            Text(Fmt.distance(route.distanceMeters))
+                                .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                                .foregroundColor(Color(hex: 0xAAB8C7))
+                        }
+                        if selected {
                             Text("AKTUALNA")
                                 .font(.system(size: 9, weight: .heavy))
                                 .tracking(0.6)
@@ -603,42 +607,8 @@ struct TripBody: View {
 
     private func summary(_ r: Route, _ d: DirectionsState) -> some View {
         VStack(alignment: .leading, spacing: r.mode == .bike ? 8 : 10) {
-            VStack(alignment: .leading, spacing: r.mode == .bike ? 9 : 11) {
-                HStack {
-                    Label(r.durationSeconds <= (d.current.map(\.durationSeconds).min() ?? r.durationSeconds) + 30 ? "NAJLEPSZA TRASA" : "WYBRANA TRASA", systemImage: "checkmark.seal.fill")
-                        .font(.system(size: 10, weight: .heavy)).tracking(1).foregroundColor(Color(hex: 0x80DCCB))
-                    Spacer()
-                    if r.mode == .drive, r.trafficSeconds != nil {
-                        Text(r.delayLevel == 0 ? "Płynny ruch" : r.delayLevel == 1 ? "Większy ruch" : "Korek")
-                            .font(.system(size: 10, weight: .bold)).foregroundColor(delayColor(r))
-                            .padding(.horizontal, 9).padding(.vertical, 6).background(Capsule().fill(delayColor(r).opacity(0.14)))
-                    }
-                }
-                HStack(alignment: .lastTextBaseline, spacing: 7) {
-                    Text(Fmt.shortDuration(r.durationSeconds)).font(.system(size: r.mode == .bike ? 38 : 41, weight: .bold, design: .rounded).monospacedDigit()).tracking(-1.4)
-                    Text("do celu").font(.system(size: 14, weight: .medium)).foregroundColor(Color(hex: 0xAAB8C7))
-                }
-                Text(r.summary.map { "Przez \($0)" } ?? "Najlepszy wariant przejazdu")
-                    .font(.system(size: 14, weight: .semibold)).foregroundColor(Color(hex: 0xD5DFE9)).lineLimit(1)
-                HStack(spacing: 0) {
-                    metric("point.topleft.down.to.point.bottomright.curvepath", Fmt.distance(r.distanceMeters), "Dystans")
-                    Spacer()
-                    metric("flag.checkered", Fmt.arrival(r.durationSeconds), "Przyjazd")
-                }
-                .padding(r.mode == .bike ? 10 : 12).background(RoundedRectangle(cornerRadius: 15).fill(Color(hex: 0x243241)))
-                if r.mode == .bike || r.mode == .walk {
-                    routeWeatherBanner
-                }
-            }
-            .padding(r.mode == .bike ? 11 : 14)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(hex: 0x1A2634))
-                .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).stroke(Color.white.opacity(0.055), lineWidth: 1)))
-
-            if r.mode == .drive, r.trafficSeconds != nil {
-                Label(r.delayLevel == 0 ? "Ruch bez większych opóźnień" : "\(Fmt.duration(max(0, r.durationSeconds - r.typicalSeconds))) dodatkowo względem zwykłego przejazdu", systemImage: "car.2.fill")
-                    .font(.system(size: 13, weight: .semibold)).foregroundColor(delayColor(r))
-                    .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 16).fill(Color(hex: 0x17212D)))
+            if r.mode == .bike || r.mode == .walk {
+                routeWeatherBanner
             }
             if r.mode == .drive {
                 fuelCard(r)

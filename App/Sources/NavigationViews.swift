@@ -930,7 +930,6 @@ private struct RouteReport: Identifiable {
     let roadEvent: RoadEvent?
 
     var distanceText: String {
-        if along < 1_000 { return "za \(Int(along.rounded())) m" }
         return "za " + String(format: "%.1f km", along / 1_000).replacingOccurrences(of: ".", with: ",")
     }
 }
@@ -1049,14 +1048,14 @@ struct RouteWazeSummary: View {
     @MainActor
     private func loadReports() async {
         reports = nil
-        expanded = false
+        expanded = true
         wazeUnavailable = false
         guard route.mode == .drive, route.polyline.count >= 2 else { reports = []; return }
 
         var found: [RouteReport] = []
         if settings.wazeOn {
             if let alerts = await Waze.alongRoute(route.polyline) {
-                for hit in Waze.project(alerts, on: route.polyline, maxOffset: 35) where settings.shows(hit.alert) {
+                for hit in Waze.project(alerts, on: route.polyline, maxOffset: 40) where settings.shows(hit.alert) {
                     let alert = hit.alert
                     let category: RouteReport.Category
                     if alert.kind == .police {
@@ -1084,12 +1083,12 @@ struct RouteWazeSummary: View {
 
         // Fixed speed and plate cameras use a narrow route query, then the same exact 40 m projection.
         if settings.speedCameras || settings.plateCameras {
-            if let cameras = await Overpass.cameras(along: route.polyline, radius: 30,
+            if let cameras = await Overpass.cameras(along: route.polyline, radius: 45,
                                                     speed: settings.speedCameras, plate: settings.plateCameras) {
                 let cumulative = Geo.cumulative(route.polyline)
                 for camera in cameras {
                     let hit = Geo.project(camera.location, on: route.polyline, cumulative: cumulative)
-                    guard hit.offset <= 25 else { continue }
+                    guard hit.offset <= 40 else { continue }
                     let subtype: String
                     let title: String
                     switch camera.kind {
@@ -1127,7 +1126,7 @@ struct RouteWazeSummary: View {
             let candidates = [event.location] + event.line
             let hit = candidates.map { Geo.project($0, on: route.polyline, cumulative: cumulative) }
                 .min { $0.offset < $1.offset }
-            guard let hit, hit.offset <= 30 else { continue }
+            guard let hit, hit.offset <= 40 else { continue }
             let category: RouteReport.Category
             switch event.kind {
             case .roadworks: category = .roadworks
