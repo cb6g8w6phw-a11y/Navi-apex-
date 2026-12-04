@@ -50,54 +50,24 @@ struct KiteType: ViewModifier {
     }
 }
 
-/** A settings-style list on Kite's own ground: each row its own pane of Liquid Glass, like the menu's cards. */
+/** Consistent solid dark list surfaces used throughout settings and subpages. */
 struct KiteList: ViewModifier {
     @Environment(\.colorScheme) private var scheme
     func body(content: Content) -> some View {
-        content
-            .scrollContentBackground(.hidden)
-            .background(PageBackdrop())
-            .environment(\.defaultMinListRowHeight, 56)
-            .listRowSeparator(.hidden)
-            .listRowBackground(GlassListRow())
-            .tint(Vela.accentText(scheme))
+        content.scrollContentBackground(.hidden).background(PageBackdrop())
+            .environment(\.defaultMinListRowHeight, 56).listRowSeparator(.hidden)
+            .listRowBackground(GlassListRow()).tint(Vela.accentText(scheme))
     }
 }
-
-/** One settings row as its own small glass card, so the pages match the menu's Liquid Glass look. */
 struct GlassListRow: View {
-    @Environment(\.colorScheme) private var scheme
     var body: some View {
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .fill(.ultraThinMaterial)
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Vela.surface(scheme).opacity(scheme == .dark ? 0.55 : 0.70)))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(Color.white.opacity(scheme == .dark ? 0.10 : 0.55), lineWidth: 1))
+        RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Vela.surface(.dark))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.06), lineWidth: 1))
             .padding(.vertical, 2.5)
     }
 }
-
-/**
- * Behind the pages of the dock (Saved, Settings): the ground colour with two soft glows, so the
- * glass cards floating on them have some light to catch instead of sitting on a flat slab.
- */
 struct PageBackdrop: View {
-    @Environment(\.colorScheme) private var scheme
-    @ObservedObject private var settings = AppSettings.shared
-
-    var body: some View {
-        ZStack {
-            Vela.ground(scheme)
-            if settings.theme != .black {
-                RadialGradient(colors: [Vela.accent(scheme).opacity(scheme == .dark ? 0.22 : 0.16), .clear],
-                               center: .topLeading, startRadius: 16, endRadius: 470)
-                RadialGradient(colors: [Vela.routeBlue.opacity(scheme == .dark ? 0.16 : 0.10), .clear],
-                               center: .bottomTrailing, startRadius: 8, endRadius: 430)
-            }
-        }
-        .ignoresSafeArea()
-    }
+    var body: some View { Vela.ground(.dark).ignoresSafeArea() }
 }
 
 extension View {
@@ -325,137 +295,40 @@ func maneuverSymbol(_ t: ManeuverType) -> String {
  * Either way a sheen runs along the top, the way a real pane catches the light.
  */
 /** (Named KiteGlass so it doesn't clash with SwiftUI's own Glass type on iOS 26.) */
+/** Solid, low-glare surfaces for map controls and cards. */
 struct KiteGlass<S: Shape>: ViewModifier {
     let shape: S
     var tint: Color? = nil
     var interactive = false
-    @Environment(\.colorScheme) private var scheme
-    /** Watching the settings so a change of theme or glass repaints at once. */
-    @ObservedObject private var settings = AppSettings.shared
-
-    private var matte: Bool { settings.glassStyle == .matte || settings.theme == .black }
-
     func body(content: Content) -> some View {
-        if matte {
-            content.background(matteBackground)
-        } else if #available(iOS 26.0, *) {
-            content
-                .glassEffect(glassStyle, in: shape)
-                .overlay(lightWash)
-        } else {
-            content.background(frosted)
-        }
-    }
-
-    /** The light a pane of glass throws back: a soft glow at the top and a bright rim that fades away downwards. */
-    private func sheen(glow: Double, rim: Double) -> some View {
-        ZStack {
-            shape.fill(
-                LinearGradient(colors: [Color.white.opacity(glow), Color.white.opacity(0)],
-                               startPoint: .top, endPoint: .center)
-            )
-            shape.stroke(
-                LinearGradient(colors: [Color.white.opacity(rim), Color.white.opacity(rim * 0.15)],
-                               startPoint: .top, endPoint: .bottom),
-                lineWidth: 1
-            )
-        }
-    }
-
-    /** Light Liquid Glass: a pale ombre, white into mint, so the pane stays bright and readable. */
-    @ViewBuilder private var lightWash: some View {
-        if scheme == .light {
-            shape.fill(
-                LinearGradient(colors: [Color(hex: 0xFFFFFF).opacity(0.62),
-                                         Color(hex: 0xDDF6F1).opacity(0.38),
-                                         Color(hex: 0xF4F0FF).opacity(0.16)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
-            )
-            .allowsHitTesting(false)
-        }
-    }
-
-    /** Before iOS 26: the map blurred behind the pane, a sheen on top and a soft shadow beneath. */
-    private var frosted: some View {
-        shape.fill(.ultraThinMaterial)
-            .overlay(scheme == .light
-                     ? AnyView(lightWash)
-                     : AnyView(shape.fill(Vela.surface(scheme).opacity(0.80))))
-            .overlay(sheen(glow: scheme == .dark ? 0.09 : 0.55, rim: scheme == .dark ? 0.16 : 0.8))
-            .shadow(color: .black.opacity(scheme == .dark ? 0.45 : 0.12), radius: 14, y: 6)
-    }
-
-    /** Matte: a calm frosted pane with no shine. In the Black theme it is smoked black glass. */
-    @ViewBuilder private var matteBackground: some View {
-        if settings.theme == .black {
-            shape.fill(.ultraThinMaterial)
-                .overlay(shape.fill(Color.black.opacity(0.68)))
-                .overlay(sheen(glow: 0.05, rim: 0.14))
-                .shadow(color: .black.opacity(0.55), radius: 12, y: 4)
-        } else {
-            shape.fill(.regularMaterial)
-                .overlay(shape.fill(Vela.surface(scheme).opacity(0.58)))
-                .overlay(sheen(glow: scheme == .dark ? 0.06 : 0.34, rim: scheme == .dark ? 0.12 : 0.55))
-                .shadow(color: .black.opacity(scheme == .dark ? 0.45 : 0.14), radius: 12, y: 5)
-        }
-    }
-
-    @available(iOS 26.0, *)
-    private var glassStyle: Glass {
-        var g = Glass.regular
-        if let tint { g = g.tint(tint) }
-        if interactive { g = g.interactive() }
-        return g
+        content.background(shape.fill(Vela.surface(.dark))
+            .overlay(shape.stroke(Color.white.opacity(0.09), lineWidth: 1))
+            .shadow(color: .black.opacity(0.30), radius: 12, y: 5))
     }
 }
-
 extension View {
     func glass<S: Shape>(_ shape: S) -> some View { modifier(KiteGlass(shape: shape)) }
-    /** Glass that lights up under your finger, for buttons. */
     func glassButton<S: Shape>(_ shape: S, tint: Color? = nil) -> some View {
         modifier(KiteGlass(shape: shape, tint: tint, interactive: true))
     }
-    /** A card on a page rather than over the map (Saved, Settings): frosted, with a bright top edge. */
     func glassCard(_ radius: CGFloat = 24) -> some View { modifier(GlassCard(radius: radius)) }
 }
-
-/** The card look of the dock's pages: frosted with a sheen along the top and a soft shadow. */
 struct GlassCard: ViewModifier {
     var radius: CGFloat = 24
-    @Environment(\.colorScheme) private var scheme
-    @ObservedObject private var settings = AppSettings.shared
-
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: radius, style: .continuous) }
-
     func body(content: Content) -> some View {
-        content.background(
-            shape.fill(.ultraThinMaterial)
-                .overlay(shape.fill(Vela.surface(scheme).opacity(scheme == .dark ? 0.62 : 0.76)))
-                .overlay(shape.fill(
-                    LinearGradient(colors: [Color.white.opacity(scheme == .dark ? 0.07 : 0.45), .clear],
-                                   startPoint: .top, endPoint: .center)
-                ))
-                .overlay(shape.stroke(Color.white.opacity(scheme == .dark ? 0.10 : 0.60), lineWidth: 1))
-                .shadow(color: .black.opacity(scheme == .dark ? 0.38 : 0.08), radius: 16, y: 8)
-        )
+        content.background(shape.fill(Vela.surface(.dark))
+            .overlay(shape.stroke(Color.white.opacity(0.07), lineWidth: 1))
+            .shadow(color: .black.opacity(0.24), radius: 14, y: 6))
     }
 }
-
-/** A round pane inside a glass bar (the mic, the clear cross): glass on glass, without a second blur. */
 struct GlassCircle: View {
-    @Environment(\.colorScheme) private var scheme
-
     var body: some View {
-        Circle()
-            .fill(Vela.chip(scheme).opacity(scheme == .dark ? 0.55 : 0.75))
-            .overlay(Circle().stroke(Color.white.opacity(scheme == .dark ? 0.14 : 0.60), lineWidth: 1))
+        Circle().fill(Vela.chip(.dark))
+            .overlay(Circle().stroke(Color.white.opacity(0.09), lineWidth: 1))
     }
 }
 
-/**
- * A small coloured badge with a white symbol in it (Saved's rows, Settings' menu), lit from the top
- * with a thin white rim and a shadow of its own colour, so the icons read at a glance.
- */
 struct IconBadge: View {
     let icon: String
     var color: Color

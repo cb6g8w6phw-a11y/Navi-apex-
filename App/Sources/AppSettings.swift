@@ -16,13 +16,6 @@ enum ThemeMode: String, CaseIterable, Identifiable {
     }
 }
 
-/** How the buttons and cards floating over the map look: Apple's shiny Liquid Glass, or calm matte frosted glass. */
-enum GlassStyle: String, CaseIterable, Identifiable {
-    case liquid, matte
-    var id: String { rawValue }
-    var label: String { self == .liquid ? "Liquid Glass" : "Matowe szkło" }
-}
-
 enum UnitsMode: String, CaseIterable, Identifiable {
     case auto, metric, imperial, yards
     var id: String { rawValue }
@@ -45,7 +38,6 @@ final class AppSettings: ObservableObject {
         didSet { d.set(hapticLevel.rawValue, forKey: "hapticLevel") }
     }
     @Published var theme: ThemeMode { didSet { d.set(theme.rawValue, forKey: "theme") } }
-    @Published var glassStyle: GlassStyle { didSet { d.set(glassStyle.rawValue, forKey: "glassStyle") } }
     @Published var units: UnitsMode { didSet { d.set(units.rawValue, forKey: "units") } }
     @Published var voice: Bool { didSet { d.set(voice, forKey: "voice") } }
     /// pl, de or en. Drives the spoken maneuvers and the lock-screen words.
@@ -151,8 +143,9 @@ final class AppSettings: ObservableObject {
     var mayEnterUmwelt: Bool { carFuel == "electric" || greenSticker }
 
     private init() {
-        theme = ThemeMode(rawValue: d.string(forKey: "theme") ?? "") ?? .system
-        glassStyle = GlassStyle(rawValue: d.string(forKey: "glassStyle") ?? "") ?? .liquid
+        theme = .dark
+        d.set(ThemeMode.dark.rawValue, forKey: "theme")
+        d.removeObject(forKey: "glassStyle")
         units = UnitsMode(rawValue: d.string(forKey: "units") ?? "") ?? .auto
         voice = d.object(forKey: "voice") as? Bool ?? true
         language = d.string(forKey: "appLanguage") ?? "pl"
@@ -267,13 +260,7 @@ final class AppSettings: ObservableObject {
         if gone.contains(musicActive) { musicActive = "apple" }
     }
 
-    var colorScheme: ColorScheme? {
-        switch theme {
-        case .system: return nil
-        case .light: return .light
-        case .dark, .black: return .dark
-        }
-    }
+    var colorScheme: ColorScheme? { .dark }
 
     /** Whether reports of this kind are wanted at all. */
     /** Waze belongs to Google, so "Use Apex without Google" turns it off too. */

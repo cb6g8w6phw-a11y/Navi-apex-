@@ -199,31 +199,13 @@ struct SheetTopKey: PreferenceKey {
 }
 
 
-/** The sheet's background: Liquid Glass on iOS 26 and later, matte glass if chosen (or in the Black theme), Kite's frosted look before that. */
+/** Opaque dark sheet surface: consistent on collapsed and expanded states. */
 private struct SheetGlass<S: Shape>: ViewModifier {
     let shape: S
     let scheme: ColorScheme
-    @ObservedObject private var settings = AppSettings.shared
-
-    private var matte: Bool { settings.glassStyle == .matte || settings.theme == .black }
-
     func body(content: Content) -> some View {
-        if matte {
-            content.background(
-                shape.fill(.ultraThinMaterial)
-                    .overlay(shape.fill(settings.theme == .black ? Color.black.opacity(0.58) : Vela.sheet(scheme).opacity(0.56)))
-                    .overlay(shape.stroke(Color.white.opacity(scheme == .dark ? 0.10 : 0.45), lineWidth: 0.75))
-                    .shadow(color: .black.opacity(0.3), radius: 14, y: -2)
-            )
-        } else if #available(iOS 26.0, *) {
-            content.glassEffect(.regular, in: shape)
-        } else {
-            content.background(
-                shape.fill(.ultraThinMaterial)
-                    .overlay(shape.fill(Vela.sheet(scheme).opacity(0.60)))
-                    .overlay(shape.stroke(Color.white.opacity(scheme == .dark ? 0.12 : 0.5), lineWidth: 0.75))
-                    .shadow(color: .black.opacity(0.25), radius: 14, y: -2)
-            )
-        }
+        content.background(shape.fill(Vela.sheet(.dark))
+            .overlay(shape.stroke(Color.white.opacity(0.09), lineWidth: 0.8))
+            .shadow(color: .black.opacity(0.34), radius: 14, y: -3))
     }
 }

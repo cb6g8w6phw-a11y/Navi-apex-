@@ -389,23 +389,13 @@ struct SettingsView: View {
     private var mapPage: some View {
         Form {
             Section {
-                Picker("Motyw mapy", selection: $settings.theme) {
-                    Text("Jasny").tag(ThemeMode.light)
-                    Text("Auto").tag(ThemeMode.system)
-                    Text("Ciemny").tag(ThemeMode.dark)
-                    Text("Czarny").tag(ThemeMode.black)
-                }
-                .pickerStyle(.segmented)
-                Picker(selection: $settings.glassStyle) {
-                    ForEach(GlassStyle.allCases) { Text($0.label).tag($0) }
-                } label: { SettingLabel("Szkło", icon: "rectangle.on.rectangle", color: 0x6366F1) }
                 Picker(selection: $settings.units) {
                     ForEach(UnitsMode.allCases) { Text($0.label).tag($0) }
                 } label: { SettingLabel("Jednostki odległości", icon: "ruler.fill", color: 0x0891B2) }
                 Toggle(isOn: $settings.parkingButton) { SettingLabel("Przycisk parkowania na mapie", icon: "parkingsign", color: 0x2563EB) }
                 Toggle(isOn: $settings.weatherOn) { SettingLabel("Pogoda na mapie", icon: "cloud.sun.fill", color: 0x0EA5E9) }
             } footer: {
-                Text("Czarny motyw używa czystej czerni i zawsze matowego szkła. Przejście do lub z motywu Czarny wraca do pierwszej strony ustawień. Odznaka pogody pyta Open-Meteo, z pozycją zaokrągloną do ok. 10 km.")
+                Text("Jednolity ciemny motyw z miętowym akcentem. Odznaka pogody pyta Open-Meteo, z pozycją zaokrągloną do ok. 10 km.")
             }
         }
         .kiteList()
