@@ -1108,8 +1108,11 @@ struct RouteWazeSummary: View {
                     if let limit = camera.maxspeedKmh { note.append("Limit \(Int(limit.rounded())) km/h") }
                     let alert = WazeAlert(id: "camera:\(camera.id)", kind: .police, subtype: subtype,
                                           location: camera.location, reportDescription: note.isEmpty ? nil : note.joined(separator: " · "))
+                    let roadName = route.maneuvers.min {
+                        abs($0.alongMeters - hit.along) < abs($1.alongMeters - hit.along)
+                    }?.road ?? ""
                     found.append(RouteReport(id: "camera:\(camera.id)", category: .camera, title: title,
-                                             road: "", along: hit.along, location: camera.location,
+                                             road: roadName, along: hit.along, location: camera.location,
                                              alert: alert, roadEvent: nil))
                 }
             }
