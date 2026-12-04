@@ -930,7 +930,7 @@ private struct RouteReport: Identifiable {
     let roadEvent: RoadEvent?
 
     var distanceText: String {
-        return "za " + String(format: "%.1f km", along / 1_000).replacingOccurrences(of: ".", with: ",")
+        return "za " + String(format: "%.1f km", along / 1_000)
     }
 }
 
@@ -1119,10 +1119,9 @@ struct RouteWazeSummary: View {
         let roadEvents = RoadEvents.shared.events + ClosureBoard.shared.asEvents(for: route.mode)
         var seenRoads = Set<String>()
         for event in roadEvents where seenRoads.insert(event.id).inserted {
-            if event.line.count >= 2 {
-                let eventHeading = Geo.bearing(event.line.first!, event.line.last!)
-                if RouteDirection.matches(heading: eventHeading, at: event.location, on: route.polyline) == false { continue }
-            }
+            // Event geometry is a road segment, not a travel-direction signal; its
+            // endpoint order is arbitrary. Keep it unless the source supplies explicit
+            // directional metadata elsewhere.
             let candidates = [event.location] + event.line
             let hit = candidates.map { Geo.project($0, on: route.polyline, cumulative: cumulative) }
                 .min { $0.offset < $1.offset }
