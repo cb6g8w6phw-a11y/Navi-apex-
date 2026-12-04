@@ -909,7 +909,7 @@ struct VelaMapView: UIViewRepresentable {
                 let best = pool.map(\.durationSeconds).min() ?? 0
                 func quicker(_ r: Route) -> Bool { r.durationSeconds <= best + 45 }
                 for r in alts {
-                    let paint = quicker(r) ? UIColor(hex: 0x16A34A) : UIColor(hex: 0xF87171)
+                    let paint = quicker(r) ? UIColor(hex: 0x67E8F9) : UIColor(hex: 0xF87171)
                     bake(r.polyline, LineStyle(color: UIColor.black, width: 8, alpha: 0.28, relative: 0.85))
                     bake(r.polyline, LineStyle(color: paint, width: 5, alpha: 0.9, relative: 0.5))
                 }

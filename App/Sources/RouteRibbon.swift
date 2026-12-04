@@ -76,32 +76,77 @@ final class RouteRibbonRenderer: MKOverlayRenderer {
         let total = ribbon.total
         guard total > 1 else { return }
 
-        // Casing, then the full colour, then grey only behind the car. The colour runs to the pin.
-        let casing = ribbon.good ? UIColor(hex: 0x14532D) : UIColor(hex: 0x7F1D1D)
-        let fill = ribbon.good ? UIColor(hex: 0x22C55E) : UIColor(hex: 0xF87171)
-        stroke(ribbon, 0, total, casing, 16, 1, zoomScale, context)
-        stroke(ribbon, 0, total, fill, 9, 1, zoomScale, context)
-        if ribbon.traveled > 40 {
-            stroke(ribbon, 0, max(0, ribbon.traveled - 70), UIColor(hex: 0x64748B), 9, 0.9, zoomScale, context)
+        // A consistent cyan route, with a restrained dark casing and soft glow for night maps.
+        let cyan = UIColor(hex: 0x45DDF2)
+        stroke(ribbon, 0, total, UIColor(hex: 0x062B3A), 17, 0.96, zoomScale, context)
+        context.saveGState()
+        context.setShadow(offset: .zero, blur: 5.5 / zoomScale, color: cyan.withAlphaComponent(0.52).cgColor)
+        stroke(ribbon, 0, total, cyan, 10, 0.98, zoomScale, context)
+        context.restoreGState()
+
+        // Sample the single route by distance. Small overlapping round strokes create a
+        // continuous colour ramp instead of hard-edged traffic overlays.
+        let step = 10.0
+        var start = 0.0
+        while start < total {
+            let end = min(total, start + step)
+            let middle = (start + end) * 0.5
+            let color = trafficColor(at: middle, spans: ribbon.spans, base: cyan)
+            stroke(ribbon, max(0, start - 3), min(total, end + 3), color, 9.2, 1, zoomScale, context)
+            start = end
         }
 
-        let colors: [Int: UIColor] = [1: UIColor(hex: 0xF59E0B), 2: UIColor(hex: 0xEF4444), 3: UIColor(hex: 0xB91C1C)]
-        for s in ribbon.spans {
-            let a = max(s.a, ribbon.traveled)
-            let b = min(s.b, total)
-            guard b > a + 8 else { continue }
-            stroke(ribbon, a, b, colors[s.level] ?? .orange, 12, 0.95, zoomScale, context)
-            guard ribbon.live else { continue }
-            // A bright band walks the jam: the start, the end and how slow it is, not a flat red bar.
-            let len = b - a
-            let band = min(max(80, len * 0.28), len)
-            let travel = (len - band) * ribbon.phase
-            let speed = s.level >= 3 ? 0.55 : (s.level == 2 ? 0.8 : 1)
-            let start = a + travel * speed
-            stroke(ribbon, start, min(b, start + band), UIColor.white, 5, 0.9, zoomScale, context)
+        // Keep the moving white traffic pulse, but let the underlying traffic colour remain smooth.
+        if ribbon.live {
+            for s in ribbon.spans {
+                let a = max(s.a, ribbon.traveled)
+                let b = min(s.b, total)
+                guard b > a + 8 else { continue }
+                let len = b - a
+                let band = min(max(80, len * 0.28), len)
+                let travel = (len - band) * ribbon.phase
+                let speed = s.level >= 3 ? 0.55 : (s.level == 2 ? 0.8 : 1)
+                let pulseStart = a + travel * speed
+                stroke(ribbon, pulseStart, min(b, pulseStart + band), UIColor.white, 4.5, 0.82, zoomScale, context)
+            }
         }
 
         drawChevrons(ribbon, zoomScale: zoomScale, in: mapRect, context: context)
+    }
+
+    private func trafficColor(at meters: Double, spans: [(a: Double, b: Double, level: Int)], base: UIColor) -> UIColor {
+        let amber = UIColor(hex: 0xFFB547)
+        let red = UIColor(hex: 0xFF514D)
+        let deepRed = UIColor(hex: 0xE52B36)
+        var result = base
+        for span in spans {
+            let length = max(0, span.b - span.a)
+            guard length > 0 else { continue }
+            let fade = min(42.0, max(10.0, length * 0.32))
+            let entering = smoothstep((meters - (span.a - fade)) / (2 * fade))
+            let leaving = 1 - smoothstep((meters - (span.b - fade)) / (2 * fade))
+            let amount = min(entering, leaving)
+            guard amount > 0.001 else { continue }
+            let target = span.level >= 3 ? deepRed : (span.level == 2 ? red : amber)
+            result = mix(result, target, amount)
+        }
+        return result
+    }
+
+    private func smoothstep(_ value: Double) -> CGFloat {
+        let x = CGFloat(min(max(value, 0), 1))
+        return x * x * (3 - 2 * x)
+    }
+
+    private func mix(_ first: UIColor, _ second: UIColor, _ amount: CGFloat) -> UIColor {
+        var r1: CGFloat = 0, g1: CGFloat = 0, b1: CGFloat = 0, a1: CGFloat = 0
+        var r2: CGFloat = 0, g2: CGFloat = 0, b2: CGFloat = 0, a2: CGFloat = 0
+        first.getRed(&r1, green: &g1, blue: &b1, alpha: &a1)
+        second.getRed(&r2, green: &g2, blue: &b2, alpha: &a2)
+        return UIColor(red: r1 + (r2 - r1) * amount,
+                       green: g1 + (g2 - g1) * amount,
+                       blue: b1 + (b2 - b1) * amount,
+                       alpha: a1 + (a2 - a1) * amount)
     }
 
     private func stroke(_ ribbon: RouteRibbon, _ a: Double, _ b: Double, _ color: UIColor, _ width: CGFloat, _ alpha: CGFloat, _ zoom: MKZoomScale, _ context: CGContext) {
