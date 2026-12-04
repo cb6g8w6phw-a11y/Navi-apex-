@@ -384,12 +384,12 @@ struct RouteChips: View {
                             .foregroundColor(selected ? Color(hex: 0x80DCCB) : Color(hex: 0xAAB8C7))
                             .frame(width: 23)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(selected ? "Wybrana trasa" : (route.summary.map { "Przez \\($0)" } ?? "Alternatywna trasa"))
+                            Text(selected ? "Wybrana trasa" : (route.summary.map { "Przez \($0)" } ?? "Alternatywna trasa"))
                                 .font(.system(size: 12, weight: .bold))
                                 .foregroundColor(Color(hex: 0xF0F4F8))
                                 .lineLimit(1)
                             if !selected {
-                                Text(delta == 0 ? "Podobny czas" : delta > 0 ? "+\\(Fmt.shortDuration(delta))" : "\\(Fmt.shortDuration(-delta)) szybciej")
+                                Text(delta == 0 ? "Podobny czas" : delta > 0 ? "+\(Fmt.shortDuration(delta))" : "\(Fmt.shortDuration(-delta)) szybciej")
                                     .font(.system(size: 10, weight: .medium))
                                     .foregroundColor(Color(hex: 0xAAB8C7))
                             }

@@ -955,13 +955,13 @@ struct RouteWazeSummary: View {
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
                         } else {
-                            Text(grouped.map { "\\($0.1)× \\($0.0.title)" }.joined(separator: "  ·  "))
+                            Text(grouped.map { "\($0.1)× \($0.0.title)" }.joined(separator: "  ·  "))
                                 .font(.system(size: 11, weight: .bold))
                                 .foregroundColor(Color(hex: 0xF0F4F8))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.72)
                             Spacer(minLength: 2)
-                            Text("\\(reports.count)")
+                            Text("\(reports.count)")
                                 .font(.system(size: 11, weight: .heavy).monospacedDigit())
                                 .foregroundColor(Color(hex: 0x80DCCB))
                         }
