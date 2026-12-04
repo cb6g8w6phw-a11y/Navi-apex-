@@ -14,7 +14,7 @@ struct DirectionsOverlay: View {
         if d.transit { return 158 }
         // Keep the map visible while fitting the mode tabs, route choices and Go button.
         guard d.route != nil else { return 170 }
-        return 126 + CGFloat(min(max(d.current.count, 1), 3)) * 63
+        return 126 + CGFloat(min(max(d.current.count, 1), 2)) * 56 + (d.mode == .drive ? 34 : 0)
     }
 
     /// The zone this pin or this line still has to enter. Hidden once you're already inside.
@@ -151,6 +151,10 @@ struct TripHeader: View {
                 ModeTabs(model: model, state: d)
                     .padding(.horizontal, 16)
                 if !d.transit, let route = d.route {
+                    if route.mode == .drive {
+                        RouteWazeSummary(route: route, model: model)
+                            .padding(.horizontal, 13)
+                    }
                     VStack(alignment: .leading, spacing: 7) {
                         Text("PORÓWNAJ TRASY")
                             .font(.system(size: 10, weight: .heavy))
@@ -348,32 +352,64 @@ struct RouteChips: View {
     let state: DirectionsState
     let picked: Route
 
+    private var visibleRoutes: [(index: Int, route: Route)] {
+        let candidates = state.current.enumerated().sorted { a, b in
+            if a.element.id == picked.id { return true }
+            if b.element.id == picked.id { return false }
+            return a.offset < b.offset
+        }
+        var result: [(index: Int, route: Route)] = []
+        for candidate in candidates {
+            let duplicate = result.contains { existing in
+                TripBody.overlap(candidate.element, existing.route) >= 0.84
+            }
+            if !duplicate {
+                result.append((index: candidate.offset, route: candidate.element))
+            }
+            if result.count == 2 { break }
+        }
+        return result
+    }
+
     var body: some View {
-        VStack(spacing: 7) {
-            ForEach(Array(state.current.enumerated()), id: \.element.id) { i, route in
+        VStack(spacing: 6) {
+            ForEach(visibleRoutes, id: \.route.id) { item in
+                let route = item.route
                 let selected = route.id == picked.id
                 let delta = route.durationSeconds - picked.durationSeconds
-                Button { model.selectRoute(i) } label: {
-                    HStack(spacing: 12) {
+                Button { model.selectRoute(item.index) } label: {
+                    HStack(spacing: 10) {
                         Image(systemName: selected ? "checkmark.circle.fill" : "arrow.triangle.branch")
-                            .font(.system(size: 19, weight: .semibold))
-                            .foregroundColor(selected ? Color(hex: 0x80DCCB) : Color(hex: 0xAAB8C7)).frame(width: 25)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(route.summary.map { "Przez \($0)" } ?? "Wariant trasy \(i + 1)")
-                                .font(.system(size: 13, weight: .bold)).foregroundColor(Color(hex: 0xF0F4F8)).lineLimit(1)
-                            Text(Fmt.distance(route.distanceMeters)).font(.system(size: 11, weight: .medium)).foregroundColor(Color(hex: 0xAAB8C7))
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundColor(selected ? Color(hex: 0x80DCCB) : Color(hex: 0xAAB8C7))
+                            .frame(width: 23)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(selected ? "Wybrana trasa" : (route.summary.map { "Przez \\($0)" } ?? "Alternatywna trasa"))
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundColor(Color(hex: 0xF0F4F8))
+                                .lineLimit(1)
+                            if !selected {
+                                Text(delta == 0 ? "Podobny czas" : delta > 0 ? "+\\(Fmt.shortDuration(delta))" : "\\(Fmt.shortDuration(-delta)) szybciej")
+                                    .font(.system(size: 10, weight: .medium))
+                                    .foregroundColor(Color(hex: 0xAAB8C7))
+                            }
                         }
                         Spacer(minLength: 4)
-                        VStack(alignment: .trailing, spacing: 3) {
-                            Text(Fmt.shortDuration(route.durationSeconds)).font(.system(size: 16, weight: .bold, design: .rounded).monospacedDigit()).foregroundColor(.white)
-                            Text(selected ? "Wybrana" : abs(delta) < 30 ? "Podobny czas" : delta > 0 ? "+\(Fmt.shortDuration(delta))" : "\(Fmt.shortDuration(-delta)) szybciej")
-                                .font(.system(size: 10, weight: .semibold)).foregroundColor(selected ? Color(hex: 0x80DCCB) : Color(hex: 0xAAB8C7))
+                        if !selected {
+                            Text(Fmt.shortDuration(route.durationSeconds))
+                                .font(.system(size: 15, weight: .bold, design: .rounded).monospacedDigit())
+                                .foregroundColor(.white)
+                        } else {
+                            Text("AKTUALNA")
+                                .font(.system(size: 9, weight: .heavy))
+                                .tracking(0.6)
+                                .foregroundColor(Color(hex: 0x80DCCB))
                         }
                     }
-                    .padding(.horizontal, 13).padding(.vertical, 11)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(selected ? Color(hex: 0x203C42) : Color(hex: 0x111B27)))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(selected ? Color(hex: 0x5BBEAE).opacity(0.65) : Color.white.opacity(0.045), lineWidth: 1))
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(selected ? Color(hex: 0x203C42) : Color(hex: 0x111B27)))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(selected ? Color(hex: 0x5BBEAE).opacity(0.65) : Color.white.opacity(0.045), lineWidth: 1))
                 }
                 .buttonStyle(.plain)
             }
@@ -605,11 +641,6 @@ struct TripBody: View {
                     .background(RoundedRectangle(cornerRadius: 16).fill(Color(hex: 0x17212D)))
             }
             if r.mode == .drive {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("ZGŁOSZENIA I SYTUACJA NA DRODZE").font(.system(size: 10, weight: .heavy)).tracking(0.8).foregroundColor(Color(hex: 0x80DCCB))
-                    RouteWazeSummary(route: r, model: model)
-                }
-                .padding(14).background(RoundedRectangle(cornerRadius: 18).fill(Color(hex: 0x17212D)))
                 fuelCard(r)
             }
             if let pathNote {

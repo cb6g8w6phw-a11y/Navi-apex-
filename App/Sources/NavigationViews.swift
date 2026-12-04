@@ -938,97 +938,95 @@ struct RouteWazeSummary: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if let reports {
-                if reports.isEmpty {
-                    Label("Brak zamknięć i zgłoszeń na tej trasie", systemImage: "checkmark.shield.fill")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(Vela.open)
-                } else {
-                    WrapLayout(spacing: 7, lineSpacing: 7) {
-                        ForEach(grouped, id: \.0) { item in
-                            HStack(spacing: 5) {
-                                Image(systemName: item.0.icon)
-                                    .font(.system(size: 11, weight: .bold))
-                                Text("\(item.1)× \(item.0.title)")
-                                    .font(.system(size: 12, weight: .bold))
-                                    .lineLimit(1)
-                            }
-                            .foregroundColor(item.0.tint)
-                            .padding(.horizontal, 9)
-                            .frame(height: 30)
-                            .background(Capsule().fill(item.0.tint.opacity(0.14)))
-                            .overlay(Capsule().stroke(item.0.tint.opacity(0.22), lineWidth: 1))
-                        }
-                    }
-
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Text(expanded ? "Ukryj listę zgłoszeń" : "Pokaż zgłoszenia · \(reports.count)")
-                                .font(.system(size: 12, weight: .semibold))
-                            Spacer()
-                            Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                                .font(.system(size: 10, weight: .bold))
-                        }
-                        .foregroundColor(Color(hex: 0xAFC0D0))
-                        .padding(.top, 1)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-
-                    if expanded {
-                        VStack(spacing: 5) {
-                            ForEach(reports) { report in
-                                Button { open(report) } label: {
-                                    HStack(spacing: 9) {
-                                        Image(systemName: report.category.icon)
-                                            .font(.system(size: 14, weight: .bold))
-                                            .foregroundColor(report.category.tint)
-                                            .frame(width: 27, height: 27)
-                                            .background(Circle().fill(report.category.tint.opacity(0.14)))
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(report.title)
-                                                .font(.system(size: 12, weight: .semibold))
-                                                .foregroundColor(Color(hex: 0xF0F4F8))
-                                                .lineLimit(1)
-                                            Text(report.road.isEmpty ? "Droga" : report.road)
-                                                .font(.system(size: 10, weight: .medium))
-                                                .foregroundColor(Color(hex: 0x9EADBC))
-                                                .lineLimit(1)
-                                        }
-                                        Spacer(minLength: 4)
-                                        Text(report.distanceText)
-                                            .font(.system(size: 11, weight: .bold).monospacedDigit())
-                                            .foregroundColor(report.category.tint)
-                                            .fixedSize()
-                                        Image(systemName: "chevron.right")
-                                            .font(.system(size: 9, weight: .bold))
-                                            .foregroundColor(Color(hex: 0x718294))
-                                    }
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 7)
-                                    .background(RoundedRectangle(cornerRadius: 11).fill(Color(hex: 0x202D3A)))
-                                    .contentShape(RoundedRectangle(cornerRadius: 11))
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-                    }
-                }
-            } else {
+        VStack(alignment: .leading, spacing: 7) {
+            Button {
+                guard reports?.isEmpty == false else { return }
+                withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() }
+            } label: {
                 HStack(spacing: 8) {
-                    ProgressView().tint(Color(hex: 0x75D9C7))
-                    Text("Sprawdzam zgłoszenia na trasie…")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(Color(hex: 0xAFC0D0))
+                    Image(systemName: reports == nil ? "arrow.triangle.2.circlepath" : (reports?.isEmpty == true ? "checkmark.shield.fill" : "exclamationmark.triangle.fill"))
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(reports?.isEmpty == true ? Vela.open : Color(hex: 0x80DCCB))
+                    if let reports {
+                        if reports.isEmpty {
+                            Text("Brak zgłoszeń i utrudnień na trasie")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundColor(Color(hex: 0xD5DFE9))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                        } else {
+                            Text(grouped.map { "\\($0.1)× \\($0.0.title)" }.joined(separator: "  ·  "))
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundColor(Color(hex: 0xF0F4F8))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.72)
+                            Spacer(minLength: 2)
+                            Text("\\(reports.count)")
+                                .font(.system(size: 11, weight: .heavy).monospacedDigit())
+                                .foregroundColor(Color(hex: 0x80DCCB))
+                        }
+                    } else {
+                        Text("Sprawdzam zgłoszenia na trasie…")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundColor(Color(hex: 0xAFC0D0))
+                    }
+                    if reports?.isEmpty == false {
+                        Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundColor(Color(hex: 0xAFC0D0))
+                    }
                 }
+                .padding(.horizontal, 11)
+                .frame(maxWidth: .infinity, minHeight: 34)
+                .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color(hex: 0x1B2937)))
+                .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(Color.white.opacity(0.055), lineWidth: 1))
+                .contentShape(RoundedRectangle(cornerRadius: 11))
+            }
+            .buttonStyle(.plain)
+            .disabled(reports?.isEmpty != false)
+
+            if expanded, let reports, !reports.isEmpty {
+                VStack(spacing: 5) {
+                    ForEach(reports) { report in
+                        Button { open(report) } label: {
+                            HStack(spacing: 9) {
+                                Image(systemName: report.category.icon)
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundColor(report.category.tint)
+                                    .frame(width: 26, height: 26)
+                                    .background(Circle().fill(report.category.tint.opacity(0.14)))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(report.title)
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundColor(Color(hex: 0xF0F4F8))
+                                        .lineLimit(1)
+                                    Text(report.road.isEmpty ? "Droga" : report.road)
+                                        .font(.system(size: 10, weight: .medium))
+                                        .foregroundColor(Color(hex: 0x9EADBC))
+                                        .lineLimit(1)
+                                }
+                                Spacer(minLength: 4)
+                                Text(report.distanceText)
+                                    .font(.system(size: 11, weight: .bold).monospacedDigit())
+                                    .foregroundColor(report.category.tint)
+                                    .fixedSize()
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundColor(Color(hex: 0x718294))
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 6)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(Color(hex: 0x202D3A)))
+                            .contentShape(RoundedRectangle(cornerRadius: 10))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
             }
             if wazeUnavailable, reports?.isEmpty == true {
                 Text("Nie udało się pobrać aktualnych zgłoszeń Waze.")
-                    .font(.system(size: 10, weight: .medium))
+                    .font(.system(size: 9, weight: .medium))
                     .foregroundColor(Color(hex: 0x8797A8))
             }
         }
