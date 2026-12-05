@@ -78,6 +78,7 @@ final class Navigator: ObservableObject {
     private var spokenStage: [Int: Int] = [:]
     private var stoppedNearEnd: Date?
     private var arrivalFixCount = 0
+    private var hasNavigationFix = false
     private var lastSpeedAt: Date?
     private var filteredSpeedMps: Double = 0
     /** Today's traffic against the route's estimate, from the latest look (1 = as planned). */
@@ -348,12 +349,17 @@ final class Navigator: ObservableObject {
 
         let routeEnd = route.polyline.last ?? destination.location
         let endpointDistance = LatLng(loc.coordinate.latitude, loc.coordinate.longitude).distance(to: routeEnd)
-        let inArrivalArea = p.remainingMeters <= 45 && p.offsetMeters <= 25 && endpointDistance <= 55
+        let hadNavigationFix = hasNavigationFix
+        hasNavigationFix = true
+        let arrivalProgress = min(35, max(8, route.distanceMeters * 0.35))
+        let inArrivalArea = hadNavigationFix && p.alongMeters >= arrivalProgress
+            && p.remainingMeters <= 45 && p.offsetMeters <= 25 && endpointDistance <= 55
         arrivalFixCount = inArrivalArea ? arrivalFixCount + 1 : 0
 
         // A stopped vehicle may finish slightly short of the destination pin, but only
         // when it is genuinely at the route endpoint—not merely crawling at the route start.
-        if speedMps < 0.5 && p.remainingMeters <= 60 && endpointDistance <= 55 && p.offsetMeters <= 30 {
+        if hadNavigationFix && p.alongMeters >= arrivalProgress && speedMps < 0.5
+            && p.remainingMeters <= 60 && endpointDistance <= 55 && p.offsetMeters <= 30 {
             if stoppedNearEnd == nil { stoppedNearEnd = loc.timestamp }
         } else {
             stoppedNearEnd = nil
