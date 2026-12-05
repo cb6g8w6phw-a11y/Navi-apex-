@@ -8,8 +8,7 @@ struct NavigationOverlay: View {
     @State private var showAlong = false
     @State private var confirmEnd = false
     @State private var showPlayer = false
-    @State private var showClosure = false
-    @State private var tripAside = false
+     @State private var tripAside = false
     @Namespace private var tripMorph
     @ObservedObject private var music = NowPlay.shared
     @Environment(\.colorScheme) private var scheme
@@ -128,10 +127,10 @@ struct NavigationOverlay: View {
             .padding(.horizontal, 12)
             .padding(.top, 4)
             .inSidePanel(panel)
-            .animation(.spring(response: 0.35, dampingFraction: 0.8), value: nav.cameraAhead?.startMeters)
-            .animation(.spring(response: 0.35, dampingFraction: 0.8), value: nav.wazeAhead?.alert.id)
-            .animation(.spring(response: 0.5, dampingFraction: 0.6), value: nav.roadAhead?.event.id)
-            .animation(.spring(response: 0.35, dampingFraction: 0.8), value: nav.detourOffer?.eventID)
+            .animation(KiteMotion.quick, value: nav.cameraAhead?.startMeters)
+            .animation(KiteMotion.quick, value: nav.wazeAhead?.alert.id)
+            .animation(KiteMotion.standard, value: nav.roadAhead?.event.id)
+            .animation(KiteMotion.quick, value: nav.detourOffer?.eventID)
 
             Spacer(minLength: 0)
 
@@ -159,14 +158,20 @@ struct NavigationOverlay: View {
                 }
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 8) {
-                    if nav.route.mode == .drive, nav.speedMps < 2 {
-                        MapFab(icon: "nosign", tint: Color(hex: 0xDC2626), size: 36) { showClosure = true }
-                            .accessibilityLabel("Zgłoś zamknięcie")
-                    }
                     MapFab(icon: "location.fill", tint: Vela.accentText(scheme), size: 36) {
                         model.recenterNav()
                     }
                     .accessibilityLabel("Centre on me")
+                    .contextMenu {
+                        if let here = model.userLatLng {
+                            Button {
+                                UIPasteboard.general.string = String(format: "%.6f, %.6f", here.lat, here.lng)
+                            } label: { Label("Kopiuj współrzędne", systemImage: "doc.on.doc") }
+                        }
+                        Button { showClosure = true } label: {
+                            Label("Zgłoś zamknięcie", systemImage: "exclamationmark.triangle.fill")
+                        }
+                    }
                     MapFab(icon: nav.muted ? "speaker.slash.fill" : "speaker.wave.2.fill", size: 36) { nav.muted.toggle() }
                         .accessibilityLabel(nav.muted ? "Turn voice on" : "Mute voice")
                     if tripAside, !nav.arrived, !confirmEnd {
@@ -215,7 +220,7 @@ struct NavigationOverlay: View {
         }
         .onAppear {
             guard !nav.arrived else { return }
-            withAnimation(.spring(response: 0.55, dampingFraction: 0.78).delay(0.15)) { tripAside = true }
+            withAnimation(KiteMotion.standard) { tripAside = true }
         }
         .task {
             NowPlay.shared.attach()
@@ -231,10 +236,7 @@ struct NavigationOverlay: View {
                     .transition(.opacity.combined(with: .scale(scale: 0.94)))
             }
         }
-        .sheet(isPresented: $showClosure) {
-            ClosureReportSheet(at: model.userLatLng) { showClosure = false }.kiteType()
-        }
-        .sheet(isPresented: $showAlong) {
+         .sheet(isPresented: $showAlong) {
             AlongRouteSheet(nav: nav).kiteType()
         }
         .sheet(isPresented: $showSteps) {
@@ -1057,6 +1059,13 @@ private struct RouteReport: Identifiable {
                text.contains("uszkodzony pojazd") || text.contains("wypad")
     }
 
+    var isStoppedCar: Bool {
+        let subtype = alert?.subtype.uppercased() ?? ""
+        let text = (title + " " + (alert?.plTitle ?? "")).lowercased()
+        return subtype.contains("CAR_STOPPED") || text.contains("pojazd na poboczu") ||
+               text.contains("car stopped on the side") || text.contains("car stopped on the shoulder")
+    }
+
     var isSpeedCamera: Bool {
         guard category == .camera else { return false }
         let subtype = alert?.subtype.uppercased() ?? ""
@@ -1173,7 +1182,9 @@ struct RouteWazeSummary: View {
                     ForEach(visibleReports) { report in
                         Button { open(report) } label: {
                             HStack(spacing: 9) {
-                                if report.isCritical {
+                                if report.isStoppedCar, let alert = report.alert {
+                                    WazeBadge(alert: alert, size: 26)
+                                } else if report.isCritical {
                                     Image(systemName: report.category == .accident ? "car.2.fill" : "exclamationmark.triangle.fill")
                                         .font(.system(size: 19, weight: .heavy))
                                         .foregroundColor(Color(hex: 0xFF6268))

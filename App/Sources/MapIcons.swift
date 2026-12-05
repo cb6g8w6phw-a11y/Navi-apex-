@@ -54,6 +54,7 @@ enum MapIcons {
             case "road-works": img = waze(.roadworks)
             case "road-closure": img = noEntrySign()
             case "road-warning": img = warningSign()
+            case "waze-car-shoulder": img = carShoulderBadge()
             case "pin-stop": img = dot("smallcircle.filled.circle", UIColor(hex: 0x5F6368))
             case "mine-home": img = dot("house.fill", UIColor(hex: 0x1A73E8))
             case "mine-work": img = dot("briefcase.fill", UIColor(hex: 0x8D6E63))
@@ -164,11 +165,28 @@ enum MapIcons {
     static func wazeIconName(_ alert: WazeAlert) -> String {
         // Fixed camera records have their own map badge and matching detail-card icon.
         // Waze police reports keep the same police badge in Settings, on the map and in cards.
-        guard alert.id.hasPrefix("camera:") else { return "waze-\(alert.kind.rawValue)" }
         let subtype = alert.subtype.uppercased()
-        if subtype.contains("PLATE") { return "cam-plate" }
-        if subtype.contains("MONITORING") || subtype.contains("CCTV") { return "cam-watch" }
-        return "cam-speed"
+        if alert.id.hasPrefix("camera:") {
+            if subtype.contains("PLATE") { return "cam-plate" }
+            if subtype.contains("MONITORING") || subtype.contains("CCTV") { return "cam-watch" }
+            return "cam-speed"
+        }
+        if subtype.contains("CAR_STOPPED") { return "waze-car-shoulder" }
+        return "waze-\(alert.kind.rawValue)"
+    }
+
+    /** Red roadside badge with a side-on stopped car and a short shoulder marking. */
+    private static func carShoulderBadge() -> UIImage {
+        badge(UIColor(hex: 0xD93025)) { _ in
+            draw("car.side.fill", in: CGRect(x: 8, y: 12, width: 30, height: 19), color: .white)
+            let lane = UIBezierPath()
+            lane.move(to: CGPoint(x: 9, y: 35))
+            lane.addLine(to: CGPoint(x: 37, y: 35))
+            lane.lineWidth = 2.2
+            lane.lineCapStyle = .round
+            UIColor.white.withAlphaComponent(0.88).setStroke()
+            lane.stroke()
+        }
     }
 
     /** Waze report badges, in Waze's own colors: blue police, red crashes, amber hazards… */

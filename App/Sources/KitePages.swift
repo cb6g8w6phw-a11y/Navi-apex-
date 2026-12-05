@@ -100,22 +100,25 @@ struct WazeMapChips: View {
         if settings.wazeOn {
             let level = model.areaRisk.map { PoliceRisk.level($0) } ?? .low
             let live = model.wazeLiveCount ?? 0
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 Image(systemName: "flame.fill").font(.system(size: 13, weight: .bold)).foregroundColor(Color(hex: 0xE91E63))
                 LinearGradient(colors: [Color(hex: 0x4285F4), Color(hex: 0xE91E63), Color(hex: 0xD50000)],
                                startPoint: .leading, endPoint: .trailing)
-                    .frame(width: 40, height: 6).clipShape(Capsule())
+                    .frame(width: 32, height: 5).clipShape(Capsule())
                 Capsule().fill(Color.primary.opacity(0.2)).frame(width: 1, height: 16)
                 Image(systemName: "shield.lefthalf.filled").font(.system(size: 13, weight: .bold))
                     .foregroundColor(PoliceRiskChip.color(level))
-                Text(level.rawValue.capitalized).font(.system(size: 14, weight: .bold))
+                Text(level.rawValue.capitalized).font(.system(size: 12, weight: .bold))
+                    .lineLimit(1).minimumScaleFactor(0.65).fixedSize(horizontal: false, vertical: true)
                 Capsule().fill(Color.primary.opacity(0.2)).frame(width: 1, height: 16)
                 Circle().fill(Color(hex: 0x22C55E)).frame(width: 8, height: 8)
-                Text("\(live)").font(.system(size: 14, weight: .bold)).monospacedDigit()
+                Text("\(live)").font(.system(size: 12, weight: .bold)).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.7)
             }
             .foregroundColor(.primary)
             .padding(.horizontal, 12)
-            .frame(height: 40)
+            .frame(height: 38)
+            .frame(maxWidth: 250, alignment: .leading)
             .glass(Capsule())
             .accessibilityElement(children: .combine)
             .accessibilityLabel("Policja, ryzyko \(level.rawValue), \(live) zgłoszeń na żywo")

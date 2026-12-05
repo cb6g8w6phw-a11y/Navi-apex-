@@ -125,7 +125,7 @@ final class KiteAnnotationView: MKAnnotationView {
         if strong {
             transform = final.scaledBy(x: 0.15, y: 0.15)
             alpha = 0
-            UIView.animate(withDuration: 0.65, delay: 0, usingSpringWithDamping: 0.42, initialSpringVelocity: 0.9,
+            UIView.animate(withDuration: 0.34, delay: 0, usingSpringWithDamping: 0.76, initialSpringVelocity: 0.95,
                            options: [.allowUserInteraction, .beginFromCurrentState]) {
                 self.transform = final
                 self.alpha = target
@@ -133,7 +133,7 @@ final class KiteAnnotationView: MKAnnotationView {
         } else {
             transform = final.scaledBy(x: 0.6, y: 0.6)
             alpha = 0
-            UIView.animate(withDuration: 0.25, delay: 0, options: [.allowUserInteraction, .curveEaseOut]) {
+            UIView.animate(withDuration: 0.18, delay: 0, options: [.allowUserInteraction, .curveEaseOut]) {
                 self.transform = final
                 self.alpha = target
             }

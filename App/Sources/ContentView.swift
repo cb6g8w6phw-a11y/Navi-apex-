@@ -385,9 +385,7 @@ struct BrowseOverlay: View {
                         HStack(alignment: .bottom) {
                             Spacer()
                             VStack(alignment: .trailing, spacing: 10) {
-                                MapFab(icon: "nosign", tint: Color(hex: 0xDC2626), size: 56) { showClosure = true }
-                                    .accessibilityLabel("Zgłoś zamknięcie")
-                                MapFab(icon: "location.fill", tint: Vela.accentText(scheme), size: 64) {
+                                 MapFab(icon: "location.fill", tint: Vela.accentText(scheme), size: 64) {
                                     model.centerOnUser()
                                 }
                                 .accessibilityLabel("Centre on me")
@@ -400,7 +398,7 @@ struct BrowseOverlay: View {
                                             Label("Copy my coordinates", systemImage: "doc.on.doc")
                                         }
                                     }
-                                    Button { showClosure = true } label: { Label("Zgłoś zamknięcie", systemImage: "nosign") }
+                                    Button { showClosure = true } label: { Label("Zgłoś zamknięcie", systemImage: "exclamationmark.triangle.fill") }
                                     Button { model.saveParking() } label: { Label("Tu stoję", systemImage: "parkingsign") }
                                 }
                             }
