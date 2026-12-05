@@ -489,7 +489,7 @@ public enum Directions {
                               alternatives: Bool = false) async -> Result {
         // Offline routing is used immediately only when there is no connection.
         // When online, Google / OSRM / Valhalla always get first chance.
-        let hasNetwork = await Connectivity.shared.online
+        let hasNetwork = await MainActor.run { Connectivity.shared.online }
         if !hasNetwork,
            let local = await OfflineOSMRouter.shared.route(from: a, to: b, mode: mode, via: via, avoidHighways: avoidHighways, avoidTolls: avoidTolls) {
             return Result(routes: [local])

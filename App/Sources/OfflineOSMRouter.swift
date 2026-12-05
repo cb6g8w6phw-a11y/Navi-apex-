@@ -107,7 +107,7 @@ actor OfflineOSMRouter {
             trimMemoryTiles()
             return
         }
-        let hasNetwork = await Connectivity.shared.online
+        let hasNetwork = await MainActor.run { Connectivity.shared.online }
         guard hasNetwork, !loadingTiles.contains(key) else { return }
         loadingTiles.insert(key)
         defer { loadingTiles.remove(key) }
