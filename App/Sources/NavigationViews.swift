@@ -83,7 +83,8 @@ struct NavigationOverlay: View {
                     topAlerts
                     InstructionBanner(nav: nav)
                         .fixedSize(horizontal: false, vertical: true)
-                    if let f = fuelCorner {
+                    if nav.route.mode == .bike { BikeRideStats(nav: nav) }
+                    if nav.route.mode == .drive, let f = fuelCorner {
                         FuelAheadChip(ahead: f) { withAnimation { nav.dismissFuel() } }
                     }
                     if model.settings.weatherOn, !nav.arrived {
@@ -107,14 +108,14 @@ struct NavigationOverlay: View {
                             Spacer(minLength: 0)
                         }
                     }
-                } else if let note = nav.guidance, !nav.arrived, nav.reckoningLabel == nil {
+                } else if nav.route.mode == .drive, let note = nav.guidance, !nav.arrived, nav.reckoningLabel == nil {
                     MindNoteCard(note: note)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                if let air = nav.aircraftNear, !nav.arrived, !aircraftAsChip {
+                if nav.route.mode == .drive, let air = nav.aircraftNear, !nav.arrived, !aircraftAsChip {
                     AircraftCard(aircraft: air.aircraft, meters: air.meters)
                 }
-                if let check = nav.averageCheck, !nav.arrived, showAverage {
+                if nav.route.mode == .drive, let check = nav.averageCheck, !nav.arrived, showAverage {
                     AverageCheckCard(check: check)
                 }
                 if nav.rerouting {
@@ -136,13 +137,14 @@ struct NavigationOverlay: View {
 
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 10) {
-                    if let air = nav.aircraftNear, !nav.arrived, aircraftAsChip {
+                    if nav.route.mode == .drive, let air = nav.aircraftNear, !nav.arrived, aircraftAsChip {
                         AircraftChip(aircraft: air.aircraft, meters: air.meters)
                     }
                     // A Waze police card already says it louder; the chip comes back when it's gone.
                     // Only worth a look while driving when it isn't low; it would otherwise sit by the road name.
-                    if showRiskChip, let risk = nav.policeRisk { PoliceRiskChip(score: risk) }
-                    SpeedBadge(mps: nav.speedMps, limitKmh: nav.speedLimitKmh)
+                    if nav.route.mode == .drive, showRiskChip, let risk = nav.policeRisk { PoliceRiskChip(score: risk) }
+                    if nav.route.mode == .drive { SpeedBadge(mps: nav.speedMps, limitKmh: nav.speedLimitKmh) }
+                    else { BikeCurrentSpeed(mps: nav.speedMps) }
                 }
                 .padding(.bottom, 34)
                 Spacer(minLength: 8)
@@ -157,7 +159,7 @@ struct NavigationOverlay: View {
                 }
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 8) {
-                    if nav.speedMps < 2 {
+                    if nav.route.mode == .drive, nav.speedMps < 2 {
                         MapFab(icon: "nosign", tint: Color(hex: 0xDC2626), size: 36) { showClosure = true }
                             .accessibilityLabel("Zgłoś zamknięcie")
                     }
@@ -265,6 +267,83 @@ struct NavigationOverlay: View {
         // Keep the live driving HUD, its controls and navigation sheets in the same premium dark theme.
         .environment(\.colorScheme, .dark)
     }
+
+
+private struct BikeCurrentSpeed: View {
+    let mps: Double
+    var body: some View {
+        VStack(spacing: 1) {
+            Text("\(Int((max(0, mps) * 3.6).rounded()))")
+                .font(.system(size: 27, weight: .heavy, design: .rounded).monospacedDigit())
+            Text("km/h").font(.system(size: 10, weight: .bold))
+        }
+        .foregroundColor(.white).frame(width: 66, height: 66)
+        .background(Circle().fill(Color(hex: 0x0F766E).opacity(0.94)))
+        .overlay(Circle().stroke(Color(hex: 0x5EEAD4).opacity(0.85), lineWidth: 2))
+        .shadow(color: .black.opacity(0.3), radius: 8, y: 3)
+    }
+}
+
+private struct BikeRideStats: View {
+    @ObservedObject var nav: Navigator
+    @ObservedObject private var weather = WeatherNow.shared
+    var body: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 0) {
+                metric("Średnia", String(format: "%.1f km/h", nav.averageSpeedKmh))
+                metric("Przejechano", Fmt.distance(nav.recordedMeters))
+                metric("Pozostało", Fmt.distance(nav.progress?.remainingMeters ?? 0))
+            }
+            HStack(spacing: 0) {
+                metric("Czas", Fmt.duration(nav.elapsedSeconds))
+                metric("Podjazdy", "↑ \(Int(nav.ascentMeters.rounded())) m")
+                metric("Wiatr", weather.detail.map { "\(Int($0.wind.rounded())) km/h" } ?? "—")
+            }
+            if nav.elevationProfile.count > 1 {
+                BikeElevationProfile(values: nav.elevationProfile,
+                    progress: min(1, max(0, (nav.progress?.alongMeters ?? 0) / max(nav.route.distanceMeters, 1))))
+                    .frame(height: 44).padding(.top, 2)
+            }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 10)
+        .background(RoundedRectangle(cornerRadius: 16).fill(Color(hex: 0x0B1722).opacity(0.94)))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color(hex: 0x2DD4BF).opacity(0.34), lineWidth: 1))
+    }
+    private func metric(_ title: String, _ value: String) -> some View {
+        VStack(spacing: 2) {
+            Text(title).font(.system(size: 10, weight: .medium)).foregroundColor(.white.opacity(0.62))
+            Text(value).font(.system(size: 12, weight: .bold, design: .rounded).monospacedDigit())
+                .foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.72)
+        }.frame(maxWidth: .infinity)
+    }
+}
+
+private struct BikeElevationProfile: View {
+    let values: [Double]
+    let progress: Double
+    var body: some View {
+        GeometryReader { geo in
+            let low = values.min() ?? 0
+            let span = max((values.max() ?? 1) - low, 1)
+            let pts = values.enumerated().map { i, v in
+                CGPoint(x: geo.size.width * CGFloat(i) / CGFloat(max(values.count - 1, 1)),
+                        y: geo.size.height - 4 - CGFloat((v - low) / span) * (geo.size.height - 8))
+            }
+            ZStack {
+                Path { p in
+                    guard let first = pts.first else { return }
+                    p.move(to: first)
+                    for point in pts.dropFirst() { p.addLine(to: point) }
+                }.stroke(Color(hex: 0x5EEAD4), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                if !pts.isEmpty {
+                    Circle().fill(.white).frame(width: 8, height: 8)
+                        .position(pts[min(pts.count - 1, Int(progress * CGFloat(pts.count - 1)))])
+                }
+            }
+        }
+        .accessibilityLabel("Profil przewyższeń trasy rowerowej")
+    }
+}
 
     /** Fotoradar, policja i roboty: cienki pasek nad skrętem, nie duża karta. */
     @ViewBuilder private var topAlerts: some View {

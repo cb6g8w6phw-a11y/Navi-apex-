@@ -21,6 +21,12 @@ final class Navigator: ObservableObject {
     @Published var following = true
     @Published private(set) var speedMps: Double = 0
     @Published private(set) var lastFix: CLLocation?
+    @Published private(set) var recordedTrack: [LatLng] = []
+    @Published private(set) var recordedMeters: Double = 0
+    @Published private(set) var ascentMeters: Double = 0
+    @Published private(set) var elevationProfile: [Double] = []
+    private var lastTrackFix: CLLocation?
+    private var lastAscentAltitude: Double?
     /** A camera coming up within about twelve seconds, for the warning card. */
     @Published private(set) var cameraAhead: CameraAlert?
     /** A Waze report coming up on the route (police, a crash…), for its warning card. */
@@ -163,7 +169,8 @@ final class Navigator: ObservableObject {
         avoidHighways = settings.avoidHighways
         avoidTolls = settings.avoidTolls
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .voicePrompt, options: [.duckOthers])
-        UIApplication.shared.isIdleTimerDisabled = true
+        UIApplication.shared.isIdleTimerDisabled = route.mode == .bike || route.mode == .drive
+        if route.mode == .bike { Task { await self.loadElevationProfile() } }
         speech.delegate = speechDone
         speechDone.onIdle = { [weak self] in self?.voiceArmed = false }
         let first = route.maneuvers.first { $0.type != .depart } ?? route.maneuvers.first
@@ -177,6 +184,57 @@ final class Navigator: ObservableObject {
     }
 
     /** The trip has been ended (the Live Activity must not start again). */
+    private func recordTrackPoint(_ loc: CLLocation) {
+        guard loc.horizontalAccuracy >= 0, loc.horizontalAccuracy <= 45,
+              Date().timeIntervalSince(loc.timestamp) < 20 else { return }
+        let point = LatLng(loc.coordinate.latitude, loc.coordinate.longitude)
+        if let previous = lastTrackFix {
+            let from = LatLng(previous.coordinate.latitude, previous.coordinate.longitude)
+            let gap = from.distance(to: point)
+            guard gap >= 3, gap <= 180 else { return }
+            recordedMeters += gap
+            if route.mode == .bike, loc.verticalAccuracy >= 0, loc.verticalAccuracy <= 25 {
+                if let old = lastAscentAltitude {
+                    let delta = loc.altitude - old
+                    if delta > 1.5 { ascentMeters += delta }
+                    if abs(delta) >= 1.5 { lastAscentAltitude = loc.altitude }
+                } else { lastAscentAltitude = loc.altitude }
+            }
+        } else if route.mode == .bike, loc.verticalAccuracy >= 0, loc.verticalAccuracy <= 25 {
+            lastAscentAltitude = loc.altitude
+        }
+        if recordedTrack.isEmpty || (recordedTrack.last?.distance(to: point) ?? 0) >= 3 {
+            recordedTrack.append(point)
+            if recordedTrack.count > 12_000 { recordedTrack.removeFirst(recordedTrack.count - 12_000) }
+        }
+        lastTrackFix = loc
+    }
+
+    var elapsedSeconds: Double { max(0, Date().timeIntervalSince(began)) }
+    var averageSpeedKmh: Double { elapsedSeconds > 30 ? recordedMeters / elapsedSeconds * 3.6 : 0 }
+
+    private func loadElevationProfile() async {
+        let line = route.polyline
+        guard line.count >= 2 else { return }
+        let cumulative = Geo.cumulative(line)
+        let total = cumulative.last ?? 0
+        guard total > 0 else { return }
+        let count = min(70, max(24, Int(total / 500)))
+        let samples = (0...count).map { Geo.point(along: line, meters: total * Double($0) / Double(count), cumulative: cumulative) }
+        guard let urlBase = URL(string: "https://api.open-meteo.com/v1/elevation"),
+              var components = URLComponents(url: urlBase, resolvingAgainstBaseURL: false) else { return }
+        components.queryItems = [
+            URLQueryItem(name: "latitude", value: samples.map { String(format: "%.5f", $0.lat) }.joined(separator: ",")),
+            URLQueryItem(name: "longitude", value: samples.map { String(format: "%.5f", $0.lng) }.joined(separator: ","))
+        ]
+        guard let url = components.url,
+              let (data, response) = try? await URLSession.shared.data(from: url),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let values = root["elevation"] as? [Double], values.count >= 2, !stopped else { return }
+        elevationProfile = values
+    }
+
     var isStopped: Bool { stopped }
 
     func stop() {
@@ -245,6 +303,7 @@ final class Navigator: ObservableObject {
         guard !couch, !arrived else { return }
         reckoningLabel = label
         lastFix = loc
+        recordTrackPoint(loc)
         // The build's screenshots keep their made-up speed.
         if !demoAlerts { speedMps = max(0, loc.speed) }
         var p = tracker.update(LatLng(loc.coordinate.latitude, loc.coordinate.longitude),
@@ -285,24 +344,19 @@ final class Navigator: ObservableObject {
             return
         }
         announce(p)
-        checkTraffic(p, loc)
-        checkCameras(p)
-        checkWaze(p)
-        checkRoadEvents(p, loc)
-        checkJamDetour(p, loc)
-        checkFuel(p)
-        checkRisk(p)
-        checkAircraft(loc)
-        checkZones(p)
-        checkStops(p)
-        checkLights(p)
-        checkZoneAndSchool(p)
-        checkMind(p, loc)
-        speeding.toleranceKmh = Double(AppSettings.shared.speedSlack)
-        if route.mode == .drive, AppSettings.shared.speedingAlert,
-           speeding.update(speedKmh: loc.speed >= 0 ? loc.speed * 3.6 : nil, limitKmh: speedLimitKmh, now: loc.timestamp.timeIntervalSince1970) {
-            speak("Przekraczasz dozwoloną prędkość.")
+        if route.mode == .drive {
+            checkTraffic(p, loc); checkCameras(p); checkWaze(p); checkRoadEvents(p, loc)
+            checkJamDetour(p, loc); checkFuel(p); checkRisk(p); checkAircraft(loc); checkZones(p); checkMind(p, loc)
+            speeding.toleranceKmh = Double(AppSettings.shared.speedSlack)
+            if AppSettings.shared.speedingAlert,
+               speeding.update(speedKmh: loc.speed >= 0 ? loc.speed * 3.6 : nil, limitKmh: speedLimitKmh, now: loc.timestamp.timeIntervalSince1970) {
+                speak("Przekraczasz dozwoloną prędkość.")
+            }
+        } else {
+            cameraAhead = nil; wazeAhead = nil; roadAhead = nil; averageCheck = nil
+            fuelAhead = nil; detourOffer = nil; policeRisk = nil; aircraftNear = nil; guidance = nil
         }
+        checkStops(p); checkLights(p); checkZoneAndSchool(p)
     }
 
     /** Next light on the route. The phase is an estimate from the junction, so the card is not empty. */

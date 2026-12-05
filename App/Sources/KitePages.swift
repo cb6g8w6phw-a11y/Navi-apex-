@@ -289,7 +289,7 @@ struct SettingsPage: View {
                 PageBackdrop()
                 SettingsView(settings: settings, inTab: true, pick: { model.picking = $0 }, calibrate: { model.showCalibrate = true },
                              simulate: { scene, done in model.startCouch(scene, done: done) },
-                             rideAgain: { model.rideAgain($0) },
+                             rideAgain: { model.rideAgain($0, reverse: $1) },
                              onChange: { model.reloadRoutes() })
                     .safeAreaInset(edge: .bottom) { Color.clear.frame(height: KiteDock.height + KiteDock.bottomGap(geo.safeAreaInsets.bottom) + 24) }
                 KiteDock(model: model, bottomInset: geo.safeAreaInsets.bottom)

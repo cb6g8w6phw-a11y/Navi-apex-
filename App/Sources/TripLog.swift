@@ -19,6 +19,16 @@ struct TripRecord: Identifiable, Codable, Equatable {
     var seconds: Double
     var arrived: Bool
     var stops: [TripStop]
+    var startLat: Double?
+    var startLng: Double?
+    var track: [LatLng]?
+    var ascentMeters: Double?
+
+    var routePoints: [LatLng] {
+        if let track, track.count >= 2 { return track }
+        guard let startLat, let startLng else { return [] }
+        return [LatLng(startLat, startLng), LatLng(lat, lng)]
+    }
 
     var averageKmh: Double {
         guard seconds > 30 else { return 0 }
@@ -139,47 +149,67 @@ enum TripClock {
 
 struct TripHistoryPage: View {
     @ObservedObject private var log = TripLog.shared
-    var ride: (TripRecord) -> Void
+    var ride: (TripRecord, Bool) -> Void
+    @State private var filter = 0
+
+    private var visibleTrips: [TripRecord] {
+        switch filter {
+        case 1: return log.trips.filter { $0.mode == TravelMode.drive.rawValue }
+        case 2: return log.trips.filter { $0.mode == TravelMode.bike.rawValue }
+        default: return log.trips.filter { $0.mode == TravelMode.drive.rawValue || $0.mode == TravelMode.bike.rawValue }
+        }
+    }
+    private var visibleMeters: Double { visibleTrips.reduce(0) { $0 + $1.drivenMeters } }
+    private var visibleSeconds: Double { visibleTrips.reduce(0) { $0 + $1.seconds } }
 
     var body: some View {
         List {
             Section {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(log.trips.isEmpty ? "Brak jazd" : "\(Fmt.distance(log.drivenMeters)) · \(Fmt.duration(log.seconds))")
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(visibleTrips.isEmpty ? "Brak zapisanych tras" : "\(Fmt.distance(visibleMeters)) · \(Fmt.duration(visibleSeconds))")
                         .font(.title3.weight(.bold))
-                    Text(log.trips.isEmpty
-                         ? "Pojawią się, gdy przejedziesz kawałek trasy."
-                         : "Średnio \(Int(log.averageKmh.rounded())) km/h · \(log.trips.count) \(Self.word(log.trips.count))")
+                    Text(visibleTrips.isEmpty ? "Przejazdy powyżej 1 km zapiszą się automatycznie." : "\(visibleTrips.count) zapisanych tras · Auto i Rower")
                         .font(.subheadline).foregroundColor(.secondary)
-                }
-                .padding(.vertical, 4)
+                    Picker("Tryb", selection: $filter) {
+                        Text("Wszystkie").tag(0)
+                        Text("Auto").tag(1)
+                        Text("Rower").tag(2)
+                    }.pickerStyle(.segmented).padding(.top, 8)
+                }.padding(.vertical, 4)
             }
-            if !log.trips.isEmpty {
-                Section("Do ponownego użycia") {
-                    ForEach(log.trips) { trip in
-                        Button { ride(trip) } label: { TripHistoryRow(trip: trip) }
-                            .buttonStyle(.plain)
+            if !visibleTrips.isEmpty {
+                Section("Zapisane przejazdy") {
+                    ForEach(visibleTrips) { trip in
+                        VStack(alignment: .leading, spacing: 8) {
+                            TripHistoryRow(trip: trip)
+                            HStack(spacing: 10) {
+                                Button { ride(trip, false) } label: {
+                                    Label("Uruchom", systemImage: "play.fill")
+                                        .font(.caption.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 34)
+                                }.buttonStyle(.borderedProminent)
+                                Button { ride(trip, true) } label: {
+                                    Label("Powrót", systemImage: "arrow.uturn.backward")
+                                        .font(.caption.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 34)
+                                }.buttonStyle(.bordered)
+                            }
+                        }.padding(.vertical, 5)
                     }
-                    .onDelete(perform: log.remove)
+                    .onDelete(perform: removeVisible)
                 }
             }
         }
         .kiteList()
-        .navigationTitle("Historia jazd")
+        .navigationTitle("Historia tras")
         .toolbar {
             if !log.trips.isEmpty {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Wyczyść") { log.clear() }
-                }
+                ToolbarItem(placement: .navigationBarTrailing) { Button("Wyczyść") { log.clear() } }
             }
         }
     }
 
-    private static func word(_ n: Int) -> String {
-        let teen = (n % 100) / 10 == 1
-        if n == 1 { return "trasa" }
-        if !teen, (2...4).contains(n % 10) { return "trasy" }
-        return "tras"
+    private func removeVisible(at offsets: IndexSet) {
+        let ids = Set(offsets.compactMap { visibleTrips.indices.contains($0) ? visibleTrips[$0].id : nil })
+        log.remove(at: IndexSet(log.trips.indices.filter { ids.contains(log.trips[$0].id) }))
     }
 }
 
@@ -194,9 +224,9 @@ private struct TripHistoryRow: View {
                 .background(Circle().fill(Color.secondary.opacity(0.15)))
             VStack(alignment: .leading, spacing: 2) {
                 Text(trip.name).font(.body.weight(.semibold)).lineLimit(1)
-                Text("\(TripClock.day.string(from: trip.when)) · \(trip.arrived ? "na miejscu" : "przerwana")")
+                Text("\(trip.mode == TravelMode.bike.rawValue ? "Rower" : "Auto") · \(TripClock.day.string(from: trip.when)) · \(trip.arrived ? "ukończona" : "zakończona wcześniej")")
                     .font(.caption).foregroundColor(.secondary).lineLimit(1)
-                Text("\(Fmt.distance(trip.drivenMeters)) · \(Fmt.duration(trip.seconds)) · \(Int(trip.averageKmh.rounded())) km/h")
+                Text("\(Fmt.distance(trip.drivenMeters)) · \(Fmt.duration(trip.seconds)) · śr. \(Int(trip.averageKmh.rounded())) km/h" + (trip.ascentMeters.map { " · ↑\(Int($0.rounded())) m" } ?? ""))
                     .font(.caption.weight(.medium))
             }
             Spacer(minLength: 0)

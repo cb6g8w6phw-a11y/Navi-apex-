@@ -497,21 +497,26 @@ final class AppModel: ObservableObject {
         loadAllModes()
     }
 
-    func rideAgain(_ trip: TripRecord) {
-        var place = Place(id: trip.placeId, name: trip.name, location: LatLng(trip.lat, trip.lng), source: "history")
-        place.distanceMeters = userLatLng?.distance(to: place.location)
-        tab = .map
-        openDirections(to: place)
-        if let mode = TravelMode(rawValue: trip.mode) {
-            directions?.transit = false
-            directions?.mode = mode
+    func rideAgain(_ trip: TripRecord, reverse: Bool = false) {
+        let end = LatLng(trip.lat, trip.lng)
+        let start = (trip.startLat != nil && trip.startLng != nil) ? LatLng(trip.startLat!, trip.startLng!) : (userLatLng ?? end)
+        let originPoint = reverse ? end : start
+        let destinationPoint = reverse ? start : end
+        let origin = Place(id: "history-start:\(trip.id)", name: reverse ? trip.name : "Początek zapisanej trasy", location: originPoint, source: "history")
+        let destination = Place(id: "history-end:\(trip.id)", name: reverse ? "Powrót · początek trasy" : trip.name, location: destinationPoint, source: "history")
+        let line = trip.routePoints
+        let via: [LatLng] = {
+            guard line.count > 2 else { return [] }
+            let count = min(8, line.count - 2)
+            return (1...count).map { line[$0 * (line.count - 1) / (count + 1)] }
+        }()
+        tab = .map; autoStart = false
+        directions = DirectionsState(destination: destination, origin: origin, mode: TravelMode(rawValue: trip.mode) ?? .drive)
+        directions?.stops = (reverse ? Array(via.reversed()) : via).enumerated().map {
+            Place(id: "history-via:\(trip.id):\($0.offset)", name: "Punkt zapisanej trasy", location: $0.element, source: "history")
         }
-        if !trip.stops.isEmpty {
-            directions?.stops = trip.stops.map {
-                Place(id: "stop:\($0.lat),\($0.lng)", name: $0.name, location: LatLng($0.lat, $0.lng), source: "history")
-            }
-            reloadRoutes()
-        }
+        detent = .peek
+        loadAllModes()
     }
 
     func setDirectionsOrigin(_ place: Place?) {
@@ -825,14 +830,17 @@ final class AppModel: ObservableObject {
 
     func endNavigation() {
         if let n = nav, n.countsForHistory {
-            let driven = n.progress?.alongMeters ?? 0
+            let bike = n.route.mode == .bike
+            let driven = bike ? n.recordedMeters : (n.progress?.alongMeters ?? 0)
             let seconds = Date().timeIntervalSince(n.began)
-            if driven > 250, seconds > 20 {
+            let points = bike && n.recordedTrack.count >= 2 ? n.recordedTrack : n.route.polyline
+            if driven >= 1_000, seconds > 60, let first = points.first {
                 TripLog.shared.add(TripRecord(
                     id: UUID(), when: n.began, name: n.destination.name, placeId: n.destination.id,
                     lat: n.destination.location.lat, lng: n.destination.location.lng,
                     mode: n.route.mode.rawValue, drivenMeters: driven, seconds: seconds, arrived: n.arrived,
-                    stops: n.stops.map { TripStop(name: $0.name, lat: $0.location.lat, lng: $0.location.lng) }
+                    stops: n.stops.map { TripStop(name: $0.name, lat: $0.location.lat, lng: $0.location.lng) },
+                    startLat: first.lat, startLng: first.lng, track: points, ascentMeters: bike ? n.ascentMeters : nil
                 ))
             }
         }

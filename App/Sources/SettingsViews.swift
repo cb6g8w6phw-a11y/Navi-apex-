@@ -76,7 +76,7 @@ struct SettingsView: View {
     var calibrate: (() -> Void)? = nil
     /** Opens a real route on the map. The string comes back only when the route could not be fetched. */
     var simulate: ((CouchScene, @escaping (String?) -> Void) -> Void)? = nil
-    var rideAgain: ((TripRecord) -> Void)? = nil
+    var rideAgain: ((TripRecord, Bool) -> Void)? = nil
     let onChange: () -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
@@ -134,7 +134,7 @@ struct SettingsView: View {
                         groupLine
                         menuRow("Historia jazd", detail: "Kilometry, czas i trasy do powtórzenia",
                                 icon: "clock.arrow.circlepath", color: 0x0F766E, grouped: true) {
-                            TripHistoryPage { rideAgain?($0) }
+                            TripHistoryPage { rideAgain?($0, $1) }
                         }
                     }
                     settingsGroup {
