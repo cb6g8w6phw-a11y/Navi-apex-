@@ -51,12 +51,12 @@ public enum Overpass {
     /** Cameras within [radius] meters of a route, one query per route. */
     public static func cameras(along line: [LatLng], radius: Int = 150, speed: Bool, plate: Bool) async -> [RoadCamera]? {
         guard line.count >= 2 else { return [] }
-        let maxPts = 250
-        let pts = line.count <= maxPts ? line : (0..<maxPts).map {
-            line[min(line.count - 1, Int((Double($0) * Double(line.count - 1) / Double(maxPts - 1)).rounded()))]
-        }
-        let coords = pts.map { String(format: "%.5f,%.5f", $0.lat, $0.lng) }.joined(separator: ",")
-        return await cameras(filter: "(around:\(radius),\(coords))", speed: speed, plate: plate, watch: false)
+        // A sparse 250-point sample misses cameras on long motorway routes:
+        // on a 300+ km journey adjacent samples can be over a kilometre apart.
+        // Reuse the chunked route query so every ~40 km section is searched and
+        // cameras are projected against the full route, not just a few sample points.
+        _ = radius // The route query uses its tuned 150 m corridor.
+        return await alongRoute(line, speed: speed, plate: plate, limits: false)?.cameras
     }
 
     /** A mapped road with a posted limit (OSM `maxspeed`), in km/h, and its shape. */
