@@ -133,6 +133,9 @@ struct NavigationOverlay: View {
             .animation(KiteMotion.quick, value: nav.wazeAhead?.alert.id)
             .animation(KiteMotion.standard, value: nav.roadAhead?.event.id)
             .animation(KiteMotion.quick, value: nav.detourOffer?.eventID)
+            .onChange(of: nav.wazeAhead?.alert.id) { id in if id != nil { Haptics.warning() } }
+            .onChange(of: nav.cameraAhead?.startMeters) { meters in if meters != nil { Haptics.warning() } }
+            .onChange(of: nav.roadAhead?.event.id) { id in if id != nil { Haptics.warning() } }
 
             Spacer(minLength: 0)
 

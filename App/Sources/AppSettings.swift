@@ -3,6 +3,18 @@ import SwiftUI
 
 // MARK: - Settings modes
 
+enum MotionStyle: String, CaseIterable, Identifiable {
+    case fast, standard, gentle
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .fast: return "Szybko · ColorOS"
+        case .standard: return "Standardowo"
+        case .gentle: return "Łagodnie"
+        }
+    }
+}
+
 enum ThemeMode: String, CaseIterable, Identifiable {
     case system, light, dark, black
     var id: String { rawValue }
@@ -36,6 +48,12 @@ final class AppSettings: ObservableObject {
 
        @Published var hapticLevel: Haptics.Level {
         didSet { d.set(hapticLevel.rawValue, forKey: "hapticLevel") }
+    }
+    @Published var hapticsEnabled: Bool {
+        didSet { d.set(hapticsEnabled, forKey: "hapticsEnabled") }
+    }
+    @Published var motionStyle: MotionStyle {
+        didSet { d.set(motionStyle.rawValue, forKey: "motionStyle") }
     }
     @Published var theme: ThemeMode { didSet { d.set(theme.rawValue, forKey: "theme") } }
     @Published var units: UnitsMode { didSet { d.set(units.rawValue, forKey: "units") } }
@@ -176,6 +194,8 @@ final class AppSettings: ObservableObject {
         speedSlack = min(20, max(0, d.object(forKey: "speedSlack") as? Int ?? 5))
         parkingButton = d.object(forKey: "parkingButton") as? Bool ?? true
         hapticLevel = Haptics.Level(rawValue: d.string(forKey: "hapticLevel") ?? "") ?? .medium
+        hapticsEnabled = d.object(forKey: "hapticsEnabled") as? Bool ?? true
+        motionStyle = MotionStyle(rawValue: d.string(forKey: "motionStyle") ?? "") ?? .fast
         // Off until the person says yes on the Waze screen.
         waze = d.bool(forKey: "waze")
         wazeAsked = d.bool(forKey: "wazeAsked")

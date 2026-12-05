@@ -80,9 +80,6 @@ struct SettingsView: View {
     let onChange: () -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
-    @State private var musicName = ""
-    @State private var musicLink = ""
-    @State private var musicNote = ""
     @State private var versionTaps = 0
     @State private var loadingSim: CouchScene?
     @State private var simError: String?
@@ -126,9 +123,6 @@ struct SettingsView: View {
                         menuRow("Mapa i wyświetlanie", detail: "Jednostki, parking, pogoda",
                                 icon: "circle.lefthalf.filled", color: 0x334155, grouped: true) { mapPage }
                         groupLine
-                        menuRow("Muzyka", detail: "Apple Music, Spotify i własne linki",
-                                value: MusicCatalog.active(settings).name, icon: "music.note", color: 0xFA2D48, grouped: true) { musicPage }
-                        groupLine
                         menuRow("Moje miejsca", detail: "Dom i praca",
                                 icon: "house.fill", color: 0x16A34A, grouped: true) { placesPage }
                         groupLine
@@ -136,19 +130,9 @@ struct SettingsView: View {
                                 icon: "clock.arrow.circlepath", color: 0x0F766E, grouped: true) {
                             TripHistoryPage { rideAgain?($0, $1) }
                         }
-                    }
-                    settingsGroup {
-                        menuRow("Prywatność", detail: "Navapp bez Google",
-                                icon: "lock.fill", color: 0x475569, grouped: true,
-                                switchOn: $settings.noGoogle) { privacyPage }
                         groupLine
-                        menuRow("O aplikacji", detail: "Wersja " + version,
-                                icon: "info.circle.fill", color: 0x64748B, grouped: true) { aboutPage }
-                        if mind.simUnlocked {
-                            groupLine
-                            menuRow("Tryb symulacji", detail: "Tunel, granica i Umwelt z kanapy",
-                                    icon: "play.rectangle.fill", color: 0x0F766E, grouped: true) { simPage }
-                        }
+                        menuRow("Płynność i haptyka", detail: "Tempo animacji i wibracje dotykowe",
+                                icon: "iphone.radiowaves.left.and.right", color: 0x7C3AED, grouped: true) { motionPage }
                     }
                 }
                 .padding(.horizontal, 16)
@@ -464,6 +448,39 @@ struct SettingsView: View {
         }
         .kiteList()
         .navigationTitle("Muzyka")
+    }
+
+    private var motionPage: some View {
+        Form {
+            Section {
+                Picker(selection: $settings.motionStyle) {
+                    ForEach(MotionStyle.allCases) { style in
+                        Text(style.label).tag(style)
+                    }
+                } label: {
+                    SettingLabel("Tempo animacji", detail: "Zmiana działa od razu w kartach, menu i elementach nawigacji.", icon: "speedometer", color: 0x0891B2)
+                }
+            } footer: {
+                Text("Szybko · ColorOS daje krótkie, sprężyste przejścia. Standardowo jest neutralnie, a Łagodnie wydłuża ruch i ogranicza odbicie.")
+            }
+            Section {
+                Toggle(isOn: $settings.hapticsEnabled) {
+                    SettingLabel("Wibracje dotykowe", detail: "Potwierdzenia kliknięć, wyborów i ważnych akcji.", icon: "iphone.radiowaves.left.and.right", color: 0x7C3AED)
+                }
+                Picker(selection: $settings.hapticLevel) {
+                    ForEach(Haptics.Level.allCases) { level in
+                        Text(level.label).tag(level)
+                    }
+                } label: {
+                    SettingLabel("Siła wibracji", icon: "waveform", color: 0x7C3AED)
+                }
+                .disabled(!settings.hapticsEnabled)
+            } footer: {
+                Text("Wibracje możesz całkowicie wyłączyć. Siła określa intensywność potwierdzeń dotykowych; systemowe ograniczenia iPhone’a nadal mają pierwszeństwo.")
+            }
+        }
+        .kiteList()
+        .navigationTitle("Płynność i haptyka")
     }
 
     private var placesPage: some View {

@@ -194,6 +194,10 @@ struct ContentView: View {
         .animation(.easeOut(duration: 0.25), value: model.roadInfo?.id)
         .animation(.easeOut(duration: 0.2), value: model.tab)
         .kiteType()
+        .transaction { transaction in
+            if transaction.animation != nil { transaction.animation = KiteMotion.current }
+        }
+        .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })
         .preferredColorScheme(settings.colorScheme)
         .overlay {
             if showPlayer && model.nav == nil {

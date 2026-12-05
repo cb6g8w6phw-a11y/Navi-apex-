@@ -7,20 +7,26 @@ enum Haptics {
         var id: String { rawValue }
         var label: String {
             switch self {
-            case .off: return "Off"
-            case .light: return "Light"
-            case .medium: return "Medium"
-            case .strong: return "Strong"
+            case .off: return "Wyłączone"
+            case .light: return "Delikatne"
+            case .medium: return "Średnie"
+            case .strong: return "Wyraźne"
             }
         }
     }
     static var level: Level {
-        get { Level(rawValue: UserDefaults.standard.string(forKey: "hapticLevel") ?? "") ?? .medium }
-        set { UserDefaults.standard.set(newValue.rawValue, forKey: "hapticLevel") }
+        get {
+            let settings = AppSettings.shared
+            return settings.hapticsEnabled ? settings.hapticLevel : .off
+        }
+        set { AppSettings.shared.hapticLevel = newValue }
     }
     static func tap() { play(.light) }
     static func light() { play(.light) }
-    static func select() { play(.light) }
+    static func select() {
+        guard level != .off else { return }
+        UISelectionFeedbackGenerator().selectionChanged()
+    }
     static func success() { play(.medium) }
     static func warning() { play(.strong) }
     static func play(_ min: Level) {
