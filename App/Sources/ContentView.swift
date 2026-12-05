@@ -322,6 +322,7 @@ struct BrowseOverlay: View {
     @FocusState private var searchFocused: Bool
     @Environment(\.colorScheme) private var scheme
     @Environment(\.sidePanel) private var panel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showClosure = false
     @State private var keyboard: CGFloat = 0
     @State private var fuelPeek = false
@@ -439,9 +440,9 @@ struct BrowseOverlay: View {
                                         withAnimation(KiteMotion.bounce) { searchFocused = false }
                                     }
                                     .frame(maxHeight: 280)
-                                    .transition(.asymmetric(
-                                        insertion: .move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.96, anchor: .bottom)),
-                                        removal: .opacity.combined(with: .scale(scale: 0.98, anchor: .bottom))
+                                    .transition(reduceMotion ? .opacity : .modifier(
+                                        active: BubbleRevealModifier(progress: 0),
+                                        identity: BubbleRevealModifier(progress: 1)
                                     ))
                                 }
                                 if voice.listening { ListeningCard(voice: voice) }
@@ -540,6 +541,43 @@ struct BrowseOverlay: View {
                 ResultsList(model: model)
             }
         }
+    }
+}
+
+/**
+ * A compact circular reveal for the search suggestions. Its origin is the lower
+ * centre of the panel, directly above the search field; Reduce Motion uses opacity.
+ */
+private struct BubbleRevealShape: Shape {
+    var progress: CGFloat
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let origin = CGPoint(x: rect.midX, y: rect.maxY)
+        let farthest = [
+            hypot(origin.x - rect.minX, origin.y - rect.minY),
+            hypot(origin.x - rect.maxX, origin.y - rect.minY),
+            hypot(origin.x - rect.minX, origin.y - rect.maxY),
+            hypot(origin.x - rect.maxX, origin.y - rect.maxY)
+        ].max() ?? 0
+        let radius = max(0.5, farthest * max(0, min(progress, 1)))
+        return Path(ellipseIn: CGRect(x: origin.x - radius, y: origin.y - radius,
+                                      width: radius * 2, height: radius * 2))
+    }
+}
+
+private struct BubbleRevealModifier: ViewModifier {
+    let progress: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .mask(BubbleRevealShape(progress: progress))
+            .scaleEffect(0.985 + 0.015 * progress, anchor: .bottom)
+            .opacity(Double(progress))
     }
 }
 
