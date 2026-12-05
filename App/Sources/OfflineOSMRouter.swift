@@ -401,11 +401,7 @@ actor OfflineOSMRouter {
                         }
                         let along = Geo.project(b, on: line, cumulative: cumulative).along
                         let name = next.name
-                        let instruction = phrase + (name.map { " auf \($0)" } ?? "")
-                        let localizedInstruction = name == nil ? phrase :
-                            (AppSettings.shared.language == "pl" ? phrase + " w " + (name ?? "") :
-                             AppSettings.shared.language == "de" ? phrase + " auf " + (name ?? "") :
-                             phrase + " onto " + (name ?? ""))
+                        let localizedInstruction = name.map { phrase + L.t(" na ", " auf ", " onto ") + $0 } ?? phrase
                         steps.append(Maneuver(type: type, instruction: localizedInstruction, location: b,
                                               alongMeters: along, distanceMeters: 0, road: name))
                     }
