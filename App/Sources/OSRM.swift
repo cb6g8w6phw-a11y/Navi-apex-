@@ -487,9 +487,10 @@ public enum Directions {
                               avoidHighways: Bool = false, avoidTolls: Bool = false,
                               useGoogle: Bool = true, via: [LatLng] = [], heading: Double? = nil,
                               alternatives: Bool = false) async -> Result {
-        // Use the locally cached OSM road graph first. Its first use downloads a small corridor;
-        // route searches in that area then run entirely on the iPhone.
-        if let local = await OfflineOSMRouter.shared.route(from: a, to: b, mode: mode) {
+        // Offline routing is used immediately only when there is no connection.
+        // When online, Google / OSRM / Valhalla always get first chance.
+        if !Connectivity.shared.online,
+           let local = await OfflineOSMRouter.shared.route(from: a, to: b, mode: mode) {
             return Result(routes: [local])
         }
         // On foot and by bike the line has to stay on paths, not on a car road Google prefers.
@@ -570,6 +571,10 @@ public enum Directions {
             if !o.isEmpty { return Result(routes: o.map(Roundabouts.settle)) }
         } catch {
             err = error.localizedDescription
+        }
+        // Last resort: use the local OSM graph only after every online router failed.
+        if let local = await OfflineOSMRouter.shared.route(from: a, to: b, mode: mode) {
+            return Result(routes: [local])
         }
         return Result(routes: [], error: err ?? "Nie znaleziono trasy.")
     }
