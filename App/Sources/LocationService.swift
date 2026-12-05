@@ -21,8 +21,20 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
     }
 
     func start() {
-        if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() }
-        manager.startUpdatingLocation()
+        manager.desiredAccuracy = kCLLocationAccuracyBest
+        manager.distanceFilter = kCLDistanceFilterNone
+        manager.pausesLocationUpdatesAutomatically = false
+        switch manager.authorizationStatus {
+        case .notDetermined:
+            manager.requestWhenInUseAuthorization()
+        case .authorizedWhenInUse, .authorizedAlways:
+            manager.startUpdatingLocation()
+            manager.requestLocation()
+        case .denied, .restricted:
+            break
+        @unknown default:
+            manager.requestWhenInUseAuthorization()
+        }
     }
 
     /// Compass updates for the calibrate sheet. The system figure-eight dialog stays off; ours is the one.
@@ -43,12 +55,26 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
         manager.allowsBackgroundLocationUpdates = on
         manager.pausesLocationUpdatesAutomatically = !on
         manager.showsBackgroundLocationIndicator = on
-        manager.startUpdatingLocation()
+        if manager.authorizationStatus == .notDetermined {
+            manager.requestWhenInUseAuthorization()
+        } else if manager.authorizationStatus == .authorizedWhenInUse || manager.authorizationStatus == .authorizedAlways {
+            manager.startUpdatingLocation()
+            // Ask for an immediate fresh fix as navigation starts; continuous updates then
+            // keep the puck, route progress and camera moving together.
+            manager.requestLocation()
+        }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard let loc = locations.last else { return }
+        // Core Location can deliver a batch containing an older cached fix followed by a
+        // fresh one. Never let a stale/invalid coordinate pull the navigation backwards.
+        guard let loc = locations
+            .filter({ $0.horizontalAccuracy >= 0 && $0.timestamp.timeIntervalSinceNow > -20
+                && $0.timestamp.timeIntervalSinceNow < 5
+                && CLLocationCoordinate2DIsValid($0.coordinate) })
+            .max(by: { $0.timestamp < $1.timestamp }) else { return }
         Task { @MainActor in
+            guard self.last == nil || loc.timestamp >= self.last!.timestamp else { return }
             self.last = loc
             self.onUpdate?(loc)
         }
@@ -65,7 +91,13 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
         Task { @MainActor in
             self.authorized = s == .authorizedWhenInUse || s == .authorizedAlways
             self.denied = s == .denied || s == .restricted
-            if self.authorized { self.manager.startUpdatingLocation() }
+            if self.authorized {
+                self.manager.desiredAccuracy = kCLLocationAccuracyBest
+                self.manager.distanceFilter = kCLDistanceFilterNone
+                self.manager.pausesLocationUpdatesAutomatically = false
+                self.manager.startUpdatingLocation()
+                self.manager.requestLocation()
+            }
         }
     }
 
