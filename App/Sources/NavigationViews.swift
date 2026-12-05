@@ -359,7 +359,7 @@ private struct BikeElevationProfile: View {
     @ViewBuilder private var topAlerts: some View {
         if let label = nav.reckoningLabel {
             TopPing(icon: "location.slash.fill", tint: Color(hex: 0x38BDF8),
-                    title: label, detail: "pozycja z czujników")
+                    title: "GPS wspomagany", detail: "")
                 .accessibilityLabel("Sygnał GPS niedokładny. Prowadzenie z czujników telefonu.")
         }
         if let offer = nav.detourOffer, offer.extraSeconds <= -300 {

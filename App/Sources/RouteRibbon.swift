@@ -117,7 +117,8 @@ final class RouteRibbonRenderer: MKOverlayRenderer {
             }
         }
 
-        drawChevrons(ribbon, zoomScale: zoomScale, in: mapRect, context: context)
+        // Direction chevrons belong to live guidance only; route preview stays clean.
+        if ribbon.live { drawChevrons(ribbon, zoomScale: zoomScale, in: mapRect, context: context) }
     }
 
     private func trafficColor(at meters: Double, spans: [(a: Double, b: Double, level: Int)], base: UIColor) -> UIColor {
@@ -178,13 +179,13 @@ final class RouteRibbonRenderer: MKOverlayRenderer {
     /// White direction marks. Drawn with the line, so they are not annotations that get deleted and reborn.
     private func drawChevrons(_ ribbon: RouteRibbon, zoomScale: MKZoomScale, in mapRect: MKMapRect, context: CGContext) {
         let total = ribbon.total
-        let start = ribbon.traveled + 85
+        let start = ribbon.traveled + 180
         let end = min(total, ribbon.traveled + 7_000)
         guard end > start else { return }
         let len = 8 / zoomScale
         let wing = 5.2 / zoomScale
         let pad = mapRect.insetBy(dx: -2_000, dy: -2_000)
-        var m = ceil(start / 150) * 150
+        var m = ceil(start / 220) * 220
         context.saveGState()
         context.setLineCap(.round)
         context.setLineJoin(.round)
@@ -214,7 +215,7 @@ final class RouteRibbonRenderer: MKOverlayRenderer {
                 context.addPath(v)
                 context.strokePath()
             }
-            m += 150
+            m += 220
         }
         context.restoreGState()
     }

@@ -321,6 +321,11 @@ final class Navigator: ObservableObject {
                 filteredSpeedMps += (rawSpeed - filteredSpeedMps) * alpha
             }
             if rawSpeed < 0.25 && filteredSpeedMps < 0.45 { filteredSpeedMps = 0 }
+            // In a car, tiny GPS drift around a stop commonly reports 1–2 km/h.
+            // Keep genuine crawling speed, but suppress the stationary-position wobble.
+            if route.mode == .drive && rawSpeed < 0.62 && filteredSpeedMps < 0.70 {
+                filteredSpeedMps = 0
+            }
             lastSpeedAt = loc.timestamp
             speedMps = max(0, filteredSpeedMps)
         }

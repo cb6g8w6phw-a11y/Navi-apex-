@@ -372,9 +372,10 @@ enum MapIcons {
      * white by day).
      */
     static func puck(dark: Bool) -> UIImage {
-        let size = CGSize(width: 76, height: 76)
+        let size = CGSize(width: 58, height: 58)
         return UIGraphicsImageRenderer(size: size).image { ctx in
             let g = ctx.cgContext
+            g.scaleBy(x: 58.0 / 76.0, y: 58.0 / 76.0)
             let disc = UIBezierPath(ovalIn: CGRect(x: 6, y: 6, width: 64, height: 64))
             (dark ? UIColor(hex: 0x0F172A, alpha: 0.6) : UIColor(white: 1, alpha: 0.75)).setFill()
             disc.fill()

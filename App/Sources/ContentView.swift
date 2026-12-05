@@ -283,10 +283,11 @@ struct ModeMapSwitch: View {
                     .background(Capsule().fill(on ? Color(hex: tint(m)) : Color.primary.opacity(0.08)))
                 }
                 .buttonStyle(.plain)
+                .frame(maxWidth: .infinity)
                 .accessibilityLabel(title(m))
             }
         }
-        .fixedSize(horizontal: true, vertical: false)
+        .frame(maxWidth: .infinity)
     }
 
     private func icon(_ m: TravelMode) -> String {
@@ -451,23 +452,27 @@ struct BrowseOverlay: View {
                                 }
                                 if voice.listening { ListeningCard(voice: voice) }
                                 if !searchFocused && !voice.listening && !hasSheet {
-                                    HStack(spacing: 6) {
+                                    VStack(spacing: 6) {
                                         ModeMapSwitch(settings: settings)
+                                            .frame(maxWidth: .infinity)
                                         if settings.fuelOn, let best = model.fuelBest, model.fuelInfo == nil, model.roadInfo == nil {
-                                            if settings.fuelOnReserve || fuelPeek {
-                                                FuelChip(station: best, meters: model.userLatLng.map { $0.distance(to: best.location) }) {
-                                                    withAnimation { model.fuelInfo = best }
+                                            HStack {
+                                                Spacer(minLength: 0)
+                                                if settings.fuelOnReserve || fuelPeek {
+                                                    FuelChip(station: best, meters: model.userLatLng.map { $0.distance(to: best.location) }) {
+                                                        withAnimation { model.fuelInfo = best }
+                                                    }
+                                                } else {
+                                                    Button { withAnimation { fuelPeek = true } } label: {
+                                                        Image(systemName: "fuelpump.fill")
+                                                            .font(.system(size: 13, weight: .semibold))
+                                                            .foregroundColor(Color(hex: 0x16A34A))
+                                                            .frame(width: 34, height: 28)
+                                                            .glassButton(Capsule())
+                                                    }
+                                                    .buttonStyle(.plain)
+                                                    .accessibilityLabel("Pokaż ceny paliw")
                                                 }
-                                            } else {
-                                                Button { withAnimation { fuelPeek = true } } label: {
-                                                    Image(systemName: "fuelpump.fill")
-                                                        .font(.system(size: 13, weight: .semibold))
-                                                        .foregroundColor(Color(hex: 0x16A34A))
-                                                        .frame(width: 34, height: 28)
-                                                        .glassButton(Capsule())
-                                                }
-                                                .buttonStyle(.plain)
-                                                .accessibilityLabel("Pokaż ceny paliw")
                                             }
                                         }
                                     }
