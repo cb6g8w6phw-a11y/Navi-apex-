@@ -490,9 +490,12 @@ public enum Directions {
         // Offline routing is used immediately only when there is no connection.
         // When online, Google / OSRM / Valhalla always get first chance.
         let hasNetwork = await Connectivity.shared.online
-        if !hasNetwork,
-           let local = await OfflineOSMRouter.shared.route(from: a, to: b, mode: mode, via: via, avoidHighways: avoidHighways, avoidTolls: avoidTolls) {
-            return Result(routes: [local])
+        if !hasNetwork {
+            if let local = await OfflineOSMRouter.shared.route(from: a, to: b, mode: mode, via: via,
+                                                               avoidHighways: avoidHighways, avoidTolls: avoidTolls) {
+                return Result(routes: [local])
+            }
+            return Result(routes: [], error: "Brak internetu i brak zapisanych danych OSM dla tego obszaru.")
         }
         // On foot and by bike the line has to stay on paths, not on a car road Google prefers.
         if (mode == .bike || mode == .walk), heading == nil {
