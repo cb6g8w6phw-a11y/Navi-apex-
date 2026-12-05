@@ -446,7 +446,7 @@ struct PillButton: View {
             .padding(.horizontal, 20)
             .frame(height: 52)
             .foregroundColor(filled ? Vela.onAccent(scheme) : Vela.onTonal(scheme))
-            .background(Capsule().fill(filled ? Vela.accent(scheme) : Vela.tonal(scheme)))
+            .background(Capsule().fill(filled ? Vela.accentColor(scheme) : Vela.tonal(scheme)))
         }
         .buttonStyle(.plain)
     }
