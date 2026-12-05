@@ -20,6 +20,7 @@ actor OfflineOSMRouter {
     private var graph: Graph?
     private var adjacency: [Int64: [Edge]] = [:]
     private var nodeByID: [Int64: Node] = [:]
+    private var spatialGrid: [String: [Int64]] = [:]
     private var tileGraphs: [String: Graph] = [:]
     private var tileLastUsed: [String: Date] = [:]
     private var loadingTiles = Set<String>()
@@ -38,7 +39,7 @@ actor OfflineOSMRouter {
         let points = [start] + via + [end]
         guard points.count >= 2,
               zip(points, points.dropFirst()).allSatisfy({ $0.distance(to: $1) < 38_000 }) else { return nil }
-        guard await loadTiles(covering: points), !nodeByID.isEmpty else { return nil }
+        guard await loadTiles(covering: points, mode: mode), !nodeByID.isEmpty else { return nil }
 
         var line: [LatLng] = []
         var maneuvers: [Maneuver] = []
@@ -74,7 +75,7 @@ actor OfflineOSMRouter {
     }
 
     /// Loads a rectangular corridor as fixed 0.1° tiles. Cached tiles are reused independently.
-    private func loadTiles(covering points: [LatLng]) async -> Bool {
+    private func loadTiles(covering points: [LatLng], mode: TravelMode) async -> Bool {
         guard let minLat = points.map(\.lat).min(), let maxLat = points.map(\.lat).max(),
               let minLon = points.map(\.lng).min(), let maxLon = points.map(\.lng).max() else { return false }
         let south = minLat - 0.015, north = maxLat + 0.015
@@ -86,15 +87,15 @@ actor OfflineOSMRouter {
 
         for latIndex in latStart...latEnd {
             for lonIndex in lonStart...lonEnd {
-                let key = "osm-tile-\(latIndex)_\(lonIndex)"
-                await loadTile(key: key, latIndex: latIndex, lonIndex: lonIndex)
+                let key = "osm-tile-\(mode.rawValue)_\(latIndex)_\(lonIndex)"
+                await loadTile(key: key, latIndex: latIndex, lonIndex: lonIndex, mode: mode)
             }
         }
         rebuildMergedGraph()
         return points.allSatisfy { nearest($0) != nil }
     }
 
-    private func loadTile(key: String, latIndex: Int, lonIndex: Int) async {
+    private func loadTile(key: String, latIndex: Int, lonIndex: Int, mode: TravelMode) async {
         if tileGraphs[key] != nil {
             tileLastUsed[key] = Date()
             return
@@ -121,7 +122,7 @@ actor OfflineOSMRouter {
         request.timeoutInterval = 30
         guard let (data, response) = try? await session.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200,
-              let parsed = Self.parse(data, bounds: (south, west, north, east)),
+              let parsed = Self.parse(data, bounds: (south, west, north, east), mode: mode),
               parsed.nodes.count > 20, parsed.edges.count > 20 else { return }
         tileGraphs[key] = parsed
         tileLastUsed[key] = Date()
@@ -150,6 +151,10 @@ actor OfflineOSMRouter {
             for edge in value.edges { edges["\(edge.from):\(edge.to)"] = edge }
         }
         nodeByID = nodes
+        spatialGrid.removeAll(keepingCapacity: true)
+        for node in nodes.values {
+            spatialGrid[Self.gridKey(node.lat, node.lon), default: []].append(node.id)
+        }
         adjacency.removeAll(keepingCapacity: true)
         for edge in edges.values { adjacency[edge.from, default: []].append(edge) }
         graph = nodes.isEmpty ? nil : Graph(nodes: Array(nodes.values), edges: Array(edges.values),
@@ -188,7 +193,7 @@ actor OfflineOSMRouter {
         }
     }
 
-    private static func parse(_ data: Data, bounds: (Double, Double, Double, Double)) -> Graph? {
+    private static func parse(_ data: Data, bounds: (Double, Double, Double, Double), mode: TravelMode) -> Graph? {
         let reader = OSMXMLReader(data: data)
         guard reader.read() else { return nil }
         let nodes = reader.nodes.values.filter {
@@ -199,7 +204,7 @@ actor OfflineOSMRouter {
         var edges: [Edge] = []
         for way in reader.ways {
             let tags = way.tags
-            guard allowedWay(tags), way.refs.count >= 2 else { continue }
+            guard allowedWay(tags, mode: mode), way.refs.count >= 2 else { continue }
             let highway = tags["highway"] ?? "road"
             let name = tags["name"] ?? tags["ref"]
             let speed = maxSpeed(tags["maxspeed"])
@@ -223,8 +228,9 @@ actor OfflineOSMRouter {
         return Graph(nodes: nodes, edges: edges, south: bounds.0, west: bounds.1, north: bounds.2, east: bounds.3)
     }
 
-    private static func allowedWay(_ tags: [String: String]) -> Bool {
+    private static func allowedWay(_ tags: [String: String], mode: TravelMode) -> Bool {
         let h = tags["highway"] ?? ""
+        if mode == .drive && ["footway", "path", "steps", "cycleway", "pedestrian"].contains(h) { return false }
         if ["construction", "proposed", "abandoned", "razed", "raceway"].contains(h) { return false }
         if tags["access"] == "no" || tags["access"] == "private" { return false }
         return ["motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link",
@@ -240,10 +246,25 @@ actor OfflineOSMRouter {
         let lat = (a.lat + b.lat) * .pi / 360
         return hypot((b.lon - a.lon) * 111_320 * cos(lat), (b.lat - a.lat) * 110_540)
     }
+    private static func gridKey(_ lat: Double, _ lon: Double) -> String {
+        "\(Int(floor(lat * 200))):\(Int(floor(lon * 200)))"
+    }
+
     private func nearest(_ p: LatLng) -> Node? {
+        let latCell = Int(floor(p.lat * 200)), lonCell = Int(floor(p.lng * 200))
+        var candidates: [Node] = []
+        for dy in -1...1 {
+            for dx in -1...1 {
+                let key = "\(latCell + dy):\(lonCell + dx)"
+                for id in spatialGrid[key] ?? [] {
+                    if let node = nodeByID[id] { candidates.append(node) }
+                }
+            }
+        }
         let origin = Node(id: 0, lat: p.lat, lon: p.lng)
-        return nodeByID.values.min { Self.distance(origin, $0) < Self.distance(origin, $1) }
-            .flatMap { Self.distance(origin, $0) < 180 ? $0 : nil }
+        guard let best = candidates.min(by: { Self.distance(origin, $0) < Self.distance(origin, $1) }),
+              Self.distance(origin, best) < 180 else { return nil }
+        return best
     }
 
     private struct Item { var id: Int64; var cost: Double }
