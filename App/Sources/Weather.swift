@@ -149,19 +149,19 @@ final class WeatherNow: ObservableObject {
 
     static func words(_ code: Int) -> String {
         switch code {
-        case 0: return "Clear"
-        case 1: return "Mostly clear"
-        case 2: return "Partly cloudy"
-        case 3: return "Overcast"
-        case 45, 48: return "Fog"
-        case 51...57: return "Drizzle"
-        case 61...65: return "Rain"
-        case 66, 67: return "Freezing rain"
-        case 71...77: return "Snow"
-        case 80...82: return "Rain showers"
-        case 85, 86: return "Snow showers"
-        case 95...99: return "Thunderstorm"
-        default: return "Cloudy"
+        case 0: return "Słonecznie"
+        case 1: return "Przeważnie bezchmurnie"
+        case 2: return "Częściowe zachmurzenie"
+        case 3: return "Pochmurno"
+        case 45, 48: return "Mgła"
+        case 51...57: return "Mżawka"
+        case 61...65: return "Deszcz"
+        case 66, 67: return "Marznący deszcz"
+        case 71...77: return "Śnieg"
+        case 80...82: return "Przelotny deszcz"
+        case 85, 86: return "Przelotny śnieg"
+        case 95...99: return "Burza"
+        default: return "Zachmurzenie"
         }
     }
 }
@@ -506,12 +506,12 @@ struct WeatherSheet: View {
 
     private func stats(_ d: WeatherNow.Detail) -> some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-            stat("thermometer.medium", "Feels like", "\(Int(d.feelsLike.rounded()))°")
-            stat("wind", "Wind", "\(Int(d.wind.rounded())) \(windUnit)" + (d.gust > d.wind + 8 ? " (gusts \(Int(d.gust.rounded())))" : ""))
-            stat("humidity.fill", "Humidity", "\(d.humidity)%")
-            stat("drop.fill", "Rain now", d.rainNow > 0 ? String(format: "%.1f mm", d.rainNow) : "None")
-            if !d.sunrise.isEmpty { stat("sunrise.fill", "Sunrise", d.sunrise) }
-            if !d.sunset.isEmpty { stat("sunset.fill", "Sunset", d.sunset) }
+            stat("thermometer.medium", "Odczuwalna", "\(Int(d.feelsLike.rounded()))°")
+            stat("wind", "Wiatr", "\(Int(d.wind.rounded())) \(windUnit)" + (d.gust > d.wind + 8 ? " (porywy \(Int(d.gust.rounded())))" : ""))
+            stat("humidity.fill", "Wilgotność", "\(d.humidity)%")
+            stat("drop.fill", "Deszcz teraz", d.rainNow > 0 ? String(format: "%.1f mm", d.rainNow) : "Brak")
+            if !d.sunrise.isEmpty { stat("sunrise.fill", "Wschód słońca", d.sunrise) }
+            if !d.sunset.isEmpty { stat("sunset.fill", "Zachód słońca", d.sunset) }
         }
     }
 
