@@ -101,7 +101,7 @@ private struct RouteQuickInfo: View {
     }
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 5) {
+        VStack(alignment: .trailing, spacing: 8) {
             if route.mode == .drive {
                 HStack(spacing: 5) {
                     Image(systemName: "fuelpump.fill").foregroundColor(Color(hex: 0x80DCCB))
@@ -112,6 +112,7 @@ private struct RouteQuickInfo: View {
                     }
                 }
                 .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                .lineLimit(1)
                 .foregroundColor(Color(hex: 0xE8EEF5))
                 .padding(.horizontal, 9)
                 .padding(.vertical, 6)
@@ -131,7 +132,8 @@ private struct RouteQuickInfo: View {
             }
             if settings.weatherOn {
                 WeatherMiniBadge()
-                    .padding(.top, 2)
+                    .padding(.top, 3)
+                    .frame(maxWidth: 184, alignment: .trailing)
             }
         }
         .fixedSize(horizontal: false, vertical: true)

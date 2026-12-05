@@ -195,9 +195,12 @@ struct ContentView: View {
         .animation(KiteMotion.easeOut, value: model.tab)
         .kiteType()
         .transaction { transaction in
-            if transaction.animation != nil { transaction.animation = KiteMotion.current }
+            if let animation = transaction.animation {
+                transaction.animation = animation.speed(1 / KiteMotion.durationScale)
+            }
         }
-        .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })
+        .buttonStyle(PressableButtonStyle())
+        .toggleStyle(HapticToggleStyle())
         .preferredColorScheme(settings.colorScheme)
         .overlay {
             if showPlayer && model.nav == nil {
@@ -431,8 +434,15 @@ struct BrowseOverlay: View {
                         .overlay(alignment: .bottom) {
                             VStack(spacing: 8) {
                                 if searchFocused {
-                                    SuggestionsPanel(model: model) { searchFocused = false }
-                                        .frame(maxHeight: 280)
+                                    SuggestionsPanel(model: model) {
+                                        Haptics.select()
+                                        withAnimation(KiteMotion.bounce) { searchFocused = false }
+                                    }
+                                    .frame(maxHeight: 280)
+                                    .transition(.asymmetric(
+                                        insertion: .move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.96, anchor: .bottom)),
+                                        removal: .opacity.combined(with: .scale(scale: 0.98, anchor: .bottom))
+                                    ))
                                 }
                                 if voice.listening { ListeningCard(voice: voice) }
                                 if !searchFocused && !voice.listening && !hasSheet {
@@ -483,6 +493,7 @@ struct BrowseOverlay: View {
                 .padding(.top, 6)
                 .inSidePanel(panel)
             }
+            .animation(KiteMotion.bounce, value: searchFocused)
             .animation(KiteMotion.current, value: hasSheet)
             .animation(KiteMotion.easeOut, value: idle)
         }
@@ -544,6 +555,7 @@ struct SearchBar: View {
         HStack(spacing: 14) {
             if focused.wrappedValue || !model.results.isEmpty || model.selected != nil {
                 Button {
+                    Haptics.select()
                     if focused.wrappedValue { focused.wrappedValue = false } else { model.clearSearch() }
                 } label: {
                     Image(systemName: "arrow.left").font(.system(size: 22, weight: .semibold))
@@ -570,6 +582,7 @@ struct SearchBar: View {
                 ProgressView().frame(width: 48, height: 48)
             } else if !model.query.isEmpty || !model.results.isEmpty || model.selected != nil {
                 Button {
+                    Haptics.tap()
                     model.clearSearch()
                     focused.wrappedValue = false
                 } label: {
@@ -581,6 +594,7 @@ struct SearchBar: View {
                 .accessibilityLabel("Clear search")
             } else {
                 Button {
+                    Haptics.tap()
                     focused.wrappedValue = false
                     voice.start(onDone: { text in
                         model.query = text
@@ -596,6 +610,8 @@ struct SearchBar: View {
             }
         }
         .foregroundColor(.primary)
+        .animation(KiteMotion.bounce, value: focused.wrappedValue)
+        .onChange(of: focused.wrappedValue) { active in if active { Haptics.select() } }
         .padding(.leading, 12)
         .padding(.trailing, 8)
         .frame(height: 44)

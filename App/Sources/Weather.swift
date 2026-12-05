@@ -141,7 +141,7 @@ final class WeatherNow: ObservableObject {
         if let wind, wind >= 40 { return L.t("Wiatr", "Wind", "Windy") }
         switch r.code {
         case 0: return L.t("Słonecznie", "Sonnig", "Sunny")
-        case 1, 2: return L.t("Częściowe zachmurzenie", "Teilweise bewölkt", "Partly cloudy")
+        case 1, 2: return L.t("Zachmurzenie", "Bewölkt", "Cloudy")
         case 3: return L.t("Zachmurzenie", "Bewölkt", "Cloudy")
         default: return L.t("Zachmurzenie", "Bewölkt", "Cloudy")
         }
@@ -223,7 +223,7 @@ private struct WeatherBadgeIcon: View {
         ZStack {
             Image(systemName: WeatherNow.symbol(reading, wind: wind))
                 .symbolRenderingMode(.multicolor)
-                .font(.system(size: 22, weight: .bold))
+                .font(.system(size: 18, weight: .bold))
                 .scaleEffect(motion == "sun" && animationActive ? 1.16 : (motion == "sun" ? 0.96 : 1))
                 .rotationEffect(.degrees(motion == "wind" && animationActive ? 7 : (motion == "wind" ? -7 : 0)))
                 .offset(x: motion == "wind" && animationActive ? 3 : 0)
@@ -254,7 +254,7 @@ private struct WeatherBadgeIcon: View {
                 .offset(y: 7)
             }
         }
-        .frame(width: 32, height: 30)
+        .frame(width: 26, height: 26)
         .animation(reduceMotion ? nil : motionAnimation, value: animationActive)
         .onAppear { if !reduceMotion && motion != "still" { animationActive = true } }
         .onChange(of: motion) { _ in
@@ -275,23 +275,23 @@ struct WeatherMiniBadge: View {
     var body: some View {
         if let reading = weather.reading {
             let wind = weather.detail?.wind
-            HStack(spacing: 7) {
+            HStack(spacing: 6) {
                 WeatherBadgeIcon(reading: reading, wind: wind)
                 Text("\(Int(reading.temperature.rounded()))°")
-                    .font(.system(size: 13, weight: .bold))
+                    .font(.system(size: 12, weight: .bold))
                     .monospacedDigit()
                     .foregroundColor(Color(hex: 0xF3F6FA))
                 Text(WeatherNow.condition(reading, wind: wind))
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 10, weight: .semibold))
                     .foregroundColor(Color(hex: 0xD5DFE9))
                     .lineLimit(1)
                     .minimumScaleFactor(0.52)
                     .allowsTightening(true)
                     .layoutPriority(-1)
             }
-            .padding(.horizontal, 10)
-            .frame(maxWidth: 205, alignment: .trailing)
-            .frame(height: 42)
+            .padding(.horizontal, 9)
+            .frame(maxWidth: 184, alignment: .trailing)
+            .frame(height: 38)
             .background(Capsule().fill(Color(hex: 0x111B27).opacity(0.96)))
             .overlay(Capsule().stroke(Color.white.opacity(0.10), lineWidth: 1))
             .shadow(color: .black.opacity(0.18), radius: 7, y: 2)

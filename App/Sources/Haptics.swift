@@ -26,6 +26,16 @@ enum Haptics {
     static func success() { play(.medium) }
     static func warning() { play(.medium) }
 
+    /// Notification feedback follows the same master switch and selected intensity as taps.
+    static func notification(_ type: UINotificationFeedbackGenerator.FeedbackType) {
+        let current = level
+        guard current != .off else { return }
+        let generator = UINotificationFeedbackGenerator()
+        generator.prepare()
+        generator.notificationOccurred(type)
+        if current == .strong { impact(style: .medium) }
+    }
+
     /// Selection feedback remains a selection tick, with a strength-dependent impact layered
     /// only for the two stronger settings (UIKit's selection generator has no intensity API).
     static func select() {

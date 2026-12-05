@@ -65,11 +65,34 @@ enum KiteMotion {
     }
 }
 
+struct HapticToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 12) {
+            configuration.label
+            Spacer(minLength: 8)
+            Toggle("", isOn: Binding(
+                get: { configuration.isOn },
+                set: { value in
+                    guard value != configuration.isOn else { return }
+                    Haptics.select()
+                    configuration.isOn = value
+                }
+            ))
+            .labelsHidden()
+            .toggleStyle(.switch)
+        }
+        .contentShape(Rectangle())
+    }
+}
+
 struct PressableButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .opacity(configuration.isPressed ? 0.82 : 1)
             .animation(KiteMotion.current, value: configuration.isPressed)
+            .onChange(of: configuration.isPressed) { pressed in
+                if pressed { Haptics.tap() }
+            }
     }
 }

@@ -33,7 +33,7 @@ struct PlaceHeader: View {
             StatusText(place: place).font(.subheadline)
             // The one thing most people want, in reach even with the sheet down.
             HStack(spacing: 10) {
-                Button { model.openDirections(to: place) } label: {
+                Button { Haptics.select(); model.openDirections(to: place) } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "arrow.triangle.turn.up.right.diamond.fill").font(.system(size: 20, weight: .bold))
                         Text("Trasa").font(.system(size: 20, weight: .heavy))
@@ -44,6 +44,7 @@ struct PlaceHeader: View {
                 }
                 .buttonStyle(.plain)
                 Button {
+                    Haptics.impact(style: .medium)
                     model.openDirections(to: place)
                     model.autoStart = true
                 } label: {
