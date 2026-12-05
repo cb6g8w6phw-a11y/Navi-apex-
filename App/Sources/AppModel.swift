@@ -704,7 +704,7 @@ final class AppModel: ObservableObject {
                 directions?.routes[m] = ranked
                 if m == .drive { directions?.stickerNote = stickerLine(from: from, to: to, line: r.routes.first?.polyline ?? []) }
                 if r.routes.isEmpty {
-                    directions?.errors[m] = Connectivity.explain(r.error == "Nie znaleziono trasy." ? "Nie znaleziono trasy." : "Nie udało się teraz pobrać trasy. Spróbuj ponownie za chwilę.")
+                    directions?.errors[m] = Connectivity.explain(r.error == "No route found." ? "Nie znaleziono trasy." : "Nie udało się teraz pobrać trasy. Spróbuj ponownie za chwilę.")
                 }
                 if m == directions?.mode {
                     frameRoute()
