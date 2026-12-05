@@ -975,20 +975,13 @@ struct VelaMapView: UIViewRepresentable {
                 func quicker(_ r: Route) -> Bool { r.durationSeconds <= best + 45 }
                 for r in alts {
                     let paint = UIColor(hex: 0x8793A1).withAlphaComponent(quicker(r) ? 0.72 : 0.42)
-                    bake(r.polyline, LineStyle(color: UIColor.black, width: 6.5, alpha: 0.22, relative: 0.78))
-                    bake(r.polyline, LineStyle(color: paint, width: 3.8, alpha: 0.9, relative: 0.48))
+                    bake(r.polyline, LineStyle(color: paint, width: 3.6, alpha: 0.9, relative: 0.48))
                 }
-                // A native full-length MKPolyline remains underneath the animated ribbon.
-                // This is a persistent fallback if the custom overlay is re-created during a view transition.
+                // A single thin native fallback sits exactly under the animated ribbon.
+                // It has the same width and colour, so it cannot create a dark outline or road-sized band.
                 if trip == nil, let active = main, active.polyline.count >= 2 {
-                    // A continuous, full-geometry MapKit line is independent of the animated ribbon.
-                    // The dark casing keeps it readable on both the dark basemap and bright roads.
-                    if let casing = makeLine(active.polyline,
-                                             LineStyle(color: UIColor.black, width: 8.5, alpha: 0.52, relative: 0.86)) {
-                        lockedLines.append(casing)
-                    }
                     if let base = makeLine(active.polyline,
-                                           LineStyle(color: UIColor(hex: 0x45DDF2), width: 4.8, alpha: 0.92, relative: 0.78)) {
+                                           LineStyle(color: UIColor(hex: 0x45DDF2), width: 4.0, alpha: 0.92, relative: 0.78)) {
                         activeRouteLine = base.line
                         activeRouteStyle = base.style
                         lockedLines.append(base)
