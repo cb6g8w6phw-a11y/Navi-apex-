@@ -722,7 +722,7 @@ struct TripBar: View {
             Button(action: onEnd) {
                 Image(systemName: "xmark")
                     .font(.system(size: 16, weight: .heavy))
-                    .foregroundColor(scheme == .dark ? Vela.closedText(scheme))
+                    .foregroundColor(Vela.closedText(scheme))
                     .frame(width: 44, height: 44)
                     .background(Circle().fill(scheme == .dark ? Color(hex: 0x3B1820) : Color(hex: 0xFEE2E2)))
             }
