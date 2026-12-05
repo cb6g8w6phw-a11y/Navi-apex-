@@ -1156,11 +1156,11 @@ struct RouteWazeSummary: View {
         // Waze live reports, the live map feed and OSM cameras run in parallel.
         // Each source has a fixed wait, so a stalled public service cannot leave the panel spinning.
         async let closuresFetch: [WazeAlert]? = useWaze
-            ? timedFetch(15_000_000_000) { await Waze.alongRoute(line) } : []
+            ? timedFetch(25_000_000_000) { await Waze.alongRoute(line) } : []
         async let liveFetch: [WazeAlert]? = useWaze
-            ? timedFetch(15_000_000_000) { await WazeLive.shared.alongRoute(line, here: line[0]) } : []
+            ? timedFetch(25_000_000_000) { await WazeLive.shared.alongRoute(line, here: line[0]) } : []
         async let cameraFetch: [RoadCamera]? = useCameras
-            ? timedFetch(15_000_000_000) {
+            ? timedFetch(20_000_000_000) {
                 await Overpass.cameras(along: line, radius: 45, speed: speedCameras, plate: plateCameras)
               } : []
         let (closures, live, cameras) = await (closuresFetch, liveFetch, cameraFetch)
