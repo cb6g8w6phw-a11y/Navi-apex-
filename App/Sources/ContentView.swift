@@ -398,12 +398,12 @@ struct BrowseOverlay: View {
                         .padding(.trailing, 96)
                         .padding(.top, 2)
                 }
-                // Map buttons: layers and the compass on the right, under the top cards.
+                // Compact map buttons, lifted closer to the top edge.
                 VStack {
                     HStack(alignment: .top) {
                         Spacer()
-                        VStack(spacing: 12) {
-                            MapFab(icon: "square.3.layers.3d", size: 56) { model.showLayers = true }
+                        VStack(spacing: 8) {
+                            MapFab(icon: "square.3.layers.3d", size: 44) { model.showLayers = true }
                                 .accessibilityLabel("Map layers")
                             if settings.parkingButton || settings.parking != nil {
                                 Menu {
@@ -415,8 +415,8 @@ struct BrowseOverlay: View {
                                 } label: {
                                     Image(systemName: "parkingsign")
                                         .font(.system(size: 22, weight: .semibold))
-                                        .foregroundColor(settings.parking != nil ? Vela.routeBlue : .primary)
-                                        .frame(width: 56, height: 56)
+                                        .foregroundColor(settings.parking != nil ? Vela.accent : .primary)
+                                        .frame(width: 44, height: 44)
                                         .glassButton(Circle())
                                 }
                             }
@@ -424,7 +424,7 @@ struct BrowseOverlay: View {
                                 Button { model.map?.setDirection(0, animated: true) } label: {
                                     CompassNeedle()
                                         .rotationEffect(.degrees(-model.mapHeading))
-                                        .frame(width: 56, height: 56)
+                                        .frame(width: 44, height: 44)
                                         .glass(Circle())
                                 }
                                 .buttonStyle(.plain)
@@ -434,7 +434,7 @@ struct BrowseOverlay: View {
                         }
                     }
                     // With a side panel the search box isn't above them: they go to the top right.
-                    .padding(.top, panel > 0 ? 10 : idle ? 64 : 16)
+                    .padding(.top, panel > 0 ? 8 : idle ? 48 : 12)
                     Spacer()
                     // During navigation, NavigationOverlay owns the single recenter control.
                     // Do not stack a second map-location button underneath it.
@@ -442,7 +442,7 @@ struct BrowseOverlay: View {
                         HStack(alignment: .bottom) {
                             Spacer()
                             VStack(alignment: .trailing, spacing: 10) {
-                                MapFab(icon: "location.north.fill", tint: Vela.accent, size: 60, prominent: true) {
+                                MapFab(icon: "location.north.fill", tint: Vela.accent, size: 48, prominent: true) {
                                     model.centerOnUser()
                                 }
                                 .accessibilityLabel(model.location.denied ? "Enable location in Settings" : "Centre on me")
@@ -535,7 +535,7 @@ struct BrowseOverlay: View {
                                     .offset(y: hasSheet ? -(geo.size.height - 50) : 0)
                                     .animation(reduceMotion ? nil : NavMotionEngine.animation(for: .drawer), value: hasSheet)
                             }
-                            .padding(.bottom, searchFocused || voice.listening ? 8 : 0)
+                            .padding(.bottom, searchFocused || voice.listening ? 8 : dockTop + 10)
                         }
                         .ignoresSafeArea(edges: searchFocused ? [] : .bottom)
                         .inSidePanel(panel)
@@ -781,7 +781,7 @@ struct SuggestionsPanel: View {
                             }
                             .labelStyle(.titleOnly)
                             .buttonBorderShape(.capsule)
-                            .tint(Vela.routeBlue)
+                            .tint(Vela.accent)
                         }
                         .padding(.horizontal, 18)
                         .frame(height: 50)
@@ -792,7 +792,7 @@ struct SuggestionsPanel: View {
                             Text("Recent").font(.subheadline.weight(.semibold)).foregroundColor(.secondary)
                             Spacer()
                             Button("Clear") { settings.recents = []; settings.recentPlaces = [] }
-                                .font(.subheadline).foregroundColor(Vela.routeBlue)
+                                .font(.subheadline).foregroundColor(Vela.accent)
                         }
                         .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 4)
                         ForEach(settings.recentPlaces.prefix(5)) { p in
@@ -845,7 +845,7 @@ struct SuggestionsPanel: View {
                 .overlay {
                     RoundedRectangle(cornerRadius: 22, style: .continuous)
                         .stroke(
-                            LinearGradient(colors: [Vela.accent.opacity(0.24), Color.white.opacity(0.07), Vela.amber.opacity(0.10)],
+                            LinearGradient(colors: [Vela.accent.opacity(0.24), Color.white.opacity(0.07), Vela.accent.opacity(0.10)],
                                            startPoint: .topLeading, endPoint: .bottomTrailing),
                             lineWidth: 0.9
                         )
@@ -911,7 +911,7 @@ struct Shortcuts: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            PlaceTile(model: model, icon: "house.fill", color: Vela.routeBlue, title: "Dom", place: settings.home) {
+            PlaceTile(model: model, icon: "house.fill", color: Vela.accent, title: "Dom", place: settings.home) {
                 done()
                 model.picking = .home
             } go: { done() }

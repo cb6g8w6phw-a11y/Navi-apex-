@@ -1660,7 +1660,7 @@ struct AlongRouteSheet: View {
                                     .font(.subheadline.weight(.semibold))
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(.horizontal, 12).frame(height: 40)
-                                    .background(RoundedRectangle(cornerRadius: 10).fill(picked == k.0 ? Vela.routeBlue.opacity(0.22) : Color.secondary.opacity(0.12)))
+                                    .background(RoundedRectangle(cornerRadius: 10).fill(picked == k.0 ? Vela.accent.opacity(0.22) : Color.secondary.opacity(0.12)))
                             }
                             .buttonStyle(.plain)
                         }
@@ -1691,7 +1691,7 @@ struct AlongRouteSheet: View {
                                     Spacer()
                                     VStack(alignment: .trailing, spacing: 2) {
                                         Text("in \(Fmt.distance(f.ahead))").font(.subheadline.weight(.medium)).foregroundColor(.primary)
-                                        Text("Add stop").font(.caption.weight(.semibold)).foregroundColor(Vela.routeBlue)
+                                        Text("Add stop").font(.caption.weight(.semibold)).foregroundColor(Vela.accent)
                                     }
                                 }
                             }

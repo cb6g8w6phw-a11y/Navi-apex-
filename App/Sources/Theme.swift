@@ -2,18 +2,19 @@ import SwiftUI
 import UIKit
 
 /**
- * OnePlus Red palette: bright red for active controls, deeper reds for filled surfaces,
- * with separate semantic colors for cameras, police and road status.
+ * Frost Ice palette: cool translucent surfaces with a single icy-blue accent.
+ * Police, camera and road-status colors remain semantic and independent.
  */
 enum Vela {
     static var black: Bool { AppSettings.shared.theme == .black }
-    static let accent = Color(hex: 0xFF3B3F)
-    static let accentSoft = Color(hex: 0xB3161B)
-    static let accentDark = Color(hex: 0x7A1418)
+    static let accent = Color(hex: 0x8FD3FF)
+    static let accentSoft = Color(hex: 0x4FB3FF)
+    static let accentDark = Color(hex: 0x0F3A5C)
     static let amber = Color(hex: 0xFFBD59)
     static let routeBlue = Color(hex: 0x2F7BFF)
-    static let navGreen = Color(hex: 0x7A1418)
-    static let navBand = Color(hex: 0x1A0708)
+    static let routeLine = Color(hex: 0xFFD166)
+    static let navGreen = Color(hex: 0x0F3A5C)
+    static let navBand = Color(hex: 0x07121C)
     static let open = Color(hex: 0x16A34A)
     static let openDark = Color(hex: 0x4ADE80)
     /// Dark red reserved for filled closed-state alerts and pills.
@@ -26,32 +27,36 @@ enum Vela {
     static let camera = Color(hex: 0xFF8A00)
     static let police = Color(hex: 0x2F7BFF)
 
-    /// Filled controls use a deeper red in dark mode so white labels meet WCAG AA.
+    /// Filled controls use a deeper blue in dark mode so the dark label meets WCAG AA.
     static func accentColor(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? accentSoft : Color(hex: 0xE5262B)
+        scheme == .dark ? Color(hex: 0x4FB3FF) : Color(hex: 0x0B6BB5)
     }
-    static func onAccent(_ scheme: ColorScheme) -> Color { .white }
-    static func accentText(_ scheme: ColorScheme) -> Color { scheme == .dark ? accent : accentSoft }
+    static func onAccent(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(hex: 0x04131F) : .white
+    }
+    static func accentText(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(hex: 0x8FD3FF) : Color(hex: 0x0B6BB5)
+    }
     static func sheet(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? (black ? Color(hex: 0x080405) : Color(hex: 0x140B0C)) : .white
+        scheme == .dark ? (black ? Color(hex: 0x05080C) : Color(hex: 0x0E151D)) : .white
     }
     static func surface(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? (black ? Color(hex: 0x140B0C) : Color(hex: 0x1A0F10)) : .white
+        scheme == .dark ? (black ? Color(hex: 0x0E151D) : Color(hex: 0x121A24)) : .white
     }
     static func ground(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? (black ? .black : Color(hex: 0x0D0708)) : Color(hex: 0xF2F5F9)
+        scheme == .dark ? (black ? .black : Color(hex: 0x080C12)) : Color(hex: 0xF2F5F9)
     }
     static func chip(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? (black ? Color(hex: 0x1A0F10) : Color(hex: 0x261416)) : Color(hex: 0xEDF1F6)
+        scheme == .dark ? (black ? Color(hex: 0x121A24) : Color(hex: 0x1B2736)) : Color(hex: 0xEDF1F6)
     }
     static func tonal(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? (black ? Color(hex: 0x261416) : Color(hex: 0x3A1517)) : Color(hex: 0xFFE1E2)
+        scheme == .dark ? (black ? Color(hex: 0x1B2736) : Color(hex: 0x14304A)) : Color(hex: 0xD9EEFF)
     }
     static func onTonal(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(hex: 0xFFB8BA) : Color(hex: 0x8C1D22)
+        scheme == .dark ? Color(hex: 0xBFE6FF) : Color(hex: 0x0B4F85)
     }
     static func muted(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? (black ? Color(hex: 0x9A9AA0) : Color(hex: 0xA7A0A1)) : Color(hex: 0x64748B)
+        scheme == .dark ? (black ? Color(hex: 0x9A9AA0) : Color(hex: 0x7D8896)) : Color(hex: 0x64748B)
     }
 }
 
@@ -400,7 +405,7 @@ struct MapFab: View {
                 ZStack {
                     Circle()
                         .fill(LinearGradient(
-                            colors: [Color(hex: 0x4A1316), Color(hex: 0x1F0708)],
+                            colors: [Color(hex: 0x173A57), Color(hex: 0x08141F)],
                             startPoint: .topLeading, endPoint: .bottomTrailing
                         ))
                     Circle().strokeBorder(Vela.accent.opacity(0.62), lineWidth: 1.15)
@@ -411,7 +416,7 @@ struct MapFab: View {
                     ))
                     Image(systemName: icon)
                         .font(.system(size: size * 0.36, weight: .semibold))
-                        .foregroundColor(tint)
+                        .foregroundColor(Vela.accent)
                 }
                 .frame(width: size, height: size)
                 .shadow(color: Vela.accentSoft.opacity(0.34), radius: 16, y: 6)

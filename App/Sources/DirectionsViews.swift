@@ -992,7 +992,7 @@ struct LineChip: View {
     let leg: TransitLeg
 
     var body: some View {
-        let bg = leg.color.map { Color(hex: $0) } ?? Vela.routeBlue
+        let bg = leg.color.map { Color(hex: $0) } ?? Vela.routeLine
         let fg = leg.textColor.map { Color(hex: $0) } ?? .white
         HStack(spacing: 3) {
             Image(systemName: vehicleSymbol(leg.vehicle)).font(.system(size: 10, weight: .bold))
