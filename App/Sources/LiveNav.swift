@@ -39,28 +39,15 @@ final class LiveNav {
         if !changedLook, Date().timeIntervalSince(lastSent) < 2.5 { return }
         lastState = state
         lastSent = Date()
-        if #available(iOS 16.2, *) {
-            let content = ActivityContent(state: state, staleDate: nil)
-            if let a = activity {
-                Task { await a.update(content) }
-            } else {
-                do {
-                    activity = try Activity.request(attributes: NavActivityAttributes(destination: nav.destination.name),
-                                                    content: content, pushType: nil)
-                } catch {
-                    // Live Activities are off for this app, or too many are running: the trip goes on without one.
-                }
-            }
+        let content = ActivityContent(state: state, staleDate: nil)
+        if let a = activity {
+            Task { await a.update(content) }
         } else {
-            if let a = activity {
-                Task { await a.update(using: state) }
-            } else {
-                do {
-                    activity = try Activity.request(attributes: NavActivityAttributes(destination: nav.destination.name),
-                                                    contentState: state, pushType: nil)
-                } catch {
-                    // The iOS 16.1 Live Activity API is unavailable or the system has too many active activities.
-                }
+            do {
+                activity = try Activity.request(attributes: NavActivityAttributes(destination: nav.destination.name),
+                                                content: content, pushType: nil)
+            } catch {
+                // Live Activities are off for this app, or too many are running: the trip goes on without one.
             }
         }
     }
@@ -72,25 +59,15 @@ final class LiveNav {
         lastState = nil
         pending = nil
         guard let a else { return }
-        if #available(iOS 16.2, *) {
-            let last = a.content.state
-            Task { await a.end(ActivityContent(state: last, staleDate: nil), dismissalPolicy: .immediate) }
-        } else {
-            let last = a.contentState
-            Task { await a.end(using: last, dismissalPolicy: .immediate) }
-        }
+        let last = a.content.state
+        Task { await a.end(ActivityContent(state: last, staleDate: nil), dismissalPolicy: .immediate) }
     }
 
     /** At launch: anything left from a trip the app didn't get to end (it was killed) goes away. */
     func endLeftovers() {
         for a in Activity<NavActivityAttributes>.activities where a.id != activity?.id {
-            if #available(iOS 16.2, *) {
-                let last = a.content.state
-                Task { await a.end(ActivityContent(state: last, staleDate: nil), dismissalPolicy: .immediate) }
-            } else {
-                let last = a.contentState
-                Task { await a.end(using: last, dismissalPolicy: .immediate) }
-            }
+            let last = a.content.state
+            Task { await a.end(ActivityContent(state: last, staleDate: nil), dismissalPolicy: .immediate) }
         }
     }
 
