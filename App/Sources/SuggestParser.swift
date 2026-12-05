@@ -69,8 +69,16 @@ public enum SuggestParser {
             let share = Double(hits) / Double(q.count)
             return share >= 0.6 ? 1 : (share > 0 ? 2 : 3)
         }
-        return places.enumerated().map { (i: $0.offset, p: $0.element, t: tier($0.element)) }
-            .sorted { $0.t != $1.t ? $0.t < $1.t : $0.i < $1.i }.map(\.p)
+        var ranked: [(index: Int, place: Place, tier: Int)] = []
+        ranked.reserveCapacity(places.count)
+        for (index, place) in places.enumerated() {
+            ranked.append((index: index, place: place, tier: tier(place)))
+        }
+        ranked.sort { lhs, rhs in
+            if lhs.tier != rhs.tier { return lhs.tier < rhs.tier }
+            return lhs.index < rhs.index
+        }
+        return ranked.map { $0.place }
     }
 
     static func words(_ s: String) -> [String] {
