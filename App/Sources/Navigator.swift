@@ -374,7 +374,7 @@ final class Navigator: ObservableObject {
         // wrong turn, so no "Rerouting" every few seconds until the car has reached the route once
         // (or has clearly gone another way). A coast through a tunnel stays on the line.
         if p.offsetMeters < 40 { joinedRoute = true }
-        if label == nil, p.offRoute && !rerouting && (joinedRoute || p.offsetMeters > 400) && Date().timeIntervalSince(lastReroute) > 8 {
+        if label == nil, p.offRoute && !rerouting && (joinedRoute || p.offsetMeters > 400) && Date().timeIntervalSince(lastReroute) > 3 {
             reroute(from: loc)
             return
         }

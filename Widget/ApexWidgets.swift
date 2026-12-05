@@ -150,6 +150,21 @@ private struct IslandCard: View {
                 LimitSign(state: state, wide: roomy)
             }
             CameraLine(state: state)
+            HStack(spacing: 6) {
+                Image(systemName: "clock")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundColor(Color.navMint)
+                Text("ETA \(state.arrival)")
+                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                Text("· \(state.remaining) · \(state.remainingDistance)")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundColor(.white.opacity(0.68))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+            }
+            .padding(.top, 1)
             EndNavButton()
         }
         .foregroundColor(.white)

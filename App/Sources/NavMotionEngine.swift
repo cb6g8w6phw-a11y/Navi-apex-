@@ -64,17 +64,21 @@ enum NavMotionEngine {
 /// A low-cost teal/amber ambient wash for floating navigation surfaces.
 struct NavAmbientGlow: View {
     var intensity: Double = 1
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
+        // Keep the ambient wash static and reduce its visual intensity when requested.
+        let safeIntensity = reduceMotion ? intensity * 0.65 : intensity
         GeometryReader { proxy in
             ZStack {
                 RadialGradient(
-                    colors: [Vela.tealLight.opacity(0.17 * intensity), .clear],
+                    colors: [Vela.tealLight.opacity(0.17 * safeIntensity), .clear],
                     center: .bottom,
                     startRadius: 2,
                     endRadius: proxy.size.width * 0.82
                 )
                 RadialGradient(
-                    colors: [Vela.amber.opacity(0.055 * intensity), .clear],
+                    colors: [Vela.amber.opacity(0.055 * safeIntensity), .clear],
                     center: .bottomTrailing,
                     startRadius: 0,
                     endRadius: proxy.size.width * 0.58
