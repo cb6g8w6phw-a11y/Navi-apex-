@@ -9,7 +9,8 @@ actor OfflineOSMRouter {
     fileprivate struct WayDraft { var id: Int64; var refs: [Int64] = []; var tags: [String: String] = [:] }
     private struct Edge: Codable {
         var from: Int64; var to: Int64; var meters: Double; var name: String?
-        var highway: String; var maxSpeed: Double?; var oneWay: Bool; var reverseOnly: Bool; var reversed: Bool
+        var highway: String; var maxSpeed: Double?; var toll: Bool
+        var oneWay: Bool; var reverseOnly: Bool; var reversed: Bool
         var bicycleBothWays: Bool
     }
     private struct Graph: Codable {
@@ -28,11 +29,45 @@ actor OfflineOSMRouter {
         return URLSession(configuration: c)
     }()
 
-    func route(from start: LatLng, to end: LatLng, mode: TravelMode) async -> Route? {
-        guard start.distance(to: end) < 38_000 else { return nil }
-        if !contains(start) || !contains(end) { await downloadCorridor(from: start, to: end) }
-        guard contains(start), contains(end), !nodeByID.isEmpty else { return nil }
-        return makeRoute(from: start, to: end, mode: mode)
+    func route(from start: LatLng, to end: LatLng, mode: TravelMode, via: [LatLng] = [],
+               avoidHighways: Bool = false, avoidTolls: Bool = false) async -> Route? {
+        let points = [start] + via + [end]
+        guard points.count >= 2,
+              zip(points, points.dropFirst()).allSatisfy({ $0.distance(to: $1) < 38_000 }) else { return nil }
+        for point in points where !contains(point) { await downloadCorridor(from: point, to: point) }
+        guard points.allSatisfy(contains), !nodeByID.isEmpty else { return nil }
+
+        var line: [LatLng] = []
+        var maneuvers: [Maneuver] = []
+        var totalDistance = 0.0
+        var totalSeconds = 0.0
+        for index in 0..<(points.count - 1) {
+            guard let leg = makeRoute(from: points[index], to: points[index + 1], mode: mode,
+                                      avoidHighways: avoidHighways, avoidTolls: avoidTolls) else { return nil }
+            let offset = totalDistance
+            if line.isEmpty { line.append(contentsOf: leg.polyline) }
+            else { line.append(contentsOf: leg.polyline.dropFirst()) }
+            let legSteps = leg.maneuvers.filter {
+                !(index > 0 && $0.type == .depart) &&
+                !(index < points.count - 2 && $0.type == .arrive)
+            }
+            maneuvers.append(contentsOf: legSteps.map { step in
+                var copy = step
+                copy.alongMeters += offset
+                return copy
+            })
+            totalDistance += leg.distanceMeters
+            totalSeconds += leg.typicalSeconds
+        }
+        guard line.count >= 2, !maneuvers.isEmpty else { return nil }
+        maneuvers.sort { $0.alongMeters < $1.alongMeters }
+        for i in 0..<(maneuvers.count - 1) {
+            maneuvers[i].distanceMeters = max(0, maneuvers[i + 1].alongMeters - maneuvers[i].alongMeters)
+        }
+        if let last = maneuvers.indices.last { maneuvers[last].distanceMeters = 0 }
+        return Route(mode: mode, polyline: line, distanceMeters: totalDistance, typicalSeconds: totalSeconds,
+                     trafficSeconds: nil, summary: maneuvers.compactMap(\.road).first,
+                     maneuvers: maneuvers, source: "offline-osm")
     }
 
     private func contains(_ p: LatLng) -> Bool {
@@ -115,9 +150,10 @@ actor OfflineOSMRouter {
                 guard let n1 = nodeMap[x], let n2 = nodeMap[y] else { continue }
                 let length = distance(n1, n2)
                 guard length > 0.8, length < 2_500 else { continue }
-                edges.append(Edge(from: x, to: y, meters: length, name: name, highway: highway, maxSpeed: speed,
+                let toll = ["yes", "1", "true"].contains((tags["toll"] ?? "").lowercased())
+                edges.append(Edge(from: x, to: y, meters: length, name: name, highway: highway, maxSpeed: speed, toll: toll,
                                   oneWay: oneWay, reverseOnly: reverseOnly, reversed: false, bicycleBothWays: bicycleBothWays))
-                edges.append(Edge(from: y, to: x, meters: length, name: name, highway: highway, maxSpeed: speed,
+                edges.append(Edge(from: y, to: x, meters: length, name: name, highway: highway, maxSpeed: speed, toll: toll,
                                   oneWay: oneWay, reverseOnly: reverseOnly, reversed: true, bicycleBothWays: bicycleBothWays))
             }
         }
@@ -168,7 +204,8 @@ actor OfflineOSMRouter {
         }
     }
 
-    private func makeRoute(from start: LatLng, to end: LatLng, mode: TravelMode) -> Route? {
+    private func makeRoute(from start: LatLng, to end: LatLng, mode: TravelMode,
+                           avoidHighways: Bool, avoidTolls: Bool) -> Route? {
         guard let source = nearest(start), let target = nearest(end) else { return nil }
         var open = Heap(); open.push(Item(id: source.id, cost: 0))
         var costs: [Int64: Double] = [source.id: 0]
@@ -178,7 +215,7 @@ actor OfflineOSMRouter {
             if current.id == target.id { break }
             if !visited.insert(current.id).inserted { continue }
             for edge in adjacency[current.id] ?? [] {
-                guard let node = nodeByID[edge.to], permitted(edge, mode: mode) else { continue }
+                guard let node = nodeByID[edge.to], permitted(edge, mode: mode, avoidHighways: avoidHighways, avoidTolls: avoidTolls) else { continue }
                 let speed = edge.maxSpeed ?? defaultSpeed(edge.highway, mode: mode)
                 var seconds = edge.meters / max(1, speed / 3.6)
                 if mode == .bike && ["primary", "secondary", "trunk"].contains(edge.highway) { seconds *= 1.45 }
@@ -229,7 +266,9 @@ actor OfflineOSMRouter {
                      trafficSeconds: nil, summary: used.compactMap(\.name).first, maneuvers: steps, source: "offline-osm")
     }
 
-    private func permitted(_ e: Edge, mode: TravelMode) -> Bool {
+    private func permitted(_ e: Edge, mode: TravelMode, avoidHighways: Bool, avoidTolls: Bool) -> Bool {
+        if avoidHighways && ["motorway", "motorway_link", "trunk", "trunk_link"].contains(e.highway) { return false }
+        if avoidTolls && e.toll { return false }
         if mode == .drive && ["cycleway", "footway", "pedestrian", "steps", "path", "bridleway"].contains(e.highway) { return false }
         if mode == .bike && ["motorway", "motorway_link", "steps"].contains(e.highway) { return false }
         if mode == .walk && ["motorway", "motorway_link"].contains(e.highway) { return false }
