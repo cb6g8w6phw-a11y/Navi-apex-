@@ -38,6 +38,7 @@ struct DirectionsOverlay: View {
                     } content: {
                         TripBody(model: model)
                     }
+                    .padding(.horizontal, max(10, max(geo.safeAreaInsets.leading, geo.safeAreaInsets.trailing)))
                 }
                 .ignoresSafeArea(edges: .bottom)
                 if let d = model.directions {
@@ -349,12 +350,17 @@ struct TripHeader: View {
                         Button { model.startNavigation() } label: {
                             HStack(spacing: 9) {
                                 Image(systemName: "location.north.fill")
-                                Text("Rozpocznij nawigację").font(.system(size: 15, weight: .bold))
-                                Spacer()
+                                Text("Rozpocznij nawigację")
+                                    .font(.system(size: 15, weight: .bold))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.78)
+                                    .layoutPriority(1)
+                                Spacer(minLength: 4)
                                 Image(systemName: "arrow.right")
                             }
                             .foregroundColor(Color(hex: 0x071A1B))
                             .padding(.horizontal, 15)
+                            .frame(maxWidth: .infinity)
                             .frame(height: 44)
                             .background(RoundedRectangle(cornerRadius: 14).fill(Color(hex: 0x75D9C7)))
                         }
