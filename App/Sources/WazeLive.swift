@@ -77,14 +77,21 @@ public actor WazeLive {
             try await refresh(boxes, near: near)
         } catch Failure.expired {
             session = nil
-            do { try await refresh(boxes, near: near) } catch { return failed(error) }
+            do { try await refresh(boxes, near: near) }
+            catch is CancellationError { return nil }
+            catch { return failed(error) }
         } catch Failure.rejected(let why) {
             // A purged account: make a new one, but only a few a day.
             guard canRegister() else { return failed(Failure.rejected(why)) }
             account = nil
             session = nil
             defaults.removeObject(forKey: "wazeLiveAccount")
-            do { try await refresh(boxes, near: near) } catch { return failed(error) }
+            do { try await refresh(boxes, near: near) }
+            catch is CancellationError { return nil }
+            catch { return failed(error) }
+        } catch is CancellationError {
+            // A route card timed out or disappeared; cancellation is not a Waze outage.
+            return nil
         } catch {
             return failed(error)
         }
