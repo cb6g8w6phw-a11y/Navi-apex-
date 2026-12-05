@@ -218,7 +218,7 @@ struct SavedPage: View {
         .foregroundColor(.primary)
         .contextMenu {
             if place != nil {
-                Button { model.picking = title == "Home" ? .home : .work } label: { Label("Zmień \(title.lowercased())", systemImage: "pencil") }
+                Button { model.picking = title == "Dom" ? .home : .work } label: { Label("Zmień \(title.lowercased())", systemImage: "pencil") }
             }
         }
         .accessibilityLabel(place == nil ? "\(title), nie ustawiono" : "Jedź do: \(title)")
@@ -271,12 +271,16 @@ struct SavedPage: View {
     }
 
     private func go(_ p: Place) {
-        model.tab = .map
+        Haptics.select()
+        model.tabForward = false
+        withAnimation(NavMotionEngine.animation(for: .drawer)) { model.tab = .map }
         model.openDirections(to: p)
     }
 
     private func show(_ p: Place) {
-        model.tab = .map
+        Haptics.select()
+        model.tabForward = false
+        withAnimation(NavMotionEngine.animation(for: .drawer)) { model.tab = .map }
         model.select(p)
     }
 }
