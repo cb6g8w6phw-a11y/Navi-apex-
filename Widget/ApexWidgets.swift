@@ -15,6 +15,7 @@ private extension Color {
     }
 
     static let navAccent = Color(hex: 0xFF3B3F)
+    static let navCamera = Color(hex: 0xFF8A00)
     static let navRed = Color(hex: 0xE11D48)
 }
 
@@ -65,11 +66,11 @@ private struct CameraLine: View {
             .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(camera ? Color(hex: 0x4C0519) : Color(hex: 0x7C2D12))
+                    .fill(camera ? Color(hex: 0x4A2A05) : Color(hex: 0x7C2D12))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(camera ? Color.navRed : Color(hex: 0xF59E0B), lineWidth: 1)
+                    .stroke(camera ? Color.navCamera : Color(hex: 0xF59E0B), lineWidth: 1)
             )
         }
     }
@@ -226,10 +227,10 @@ struct NavLiveActivity: Widget {
             } minimal: {
                 Image(systemName: context.state.alertKind == "camera" ? "camera.fill" : context.state.symbol)
                     .font(.system(size: 13, weight: .heavy))
-                    .foregroundColor(context.state.alertKind == "camera" ? Color.navRed : Color.navAccent)
+                    .foregroundColor(context.state.alertKind == "camera" ? Color.navCamera : Color.navAccent)
             }
             .widgetURL(URL(string: "kite://nav"))
-            .keylineTint(context.state.alertKind == "camera" ? Color.navRed : Color.navAccent)
+            .keylineTint(context.state.alertKind == "camera" ? Color.navCamera : Color.navAccent)
         }
     }
 }
