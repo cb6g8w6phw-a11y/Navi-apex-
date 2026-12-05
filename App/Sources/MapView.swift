@@ -952,11 +952,11 @@ struct VelaMapView: UIViewRepresentable {
                     // A continuous, full-geometry MapKit line is independent of the animated ribbon.
                     // The dark casing keeps it readable on both the dark basemap and bright roads.
                     if let casing = makeLine(active.polyline,
-                                             LineStyle(color: UIColor.black, width: 15, alpha: 0.62, relative: 1.35)) {
+                                             LineStyle(color: UIColor.black, width: 8, alpha: 0.42, relative: 0.82)) {
                         lockedLines.append(casing)
                     }
                     if let base = makeLine(active.polyline,
-                                           LineStyle(color: UIColor(hex: 0x45DDF2), width: 10, alpha: 1, relative: 1.15)) {
+                                           LineStyle(color: UIColor(hex: 0x45DDF2), width: 5.5, alpha: 0.94, relative: 0.62)) {
                         activeRouteLine = base.line
                         activeRouteStyle = base.style
                         lockedLines.append(base)

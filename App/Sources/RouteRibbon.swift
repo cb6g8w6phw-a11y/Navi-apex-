@@ -76,23 +76,29 @@ final class RouteRibbonRenderer: MKOverlayRenderer {
         let total = ribbon.total
         guard total > 1 else { return }
 
-        // A consistent cyan route, with a restrained dark casing and soft glow for night maps.
+        // Slim route: the passed section is muted, the remaining section stays vivid.
         let cyan = UIColor(hex: 0x45DDF2)
-        stroke(ribbon, 0, total, UIColor(hex: 0x062B3A), 17, 0.96, zoomScale, context)
-        context.saveGState()
-        context.setShadow(offset: .zero, blur: 5.5 / zoomScale, color: cyan.withAlphaComponent(0.52).cgColor)
-        stroke(ribbon, 0, total, cyan, 10, 0.98, zoomScale, context)
-        context.restoreGState()
+        let progress = ribbon.live ? min(max(ribbon.traveled, 0), total) : 0
+        stroke(ribbon, 0, total, UIColor(hex: 0x062B3A), 10.5, 0.88, zoomScale, context)
+        if ribbon.live && progress > 1 {
+            stroke(ribbon, 0, progress, UIColor(hex: 0x64748B), 5.4, 0.78, zoomScale, context)
+        }
+        let remainingStart = ribbon.live ? progress : 0
+        if total > remainingStart + 1 {
+            context.saveGState()
+            context.setShadow(offset: .zero, blur: 3.2 / zoomScale, color: cyan.withAlphaComponent(0.34).cgColor)
+            stroke(ribbon, remainingStart, total, cyan, 6.2, 0.98, zoomScale, context)
+            context.restoreGState()
+        }
 
-        // Sample the single route by distance. Small overlapping round strokes create a
-        // continuous colour ramp instead of hard-edged traffic overlays.
-        let step = 10.0
-        var start = 0.0
+        // Traffic colours apply only to the not-yet-driven part of the route.
+        let step = 12.0
+        var start = remainingStart
         while start < total {
             let end = min(total, start + step)
             let middle = (start + end) * 0.5
             let color = trafficColor(at: middle, spans: ribbon.spans, base: cyan)
-            stroke(ribbon, max(0, start - 3), min(total, end + 3), color, 9.2, 1, zoomScale, context)
+            stroke(ribbon, max(remainingStart, start - 3), min(total, end + 3), color, 5.7, 1, zoomScale, context)
             start = end
         }
 
@@ -107,7 +113,7 @@ final class RouteRibbonRenderer: MKOverlayRenderer {
                 let travel = (len - band) * ribbon.phase
                 let speed = s.level >= 3 ? 0.55 : (s.level == 2 ? 0.8 : 1)
                 let pulseStart = a + travel * speed
-                stroke(ribbon, pulseStart, min(b, pulseStart + band), UIColor.white, 4.5, 0.82, zoomScale, context)
+                stroke(ribbon, pulseStart, min(b, pulseStart + band), UIColor.white, 3.2, 0.78, zoomScale, context)
             }
         }
 
