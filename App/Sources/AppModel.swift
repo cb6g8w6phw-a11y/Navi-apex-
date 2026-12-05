@@ -255,24 +255,30 @@ final class AppModel: ObservableObject {
     func typed(_ text: String) {
         suggestTask?.cancel()
         let q = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard q.count >= 2, !MapLinks.looksLikeLink(q) else { suggestions = SuggestParser.Result(); return }
+        guard q.count >= 2, !MapLinks.looksLikeLink(q) else {
+            suggestions = SuggestParser.Result()
+            return
+        }
+
+        // Capture lightweight inputs once. Autocomplete must not launch a full
+        // place search for every keystroke while the keyboard is animating.
         let vp = viewport
         let useGoogle = !settings.noGoogle
         let user = userLatLng
         suggestTask = Task {
-            try? await Task.sleep(nanoseconds: 250_000_000)
+            try? await Task.sleep(nanoseconds: 380_000_000)
             guard !Task.isCancelled else { return }
+
             var r = SuggestParser.Result()
             if useGoogle {
                 r = (try? await GoogleClient.shared.suggest(q, near: vp.center, spanMeters: vp.span ?? 20_000)) ?? r
+            } else {
+                // Photon is used for live suggestions only when Google is disabled.
+                r.places = (try? await Photon.search(q, near: vp.center, limit: 6)) ?? []
             }
-            if r.places.isEmpty && r.queries.isEmpty, let pc = await Postcodes.lookup(q) {
-                // A UK postcode, like the Set home box finds: the open geocoder often misses them.
-                r.places = [pc]
-            }
-            if r.places.isEmpty && r.queries.isEmpty {
-                r.places = (try? await Photon.search(q, near: vp.center, limit: 8)) ?? []
-            }
+
+            // Do not cascade into postcode + Photon network searches on every partial
+            // Google query. Full search remains available from the keyboard's Search key.
             guard !Task.isCancelled else { return }
             if let user {
                 r.places = r.places.map { var p = $0; p.distanceMeters = user.distance(to: p.location); return p }

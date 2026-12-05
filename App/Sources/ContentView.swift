@@ -445,10 +445,9 @@ struct BrowseOverlay: View {
                                         withAnimation(KiteMotion.bounce) { searchFocused = false }
                                     }
                                     .frame(maxHeight: 280)
-                                    .transition(reduceMotion ? .opacity : .modifier(
-                                        active: BubbleRevealModifier(progress: 0),
-                                        identity: BubbleRevealModifier(progress: 1)
-                                    ))
+                                    .transition(reduceMotion
+                                        ? .opacity
+                                        : .move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.985, anchor: .bottom)))
                                 }
                                 if voice.listening { ListeningCard(voice: voice) }
                                 if !searchFocused && !voice.listening && !hasSheet {
@@ -503,7 +502,7 @@ struct BrowseOverlay: View {
                 .padding(.top, 6)
                 .inSidePanel(panel)
             }
-            .animation(KiteMotion.bounce, value: searchFocused)
+            // Keep MapKit outside the focus animation; animate only the search surfaces.
             .animation(KiteMotion.current, value: hasSheet)
             .animation(KiteMotion.easeOut, value: idle)
         }
@@ -520,7 +519,11 @@ struct BrowseOverlay: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
             let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect) ?? .zero
             let h = max(0, UIScreen.main.bounds.height - end.origin.y)
-            withAnimation(KiteMotion.easeOut) { keyboard = h }
+            // UIKit already animates the keyboard. Mirror its frame without a second
+            // SwiftUI animation so the search stack cannot lag behind it.
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { keyboard = h }
         }
         .onDisappear { model.searchActive = false }
         .task {
