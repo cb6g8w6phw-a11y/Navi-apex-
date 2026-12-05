@@ -43,6 +43,13 @@ struct ContentView: View {
     private var stripPad: CGFloat {
         plainMap && (settings.weatherOn || (settings.defaultMode == .drive && settings.fuelOn && model.fuelBest != nil)) ? 58 : 0
     }
+    private var wazeCardTopInset: CGFloat {
+        guard plainMap && columnMode else { return model.nav == nil ? 64 : 118 }
+        let weatherHeight: CGFloat = showWeatherBall ? 34 : 0
+        let fuelHeight: CGFloat = showFuelChip ? 34 : 0
+        let gap: CGFloat = showWeatherBall && showFuelChip ? 8 : 0
+        return 58 + weatherHeight + fuelHeight + gap + 12
+    }
 
     private var dark: Bool { settings.colorScheme.map { $0 == .dark } ?? (systemScheme == .dark) }
     private func tabOrder(_ tab: AppTab) -> Int {
@@ -60,10 +67,8 @@ struct ContentView: View {
     }
     private func selectTab(_ tab: AppTab) {
         guard tab != model.tab else { return }
-        let leavingSettings = model.tab == .settings
         model.tabForward = tabOrder(tab) > tabOrder(model.tab)
         Haptics.select()
-        if leavingSettings { model.reloadRoutes() }
         if tab != .map { pageBackdropVisible = true }
         let animation = reduceMotion ? Animation.easeInOut(duration: 0.15) : tabSpring
         withAnimation(animation, completionCriteria: .logicallyComplete) {
@@ -124,7 +129,7 @@ struct ContentView: View {
                     WazeInfoCard(alert: info, directionMatch: model.reportDirectionMatch,
                                  distanceMeters: model.reportDistanceMeters) { withAnimation { model.wazeInfo = nil; model.reportDirectionMatch = nil } }
                         .padding(.leading, stripPad)
-                        .padding(.top, model.directions != nil ? model.endpointsCardHeight + 14 : (model.nav == nil ? 64 : 118))
+                        .padding(.top, model.directions != nil ? model.endpointsCardHeight + 14 : wazeCardTopInset)
                         .transition(.move(edge: .top).combined(with: .opacity))
                     Spacer()
                 }
@@ -545,7 +550,7 @@ struct BrowseOverlay: View {
                                 }
                                 SearchBar(model: model, voice: voice, focused: $searchFocused,
                                           trailingInset: hasSheet ? 72 : 0, transitionNamespace: searchMotion)
-                                    .offset(y: hasSheet ? -(geo.size.height - 50) : 0)
+                                    .offset(y: hasSheet ? -(geo.size.height - 66) : 0)
                                     .animation(reduceMotion ? nil : NavMotionEngine.animation(for: .drawer), value: hasSheet)
                             }
                             .padding(.bottom, searchFocused || voice.listening ? 8 : hasSheet ? 12 : dockTop + 10)
@@ -579,6 +584,11 @@ struct BrowseOverlay: View {
             }
         }
         .onDisappear { model.searchActive = false }
+        .onChange(of: settings.defaultMode) { _ in
+            guard model.tab == .map, model.nav == nil, model.directions == nil,
+                  model.selected == nil, model.results.isEmpty else { return }
+            model.centerOnUser()
+        }
         .task {
             // Screenshot run only: the search box open, to check nothing sits on its panel.
             guard DemoScript.step == "searchfocus" else { return }
@@ -600,7 +610,7 @@ struct BrowseOverlay: View {
             }
             .id(place.id)
         } else {
-            BottomSheet(detent: $model.detent, containerHeight: full, peekHeight: 230) {
+            BottomSheet(detent: $model.detent, containerHeight: full, peekHeight: 230, topClearance: 84) {
                 ResultsHeader(model: model)
             } content: {
                 ResultsList(model: model)

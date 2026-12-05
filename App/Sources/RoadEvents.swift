@@ -6,11 +6,12 @@ import SwiftUI
 enum RoadName {
     static func clean(_ raw: String) -> String {
         var value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        value = value.replacingOccurrences(of: #"[\s]*[/\\:]+[\s]*"#,
-                                           with: " - ", options: .regularExpression)
+        for separator in ["/", "\\", ":"] {
+            value = value.replacingOccurrences(of: separator, with: " ")
+        }
         value = value.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
-        value = value.replacingOccurrences(of: #"\s-\s"#, with: " - ", options: .regularExpression)
-        value = value.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "/:\\-")))
+        value = value.replacingOccurrences(of: #"\s*-\s*"#, with: " - ", options: .regularExpression)
+        value = value.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "-")))
         return value
     }
 }

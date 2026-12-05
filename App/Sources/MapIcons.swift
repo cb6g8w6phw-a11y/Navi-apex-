@@ -70,17 +70,17 @@ enum MapIcons {
 
     /** The head of the turn arrow drawn on the road: chunky white with a dark red edge and a soft shadow, pointing up. */
     static func turnHead() -> UIImage {
-        let size = CGSize(width: 44, height: 40)
+        let size = CGSize(width: 40, height: 40)
         return UIGraphicsImageRenderer(size: size).image { ctx in
             let p = UIBezierPath()
-            p.move(to: CGPoint(x: 22, y: 6))
-            p.addLine(to: CGPoint(x: 38, y: 32))
-            p.addLine(to: CGPoint(x: 6, y: 32))
+            p.move(to: CGPoint(x: 20, y: 5))
+            p.addLine(to: CGPoint(x: 35, y: 34))
+            p.addLine(to: CGPoint(x: 5, y: 34))
             p.close()
             p.lineJoinStyle = .round
             ctx.cgContext.setShadow(offset: CGSize(width: 0, height: 2), blur: 3, color: UIColor.black.withAlphaComponent(0.4).cgColor)
             UIColor(hex: 0xB3161B).setStroke()
-            p.lineWidth = 8
+            p.lineWidth = 7
             p.stroke()
             ctx.cgContext.setShadow(offset: .zero, blur: 0, color: nil)
             UIColor.white.setFill()

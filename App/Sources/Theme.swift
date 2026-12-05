@@ -224,6 +224,99 @@ enum Fmt {
     }
 }
 
+/** Polish labels for common Google place categories and opening-hour status strings. */
+enum PlaceLocalization {
+    private static let categories: [String: String] = [
+        "discount shop": "Sklep dyskontowy",
+        "discount store": "Sklep dyskontowy",
+        "supermarket": "Supermarket",
+        "grocery store": "Sklep spożywczy",
+        "convenience store": "Sklep osiedlowy",
+        "gas station": "Stacja paliw",
+        "petrol station": "Stacja paliw",
+        "restaurant": "Restauracja",
+        "fast food restaurant": "Restauracja typu fast food",
+        "cafe": "Kawiarnia",
+        "coffee shop": "Kawiarnia",
+        "bakery": "Piekarnia",
+        "pharmacy": "Apteka",
+        "drugstore": "Drogeria",
+        "clothing store": "Sklep odzieżowy",
+        "shoe store": "Sklep obuwniczy",
+        "shopping mall": "Centrum handlowe",
+        "department store": "Dom towarowy",
+        "hardware store": "Sklep budowlany",
+        "electronics store": "Sklep z elektroniką",
+        "furniture store": "Sklep meblowy",
+        "home goods store": "Sklep z wyposażeniem domu",
+        "car repair": "Warsztat samochodowy",
+        "auto repair shop": "Warsztat samochodowy",
+        "car wash": "Myjnia samochodowa",
+        "parking lot": "Parking",
+        "hotel": "Hotel",
+        "bar": "Bar",
+        "park": "Park",
+        "museum": "Muzeum",
+        "tourist attraction": "Atrakcja turystyczna",
+        "bus stop": "Przystanek autobusowy",
+        "train station": "Dworzec kolejowy",
+        "police": "Policja",
+        "post office": "Poczta",
+        "bank": "Bank",
+        "atm": "Bankomat"
+    ]
+
+    static func category(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return nil }
+        return categories[value.lowercased()] ?? value
+    }
+
+    static func statusParts(_ raw: String) -> [String] {
+        raw.components(separatedBy: " · ").map(localizeStatusPart)
+    }
+
+    private static func localizeStatusPart(_ raw: String) -> String {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = value.lowercased()
+        let mappings: [(String, String)] = [
+            ("permanently closed", "Zamknięte na stałe"),
+            ("temporarily closed", "Tymczasowo zamknięte"),
+            ("closed", "Zamknięte"),
+            ("open 24 hours", "Czynne całą dobę"),
+            ("opens", "Otwiera się o"),
+            ("opening", "Wkrótce otwarte"),
+            ("open", "Otwarte"),
+            ("closes", "Zamyka się o"),
+            ("closing", "Wkrótce zamknięte")
+        ]
+        for (prefix, polish) in mappings where lower.hasPrefix(prefix) {
+            var remainder = String(value.dropFirst(prefix.count))
+            remainder = remainder.replacingOccurrences(of: #"^\s*at\s+"#, with: " ", options: .regularExpression)
+            return polish + localizeTimes(remainder)
+        }
+        return localizeTimes(value)
+    }
+
+    private static func localizeTimes(_ value: String) -> String {
+        let pattern = #"(?i)\b(\d{1,2})(?::(\d{2}))?\s*(AM|PM)\b"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return value }
+        let source = value as NSString
+        var output = value
+        for match in regex.matches(in: value, range: NSRange(location: 0, length: source.length)).reversed() {
+            let hour = Int(source.substring(with: match.range(at: 1))) ?? 0
+            let minute = match.range(at: 2).location == NSNotFound ? 0 : Int(source.substring(with: match.range(at: 2))) ?? 0
+            let period = source.substring(with: match.range(at: 3)).uppercased()
+            let hour24 = (hour % 12) + (period == "PM" ? 12 : 0)
+            if let range = Range(match.range, in: output) {
+                output.replaceSubrange(range, with: String(format: "%02d:%02d", hour24, minute))
+            }
+        }
+        return output
+    }
+}
+
 func statusColor(_ p: Place, _ scheme: ColorScheme) -> Color {
     if p.permanentlyClosed { return Vela.closedText(scheme) }
     switch p.openNow {
@@ -243,7 +336,7 @@ struct StatusText: View {
             Label("Zamknięte na stałe", systemImage: "xmark.octagon.fill")
                 .foregroundColor(Vela.closedText(scheme))
         } else if let s = place.statusText {
-            let parts = s.components(separatedBy: " · ")
+            let parts = PlaceLocalization.statusParts(s)
             HStack(spacing: 4) {
                 if place.openNow == false {
                     Image(systemName: "xmark.octagon.fill")
@@ -288,7 +381,7 @@ struct PlaceMetaLine: View {
                 }
                 if let n = place.reviewCount { Text("(\(n.formatted()))") }
             }
-            let rest = [place.distanceMeters.map(Fmt.distance), place.category, place.priceText].compactMap { $0 }
+            let rest = [place.distanceMeters.map(Fmt.distance), PlaceLocalization.category(place.category), place.priceText].compactMap { $0 }
             if !rest.isEmpty {
                 Text((place.rating != nil ? "· " : "") + rest.joined(separator: " · ")).lineLimit(1)
             }
