@@ -265,52 +265,51 @@ struct ContentView: View {
 /** Auto, on foot, or by bike: swaps the map and the routes that follow. */
 struct ModeMapSwitch: View {
     @ObservedObject var settings: AppSettings
+    @Namespace private var modeMotion
 
     var body: some View {
-        HStack(spacing: 6) {
-            ForEach([TravelMode.drive, .walk, .bike]) { m in
-                let on = settings.defaultMode == m
-                Button { settings.defaultMode = m } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: icon(m))
-                        Text(title(m))
-                            .fixedSize(horizontal: true, vertical: false)
+        HStack(spacing: 3) {
+            ForEach([TravelMode.drive, .walk, .bike]) { mode in
+                let selected = settings.defaultMode == mode
+                Button {
+                    guard !selected else { return }
+                    Haptics.select()
+                    withAnimation(KiteMotion.current) { settings.defaultMode = mode }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: icon(mode)).font(.system(size: 12, weight: .semibold))
+                        Text(title(mode)).font(.system(size: 12, weight: .semibold)).fixedSize()
                     }
-                    .font(.system(size: 12, weight: .semibold))
-                    .padding(.horizontal, 8)
-                    .frame(height: 28)
-                    .foregroundColor(on ? .white : .primary)
-                    .background(Capsule().fill(on ? Color(hex: tint(m)) : Color.primary.opacity(0.08)))
+                    .foregroundColor(selected ? Vela.accentText(.dark) : Vela.muted(.dark))
+                    .frame(maxWidth: .infinity).frame(height: 34)
+                    .background {
+                        if selected {
+                            Capsule().fill(Vela.accent(.dark).opacity(0.20))
+                                .overlay(Capsule().stroke(Vela.accent(.dark).opacity(0.30), lineWidth: 1))
+                                .matchedGeometryEffect(id: "map-mode-selection", in: modeMotion)
+                        }
+                    }
+                    .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
-                .frame(maxWidth: .infinity)
-                .accessibilityLabel(title(m))
+                .buttonStyle(ModePressStyle())
+                .accessibilityLabel(title(mode))
             }
         }
-        .frame(maxWidth: .infinity)
+        .padding(3).frame(maxWidth: 252)
+        .background(Capsule().fill(Vela.surface(.dark).opacity(0.94))
+            .overlay(Capsule().stroke(Color.white.opacity(0.08), lineWidth: 1)))
     }
 
-    private func icon(_ m: TravelMode) -> String {
-        switch m {
-        case .drive: return "car.fill"
-        case .walk: return "figure.walk"
-        case .bike: return "bicycle"
-        }
+    private func icon(_ mode: TravelMode) -> String {
+        switch mode { case .drive: return "car.fill"; case .walk: return "figure.walk"; case .bike: return "bicycle" }
     }
-
-    private func title(_ m: TravelMode) -> String {
-        switch m {
-        case .drive: return "Auto"
-        case .walk: return "Pieszo"
-        case .bike: return "Rower"
-        }
+    private func title(_ mode: TravelMode) -> String {
+        switch mode { case .drive: return "Auto"; case .walk: return "Pieszo"; case .bike: return "Rower" }
     }
-
-    private func tint(_ m: TravelMode) -> UInt32 {
-        switch m {
-        case .drive: return 0x0F766E
-        case .walk: return 0x16A34A
-        case .bike: return 0x2563EB
+    private struct ModePressStyle: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label.scaleEffect(configuration.isPressed ? 0.96 : 1)
+                .animation(KiteMotion.bounce, value: configuration.isPressed)
         }
     }
 }
@@ -415,7 +414,7 @@ struct BrowseOverlay: View {
                         }
                         .padding(.bottom, panel > 0 ? 16
                                  : hasSheet ? max(sheetH - geo.safeAreaInsets.bottom, 0) + 14
-                                 : max(dockTop - geo.safeAreaInsets.bottom, 0) + (idle ? 108 : 16))
+                                 : max(dockTop - geo.safeAreaInsets.bottom, 0) + (idle ? 184 : 16))
                         .padding(.leading, panel)
                     }
                 }
@@ -451,27 +450,25 @@ struct BrowseOverlay: View {
                                 }
                                 if voice.listening { ListeningCard(voice: voice) }
                                 if !searchFocused && !voice.listening && !hasSheet {
-                                    VStack(spacing: 6) {
+                                    HStack(spacing: 8) {
                                         ModeMapSwitch(settings: settings)
-                                            .frame(maxWidth: .infinity)
+                                        Spacer(minLength: 2)
                                         if settings.fuelOn, let best = model.fuelBest, model.fuelInfo == nil, model.roadInfo == nil {
-                                            HStack {
-                                                Spacer(minLength: 0)
-                                                if settings.fuelOnReserve || fuelPeek {
-                                                    FuelChip(station: best, meters: model.userLatLng.map { $0.distance(to: best.location) }) {
-                                                        withAnimation { model.fuelInfo = best }
-                                                    }
-                                                } else {
-                                                    Button { withAnimation { fuelPeek = true } } label: {
-                                                        Image(systemName: "fuelpump.fill")
-                                                            .font(.system(size: 13, weight: .semibold))
-                                                            .foregroundColor(Color(hex: 0x16A34A))
-                                                            .frame(width: 34, height: 28)
-                                                            .glassButton(Capsule())
-                                                    }
-                                                    .buttonStyle(.plain)
-                                                    .accessibilityLabel("Pokaż ceny paliw")
+                                            if settings.fuelOnReserve || fuelPeek {
+                                                FuelChip(station: best, meters: model.userLatLng.map { $0.distance(to: best.location) }) {
+                                                    withAnimation(KiteMotion.current) { model.fuelInfo = best }
                                                 }
+                                                .fixedSize(horizontal: true, vertical: false)
+                                            } else {
+                                                Button { withAnimation(KiteMotion.current) { fuelPeek = true } } label: {
+                                                    Image(systemName: "fuelpump.fill")
+                                                        .font(.system(size: 13, weight: .semibold))
+                                                        .foregroundColor(Color(hex: 0x16A34A))
+                                                        .frame(width: 34, height: 34)
+                                                        .glassButton(Capsule())
+                                                }
+                                                .buttonStyle(.plain)
+                                                .accessibilityLabel("Pokaż ceny paliw")
                                             }
                                         }
                                     }
@@ -503,8 +500,7 @@ struct BrowseOverlay: View {
                 .inSidePanel(panel)
             }
             // Keep MapKit outside the focus animation; animate only the search surfaces.
-            .animation(KiteMotion.current, value: hasSheet)
-            .animation(KiteMotion.easeOut, value: idle)
+            // Keep MapKit and keyboard layout out of broad implicit animations.
         }
         .onChange(of: searchFocused) { focused in
             model.searchActive = focused
@@ -661,7 +657,7 @@ struct SearchBar: View {
             }
         }
         .foregroundColor(.primary)
-        .animation(KiteMotion.bounce, value: focused.wrappedValue)
+        // Focus animates only local search affordances, never the map surface.
         .onChange(of: focused.wrappedValue) { active in if active { Haptics.select() } }
         .padding(.leading, 12)
         .padding(.trailing, 8)
@@ -683,7 +679,7 @@ struct SuggestionsPanel: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
+            LazyVStack(alignment: .leading, spacing: 0) {
                 if !model.query.isEmpty && !(model.suggestions.places.isEmpty && model.suggestions.queries.isEmpty) {
                     ForEach(model.suggestions.places.prefix(6)) { p in
                         Button { done(); model.openSuggestion(p) } label: {

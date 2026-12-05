@@ -266,7 +266,7 @@ final class AppModel: ObservableObject {
         let useGoogle = !settings.noGoogle
         let user = userLatLng
         suggestTask = Task {
-            try? await Task.sleep(nanoseconds: 380_000_000)
+            try? await Task.sleep(nanoseconds: 280_000_000)
             guard !Task.isCancelled else { return }
 
             var r = SuggestParser.Result()
