@@ -339,13 +339,3 @@ final class AppSettings: ObservableObject {
         recents = Array(r.prefix(12))
     }
 }
-
-enum L {
-    static func t(_ pl: String, _ de: String, _ en: String) -> String {
-        switch AppSettings.shared.language {
-        case "de": return de
-        case "en": return en
-        default: return pl
-        }
-    }
-}
