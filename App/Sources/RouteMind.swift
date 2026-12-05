@@ -44,39 +44,12 @@ struct GuidanceNote: Equatable {
     var tone: String
 }
 
-/** The next traffic light, with an estimated red/green phase. */
+/** A real mapped traffic light. Signal phase/timing is not exposed by the map data. */
 struct SignalAhead: Equatable {
     var meters: Double
-    var green: Bool
-    var seconds: Int
-    var adviseKmh: Int?
 }
 
-/// A stable cycle for one junction, derived from its position. Not a live city feed.
-struct LightPhase {
-    let cycle: Double
-    let greenFor: Double
-    let offset: Double
-
-    init(at p: LatLng) {
-        let h = abs(Int(p.lat * 8000) &* 31 &+ Int(p.lng * 8000))
-        cycle = Double(72 + (h % 24))
-        greenFor = (cycle * 0.46).rounded()
-        offset = Double(h % Int(cycle))
-    }
-
-    func isGreen(at time: TimeInterval) -> Bool {
-        let phase = (time + offset).truncatingRemainder(dividingBy: cycle)
-        return phase < greenFor
-    }
-
-    func snapshot(at date: Date = Date()) -> (green: Bool, left: Int) {
-        let phase = (date.timeIntervalSince1970 + offset).truncatingRemainder(dividingBy: cycle)
-        if phase < greenFor { return (true, max(1, Int((greenFor - phase).rounded()))) }
-        return (false, max(1, Int((cycle - phase).rounded())))
-    }
-}
-
+/// The Umwelt sticker shown during a couch simulation.
 /// The Umwelt sticker shown during a couch simulation.
 struct CouchChip: Equatable {
     var name: String
@@ -183,28 +156,6 @@ enum RouteMind {
         return extraSeconds < -90
     }
 
-    /// Speed to suggest so the next light is met on green. Nil when it would mean speeding or crawling.
-    static func greenWaveKmh(distanceMeters: Double, secondsToGreen: Double, limit: Double) -> Double? {
-        guard distanceMeters > 30, distanceMeters < 1200 else { return nil }
-        let need = distanceMeters / max(4, secondsToGreen) * 3.6
-        if need < 25 || need > limit + 3 { return nil }
-        return (need / 5).rounded() * 5
-    }
-
-    /// Highest legal speed that still arrives while this light is green. An estimate, not the city's clock.
-    static func lightSpeed(meters: Double, phase: LightPhase, limit: Double) -> Int? {
-        guard meters > 40, meters < 900 else { return nil }
-        let now = Date().timeIntervalSince1970
-        let cap = min(max(limit, 30), 80)
-        var kmh = (cap / 5).rounded(.down) * 5
-        while kmh >= 30 {
-            let travel = meters / (kmh / 3.6)
-            if phase.isGreen(at: now + travel + 1.2) { return Int(kmh) }
-            kmh -= 5
-        }
-        return nil
-    }
-
     /// Real low-emission outline, not a rectangle around the city.
     static func umwelt(at p: LatLng) -> UmweltHere? {
         CityAtlas.hit(p)
@@ -250,6 +201,12 @@ enum RouteMind {
         var location: LatLng
     }
 
+    struct BorderAhead: Equatable {
+        var name: String
+        var meters: Double
+        var alongMeters: Double
+    }
+
     static let borders: [Crossing] = [
         Crossing(name: "Świecko", waitMin: 40, carsOk: true, location: LatLng(52.3494, 14.5906)),
         Crossing(name: "Słubice", waitMin: 15, carsOk: true, location: LatLng(52.3506, 14.5605)),
@@ -262,6 +219,38 @@ enum RouteMind {
         Crossing(name: "Lubieszyn", waitMin: 14, carsOk: true, location: LatLng(53.4630, 14.3960)),
     ]
 
+    /// Finds the actual DE–PL crossing nearest to and ahead on this route. No guessed queue time.
+    static func borderAhead(on line: [LatLng], after along: Double) -> BorderAhead? {
+        guard line.count >= 2 else { return nil }
+        let cumulative = Geo.cumulative(line)
+        return borders.compactMap { crossing -> BorderAhead? in
+            let hit = Geo.project(crossing.location, on: line, cumulative: cumulative)
+            guard hit.offset < 8_000, hit.along > along + 100, hit.along - along <= 50_000 else { return nil }
+            return BorderAhead(name: crossing.name, meters: hit.along - along, alongMeters: hit.along)
+        }.min { $0.meters < $1.meters }
+    }
+
+    /// Fuel reserve based on the driver's car profile and the remaining route, never fixed country prices.
+    static func fuelRangeNote(remainingMeters: Double, fuelLeft: Int, fuelTank: Int,
+                              consumption: Double, electric: Bool) -> GuidanceNote? {
+        guard !electric, fuelTank > 0 else { return nil }
+        let litres = min(max(fuelLeft, 0), fuelTank)
+        let use = consumption > 1 ? consumption : 6.5
+        let rangeKm = Double(litres) / (use / 100)
+        let remainingKm = max(0, remainingMeters / 1_000)
+        guard rangeKm < remainingKm + 20 else { return nil }
+        let range = Int(rangeKm.rounded())
+        let remaining = Int(remainingKm.rounded())
+        if rangeKm < remainingKm {
+            return GuidanceNote(title: "Paliwa może nie wystarczyć",
+                                body: "W baku około \(litres) l. Szacowany zasięg \(range) km, do celu \(remaining) km. Sprawdź stację na trasie.",
+                                tone: "warn")
+        }
+        return GuidanceNote(title: "Mała rezerwa paliwa",
+                            body: "Szacowany zasięg około \(range) km. Do celu \(remaining) km — warto zaplanować tankowanie.",
+                            tone: "info")
+    }
+
     /// Crossings worth offering when the route actually runs up to the border. Shortest typical wait first.
     static func borderChoices(along line: [LatLng]) -> [Crossing] {
         guard line.count >= 2 else { return [] }
@@ -269,6 +258,31 @@ enum RouteMind {
         let hit = borders.filter { Geo.project($0.location, on: line, cumulative: cum).offset < 18_000 }
         guard let anchor = hit.first?.location else { return [] }
         return borders.filter { $0.location.distance(to: anchor) < 80_000 }.sorted { $0.waitMin < $1.waitMin }
+    }
+
+    /// Prefer a simpler junction sequence when the extra time is modest. Shared by planning and live reroutes.
+    @MainActor
+    static func preferEasyRoutes(_ routes: [Route]) -> [Route] {
+        guard MindSettings.shared.avoidHardJunctions, routes.count > 1 else { return routes }
+        func difficulty(_ route: Route) -> Int {
+            route.maneuvers.reduce(0) { score, maneuver in
+                switch maneuver.type {
+                case .uturn, .sharpLeft, .sharpRight: return score + 3
+                case .roundabout: return score + ((maneuver.exit ?? 1) > 2 ? 2 : 1)
+                case .turnLeft: return score + 1
+                default: return score
+                }
+            }
+        }
+        let fastest = routes.map(\.durationSeconds).min() ?? 0
+        let timeLimit = fastest + min(480, max(90, fastest * 0.2))
+        guard let easy = routes.filter({ $0.durationSeconds <= timeLimit })
+            .min(by: { difficulty($0) < difficulty($1) }),
+              let index = routes.firstIndex(where: { $0.id == easy.id }), index != 0 else { return routes }
+        var ordered = routes
+        ordered.remove(at: index)
+        ordered.insert(easy, at: 0)
+        return ordered
     }
 
     static func borderNote(near p: LatLng) -> GuidanceNote? {
@@ -290,6 +304,8 @@ enum RouteMind {
     @MainActor
     static func haptic(_ style: UIImpactFeedbackGenerator.FeedbackStyle) {
         guard MindSettings.shared.haptics else { return }
-        UIImpactFeedbackGenerator(style: style).impactOccurred()
+        let generator = UIImpactFeedbackGenerator(style: style)
+        generator.prepare()
+        generator.impactOccurred()
     }
 }

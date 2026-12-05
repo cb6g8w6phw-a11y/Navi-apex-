@@ -153,7 +153,7 @@ struct SettingsView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
-                .padding(.bottom, 220)
+                .padding(.bottom, 24)
             }
             .background(PageBackdrop())
             .navigationTitle("Ustawienia")
@@ -210,10 +210,17 @@ struct SettingsView: View {
                         .foregroundColor(.secondary.opacity(0.7))
                 }
                 .contentShape(Rectangle())
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .buttonStyle(.plain)
+            .layoutPriority(1)
             if let switchOn {
-                Toggle("", isOn: switchOn).labelsHidden()
+                Toggle("", isOn: switchOn)
+                    .labelsHidden()
+                    .fixedSize()
+                    .frame(width: 52, height: 44)
+                    .contentShape(Rectangle())
+                    .accessibilityLabel("Włącz \(title)")
             }
         }
         .padding(.horizontal, 12)
@@ -316,13 +323,13 @@ struct SettingsView: View {
                 Toggle(isOn: $settings.avoidHighways) {
                     SettingLabel("Unikaj autostrad", detail: "Prowadzi bez autostrad, bocznymi drogami.", icon: "road.lanes", color: 0x1D4ED8)
                 }
-                Toggle(isOn: $mind.avoidHardJunctions) { SettingLabel("Unikaj trudnych skrzyżowań", icon: "arrow.triangle.turn.up.right.circle.fill", color: 0x0F766E) }
-                Toggle(isOn: $mind.trueTime) { SettingLabel("Prawdziwy czas objazdu", detail: "Nie zjeżdża w boczną, jeśli ta stoi tak samo jak główna. Nie mierzy każdej uliczki.", icon: "clock.fill", color: 0x2563EB) }
+                Toggle(isOn: $mind.avoidHardJunctions) { SettingLabel("Unikaj trudnych skrzyżowań", detail: "Preferuje łatwiejszy wariant także po ponownym przeliczeniu trasy.", icon: "arrow.triangle.turn.up.right.circle.fill", color: 0x0F766E) }
+                Toggle(isOn: $mind.trueTime) { SettingLabel("Prawdziwy czas objazdu", detail: "Pokazuje objazd tylko wtedy, gdy dostępne są aktualne czasy obu tras.", icon: "clock.fill", color: 0x2563EB) }
                 Toggle(isOn: $mind.deadReckoning) { SettingLabel("Czujniki w tunelu", detail: "Gdy GPS zniknie, pozycja jedzie z czujników po osi drogi.", icon: "location.slash.fill", color: 0x0F766E) }
-                Toggle(isOn: $mind.greenWave) { SettingLabel("Światła na trasie", detail: "Pokazuje najbliższe światła z mapy. Miasta nie podają, kiedy jest zielone.", icon: "lightbulb.fill", color: 0x16A34A) }
+                Toggle(isOn: $mind.greenWave) { SettingLabel("Światła na trasie", detail: "Pokazuje rzeczywiste lokalizacje sygnalizacji. Fazy zielonej i czerwonej nie są udostępniane.", icon: "lightbulb.fill", color: 0x16A34A) }
                 Toggle(isOn: $mind.haptics) { SettingLabel("Wibracja przed skrętem", icon: "iphone.radiowaves.left.and.right", color: 0x7C3AED) }
-                Toggle(isOn: $mind.borderAssist) { SettingLabel("Kolejka na granicy", detail: "Typowy czas przejść DE–PL, nie kolejka na żywo.", icon: "flag.fill", color: 0xDC2626) }
-                Toggle(isOn: $mind.umwelt) { SettingLabel("Strefa Umwelt", detail: "Rysuje prawdziwy obrys zielonej strefy.", icon: "leaf.fill", color: 0x16A34A) }
+                Toggle(isOn: $mind.borderAssist) { SettingLabel("Granica DE–PL", detail: "Pokazuje przejście na trasie; korek tylko ze świeżych zgłoszeń Waze, bez zgadywania czasu kolejki.", icon: "flag.fill", color: 0xDC2626) }
+                Toggle(isOn: $mind.umwelt) { SettingLabel("Strefa Umwelt", detail: "Ostrzega o kolejnej strefie na przebiegu aktywnej trasy.", icon: "leaf.fill", color: 0x16A34A) }
             }
             Section {
                 Stepper(value: $mind.gpsTrust, in: 25...150, step: 5) {

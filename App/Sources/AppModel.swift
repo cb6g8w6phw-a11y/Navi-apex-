@@ -715,27 +715,9 @@ final class AppModel: ObservableObject {
         return "Bez plakietki nie wjeżdżaj · \(z.name)"
     }
 
-    /// When the switch is on, a slightly slower route with fewer left turns, U-turns and roundabouts wins.
+    /// Shared route preference: the same easier-junction rule is used for planning and live reroutes.
     private func easierFirst(_ routes: [Route]) -> [Route] {
-        guard MindSettings.shared.avoidHardJunctions, routes.count > 1 else { return routes }
-        func hard(_ r: Route) -> Int {
-            r.maneuvers.reduce(0) { n, m in
-                switch m.type {
-                case .uturn, .sharpLeft, .sharpRight: return n + 3
-                case .roundabout: return n + ((m.exit ?? 1) > 2 ? 2 : 1)
-                case .turnLeft: return n + 1
-                default: return n
-                }
-            }
-        }
-        let fastest = routes.map(\.durationSeconds).min() ?? 0
-        let cap = fastest + min(480, max(90, fastest * 0.2))
-        guard let easy = routes.filter({ $0.durationSeconds <= cap }).min(by: { hard($0) < hard($1) }),
-              let i = routes.firstIndex(where: { $0.id == easy.id }), i != 0 else { return routes }
-        var out = routes
-        out.remove(at: i)
-        out.insert(easy, at: 0)
-        return out
+        RouteMind.preferEasyRoutes(routes)
     }
 
     /** Transit trips for the current trip, leaving now or at the picked time. */

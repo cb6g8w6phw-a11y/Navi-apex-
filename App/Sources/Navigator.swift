@@ -351,10 +351,9 @@ final class Navigator: ObservableObject {
             return
         }
         let meters = next.at - along
-        let phase = LightPhase(at: next.pt)
-        let snap = phase.snapshot()
-        let kmh = RouteMind.lightSpeed(meters: meters, phase: phase, limit: speedLimitKmh ?? 50)
-        let ahead = SignalAhead(meters: meters, green: snap.green, seconds: snap.left, adviseKmh: kmh)
+        // OpenStreetMap provides signal locations, not their live phase. Never invent
+        // a red/green state or countdown; show only the verified distance to the junction.
+        let ahead = SignalAhead(meters: meters)
         if ahead != signalAhead { signalAhead = ahead }
         if meters < 420, abs(spokenLightAt - next.at) > 40, !muted, AppSettings.shared.voice {
             spokenLightAt = next.at
@@ -362,39 +361,52 @@ final class Navigator: ObservableObject {
         }
     }
 
-    /** Fuel, border queue, Umwelt sticker, green-wave speed. Spoken only when the note changes. */
+    /** Live driving guidance: sensor state, the next DE–PL crossing, mapped Umwelt zones and real fuel range. */
     private func checkMind(_ p: RouteTracker.Progress, _ loc: CLLocation) {
         guard route.mode == .drive else { guidance = nil; return }
         let mind = MindSettings.shared
-        if mind.haptics, let m = nextManeuver {
-            let d = m.alongMeters - p.alongMeters
-            if d < 90, d > 35, abs(hapticTurnAt - m.alongMeters) > 1 {
-                hapticTurnAt = m.alongMeters
+        if mind.haptics, speedMps > 1.5, let maneuver = nextManeuver, maneuver.type != .arrive {
+            let distance = maneuver.alongMeters - p.alongMeters
+            if distance <= 120, distance > 35, abs(hapticTurnAt - maneuver.alongMeters) > 1 {
+                hapticTurnAt = maneuver.alongMeters
                 RouteMind.haptic(.rigid)
             }
         }
         guard Date().timeIntervalSince(mindAt) > 12 else { return }
         mindAt = Date()
         let here = LatLng(loc.coordinate.latitude, loc.coordinate.longitude)
+        let settings = AppSettings.shared
         let next: GuidanceNote?
         if let label = reckoningLabel {
-            next = GuidanceNote(title: label, body: "Pozycja jedzie z czujników i jest trzymana na osi drogi.", tone: "info")
-        } else if mind.borderAssist, let note = RouteMind.borderNote(near: here) {
-            next = note
-        } else if mind.umwelt, let z = RouteMind.umwelt(at: here) {
-            next = GuidanceNote(title: "Umweltzone \(z.name)", body: z.body, tone: "info")
-        } else if let note = RouteMind.borderFuelNote(
-            here: here, destination: destination.location, tripMeters: route.distanceMeters,
-            fuelLeft: AppSettings.shared.fuelLeft, fuelTank: AppSettings.shared.fuelTank,
-            consumption: AppSettings.shared.carConsumption,
-            electric: AppSettings.shared.carFuel == "electric") {
+            next = GuidanceNote(title: label, body: "Pozycja jest prowadzona z czujników i dopasowywana do przebiegu drogi.", tone: "info")
+        } else if mind.borderAssist,
+                  let border = RouteMind.borderAhead(on: route.polyline, after: p.alongMeters) {
+            let queueReport = routeWaze.first {
+                $0.alert.kind == .jam && abs($0.along - border.alongMeters) < 4_000 && settings.shows($0.alert)
+            }
+            let body = queueReport != nil
+                ? "Waze zgłasza korek w pobliżu przejścia. Aplikacja nie ma potwierdzonego czasu oczekiwania na granicy."
+                : "Do przejścia około \(Fmt.distance(border.meters)). Brak potwierdzonego czasu oczekiwania na żywo."
+            next = GuidanceNote(title: "Granica DE–PL · \(border.name)", body: body,
+                                tone: queueReport == nil ? "info" : "warn")
+        } else if mind.umwelt,
+                  let zone = RouteMind.umweltToShow(me: here, destination: destination.location,
+                                                    line: route.polyline, along: p.alongMeters, driving: true) {
+            let canEnter = zone.sticker == "SCT" ? settings.carFuel == "electric" : settings.mayEnterUmwelt
+            let body = canEnter
+                ? "Na dalszym odcinku trasy znajduje się \(zone.name). Sprawdź oznakowanie i lokalne zasady wjazdu."
+                : "Na trasie znajduje się \(zone.name). Ustawienia auta nie potwierdzają uprawnienia do wjazdu — nie wjeżdżaj bez spełnienia lokalnych wymagań."
+            next = GuidanceNote(title: "Umweltzone · \(zone.name)", body: body, tone: canEnter ? "info" : "warn")
+        } else if let note = RouteMind.fuelRangeNote(
+            remainingMeters: p.remainingMeters, fuelLeft: settings.fuelLeft, fuelTank: settings.fuelTank,
+            consumption: settings.carConsumption, electric: settings.carFuel == "electric") {
             next = note
         } else {
             next = nil
         }
         if next != guidance {
             guidance = next
-            if let next, !muted, AppSettings.shared.voice { speak(next.body) }
+            if let next, !muted, settings.voice { speak(next.body) }
         }
     }
 
@@ -402,12 +414,29 @@ final class Navigator: ObservableObject {
     func applyVoice(_ text: String) {
         switch VoiceIntent.parse(text) {
         case .fuel:
-            guidance = RouteMind.fuelNote(alongKm: (progress?.alongMeters ?? 0) / 1000, toBorderKm: 180)
+            if let station = fuelAhead {
+                guidance = GuidanceNote(title: "Stacja przed Tobą",
+                                        body: "\(station.station.title) za \(Fmt.distance(station.meters))" +
+                                            (station.station.price > 0 ? ", \(station.station.priceText) €" : "."),
+                                        tone: "good")
+            } else {
+                guidance = RouteMind.fuelRangeNote(
+                    remainingMeters: progress?.remainingMeters ?? route.distanceMeters,
+                    fuelLeft: AppSettings.shared.fuelLeft, fuelTank: AppSettings.shared.fuelTank,
+                    consumption: AppSettings.shared.carConsumption,
+                    electric: AppSettings.shared.carFuel == "electric")
+                    ?? GuidanceNote(title: "Paliwo", body: "Podpowiedzi stacji korzystają z aktualnych danych dostępnych dla tej trasy.", tone: "info")
+            }
         case .traffic:
             guidance = GuidanceNote(title: "Ruch", body: "Patrzę na falę na trasie, nie na sam kolor odcinka.", tone: "info")
         case .border:
-            guidance = RouteMind.borderNote(near: lastFix.map { LatLng($0.coordinate.latitude, $0.coordinate.longitude) } ?? destination.location)
-                ?? GuidanceNote(title: "Granica", body: "Brak kolejki w pobliżu tej trasy.", tone: "info")
+            if let border = RouteMind.borderAhead(on: route.polyline, after: progress?.alongMeters ?? 0) {
+                guidance = GuidanceNote(title: "Granica DE–PL · \(border.name)",
+                                        body: "Do przejścia około \(Fmt.distance(border.meters)). Czas oczekiwania nie jest potwierdzony na żywo.",
+                                        tone: "info")
+            } else {
+                guidance = GuidanceNote(title: "Granica DE–PL", body: "Na pozostałym odcinku trasy nie ma zmapowanego przejścia w pobliżu przebiegu drogi.", tone: "info")
+            }
         case .reroute:
             if MindSettings.shared.trueTime {
                 guidance = GuidanceNote(title: "Prawdziwy czas", body: "Objazd tylko wtedy, gdy boczna droga naprawdę jedzie, a nie stoi z resztą.", tone: "info")
@@ -1000,7 +1029,8 @@ final class Navigator: ObservableObject {
     /** A jam painted on the route, or a Waze jam ahead: look for a way around and show it. */
     private func checkJamDetour(_ p: RouteTracker.Progress, _ loc: CLLocation) {
         guard route.mode == .drive, !demoAlerts, !rerouting, !detourLoading, detourOffer == nil,
-              AppSettings.shared.traffic else { return }
+              AppSettings.shared.traffic, MindSettings.shared.trueTime,
+              !AppSettings.shared.noGoogle, route.trafficSeconds != nil else { return }
         let here = p.alongMeters
         let spans = (route.trafficSpans + jamSpans).filter {
             $0.level >= 2 && $0.lengthMeters >= 300 && $0.startMeters + $0.lengthMeters > here + 60
@@ -1033,10 +1063,12 @@ final class Navigator: ObservableObject {
                                             alternatives: true)
             self.detourLoading = false
             guard !self.stopped, self.route.id == routeID, let now = self.progress else { return }
-            let usable = r.routes.filter { $0.polyline.count >= 2 }
+            let usable = r.routes.filter { $0.polyline.count >= 2 && $0.trafficSeconds != nil }
             let clear = usable.filter { Self.missesStretch(line, from: fromMeters, to: toMeters, alt: $0.polyline) }
-            let best = clear.min(by: { $0.durationSeconds < $1.durationSeconds })
-                ?? usable.filter { now.remainingSeconds - $0.durationSeconds >= 180 }.min(by: { $0.durationSeconds < $1.durationSeconds })
+            let candidates = clear.isEmpty
+                ? usable.filter { now.remainingSeconds - $0.durationSeconds >= 180 }
+                : clear
+            let best = RouteMind.preferEasyRoutes(candidates).first
             guard let best else { return }
             let extra = best.durationSeconds - now.remainingSeconds
             guard extra <= -300 else { return }
@@ -1058,6 +1090,7 @@ final class Navigator: ObservableObject {
     /** A closure within 15 km ahead: ask the router for ways that avoid it, and offer the quickest. */
     private func offerDetour(_ here: Double, _ loc: CLLocation) {
         guard !rerouting, !detourLoading, detourOffer == nil,
+              MindSettings.shared.trueTime, !AppSettings.shared.noGoogle, route.trafficSeconds != nil,
               let blocked = routeRoad.first(where: {
                   let heavy = ($0.event.delayMinutes ?? 0) >= 3
                   return ($0.event.kind == .closure || $0.event.blocked || heavy) && !detourTried.contains($0.event.id)
@@ -1076,9 +1109,9 @@ final class Navigator: ObservableObject {
             self.detourLoading = false
             guard !self.stopped, self.route.id == id, let now = self.progress else { return }
             let clear = r.routes.filter { alt in
-                alt.polyline.count >= 2 && Self.misses(ev, alt.polyline)
+                alt.polyline.count >= 2 && alt.trafficSeconds != nil && Self.misses(ev, alt.polyline)
             }
-            guard let best = clear.min(by: { $0.durationSeconds < $1.durationSeconds }) else { return }
+            guard let best = RouteMind.preferEasyRoutes(clear).first else { return }
             let extra = best.durationSeconds - now.remainingSeconds
             guard extra <= -300 else { return }
             self.detourOffer = DetourOffer(route: best, extraSeconds: extra, eventID: ev.id)
@@ -1171,7 +1204,8 @@ final class Navigator: ObservableObject {
      * with a word about it.
      */
     private func checkTraffic(_ p: RouteTracker.Progress, _ loc: CLLocation) {
-        guard route.mode == .drive, !AppSettings.shared.noGoogle, !rerouting, !trafficLoading, !demoAlerts,
+        guard route.mode == .drive, !AppSettings.shared.noGoogle, MindSettings.shared.trueTime,
+              !rerouting, !trafficLoading, !demoAlerts,
               p.remainingMeters > 5000, !p.offRoute, Date().timeIntervalSince(trafficAt) > 240 else { return }
         trafficLoading = true
         trafficAt = Date()
@@ -1181,7 +1215,8 @@ final class Navigator: ObservableObject {
         Task {
             let r = await Directions.routes(from: from, to: to, mode: .drive, avoidHighways: hw, avoidTolls: tolls,
                                             via: via, heading: heading, alternatives: true)
-            let routes = ClosureBoard.prefer(r.routes, mode: .drive)
+            let trafficRoutes = ClosureBoard.prefer(r.routes, mode: .drive).filter { $0.trafficSeconds != nil }
+            let routes = RouteMind.preferEasyRoutes(trafficRoutes)
             self.trafficLoading = false
             guard let fresh = routes.first, self.route.id == id, !self.rerouting, let now = self.progress,
                   planned > 0, fresh.trafficSeconds != nil else { return }
@@ -1287,7 +1322,7 @@ final class Navigator: ObservableObject {
             let r = await Directions.routes(from: from, to: to, mode: mode, avoidHighways: hw, avoidTolls: tolls,
                                             useGoogle: !AppSettings.shared.noGoogle, via: self.stops.map(\.location),
                                             heading: heading)
-            let routes = ClosureBoard.prefer(r.routes, mode: mode)
+            let routes = RouteMind.preferEasyRoutes(ClosureBoard.prefer(r.routes, mode: mode))
             guard !self.stopped, req == self.rerouteRequest else { return }
             self.rerouting = false
             guard let fresh = routes.first else { return }
