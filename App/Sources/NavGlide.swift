@@ -42,6 +42,7 @@ final class NavGlide: NSObject {
     private var fixCourse: Double = -1
     private var onRoute = false
     private var lineRouteID: UUID?
+    private var lineGeometryHash: Int?
     private var line: [LatLng] = []
     private var cum: [Double] = []
     private var targetAcross: Double = 600
@@ -62,16 +63,24 @@ final class NavGlide: NSObject {
         nav = n
         let p = n.progress
         let poly = n.route.polyline
-        if lineRouteID != n.route.id || poly.count != line.count || poly.first != line.first || poly.last != line.last {
+        var geometryHasher = Hasher()
+        geometryHasher.combine(poly.count)
+        for point in poly {
+            geometryHasher.combine(point.lat.bitPattern)
+            geometryHasher.combine(point.lng.bitPattern)
+        }
+        let geometryHash = geometryHasher.finalize()
+        if lineRouteID != n.route.id || lineGeometryHash != geometryHash {
             lineRouteID = n.route.id
+            lineGeometryHash = geometryHash
             line = poly
             cum = Geo.cumulative(poly)
             shownAlong = nil
         }
-        // Fused sensor positions can be a little farther from the centreline than raw GPS.
-        // Keep using the route's snapped progress while it is still considered on-route.
-        let snapTolerance = n.reckoningLabel == nil ? 120.0 : 220.0
-        onRoute = p.map { !$0.offRoute && $0.offsetMeters < snapTolerance } ?? false
+        // Snap accurately on a normal GPS fix; allow a wider corridor only while sensors
+        // explicitly carry the position through weak GPS or a tunnel.
+        let snapTolerance = n.reckoningLabel == nil ? 58.0 : 165.0
+        onRoute = p.map { !$0.offRoute && $0.offsetMeters <= snapTolerance } ?? false
         fixAt = CACurrentMediaTime()
         fixAlong = p?.alongMeters ?? 0
         fixCoord = loc.coordinate
@@ -96,6 +105,7 @@ final class NavGlide: NSObject {
         shownAlong = nil
         shownCoord = nil
         lineRouteID = nil
+        lineGeometryHash = nil
         line = []
         cum = []
         lastFrame = 0
@@ -132,9 +142,12 @@ final class NavGlide: NSObject {
         if onRoute, !line.isEmpty {
             let want = min(fixAlong + ahead, cum.last ?? fixAlong)
             var along = shownAlong ?? want
-            if abs(want - along) > 150 { along = want }
-            // Never slide backwards along the road unless the car really went back a long way.
-            let next = along + (want - along) * k
+            // A noisy GPS fix can move the tracker hundreds of metres in one update.
+            // Bound correction by plausible movement this display frame; never teleport the puck.
+            let correction = (want - along) * k
+            let maxFrameStep = max(1.5, fixSpeed * max(dt, 1.0 / 60.0) * 2.4 + 0.8)
+            let bounded = min(max(correction, -maxFrameStep), maxFrameStep)
+            let next = along + bounded
             along = next < along && along - want < 15 ? along : next
             shownAlong = along
             coordNow = coord(at: along)

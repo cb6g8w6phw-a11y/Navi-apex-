@@ -222,38 +222,38 @@ private struct WeatherBadgeIcon: View {
         ZStack {
             Image(systemName: WeatherNow.symbol(reading, wind: wind))
                 .symbolRenderingMode(.multicolor)
-                .font(.system(size: 17, weight: .semibold))
-                .scaleEffect(motion == "sun" && animationActive ? 1.07 : 1)
-                .rotationEffect(.degrees(motion == "wind" && animationActive ? 3 : (motion == "wind" ? -3 : 0)))
-                .offset(x: motion == "wind" && animationActive ? 1.5 : 0)
+                .font(.system(size: 22, weight: .bold))
+                .scaleEffect(motion == "sun" && animationActive ? 1.16 : (motion == "sun" ? 0.96 : 1))
+                .rotationEffect(.degrees(motion == "wind" && animationActive ? 7 : (motion == "wind" ? -7 : 0)))
+                .offset(x: motion == "wind" && animationActive ? 3 : 0)
 
             if motion == "rain" {
                 ForEach(0..<2, id: \.self) { index in
                     Capsule()
                         .fill(Color(hex: 0x9CCFFF).opacity(0.9))
-                        .frame(width: 1.8, height: 4)
-                        .offset(x: index == 0 ? -5 : 5, y: animationActive ? 7 : 1)
+                        .frame(width: 2.4, height: 7)
+                        .offset(x: index == 0 ? -7 : 7, y: animationActive ? 10 : -1)
                         .opacity(animationActive ? 0.25 : 0.9)
                 }
             } else if motion == "snow" {
                 ForEach(0..<2, id: \.self) { index in
                     Image(systemName: "snowflake")
-                        .font(.system(size: 5, weight: .bold))
+                        .font(.system(size: 8, weight: .bold))
                         .foregroundColor(Color(hex: 0xD9F0FF))
-                        .offset(x: index == 0 ? -6 : 6, y: animationActive ? 6 : -2)
+                        .offset(x: index == 0 ? -8 : 8, y: animationActive ? 9 : -4)
                         .opacity(animationActive ? 0.35 : 0.95)
                 }
             } else if motion == "fog" {
                 VStack(spacing: 2) {
-                    Capsule().fill(Color(hex: 0xD6E0EA).opacity(0.75)).frame(width: 12, height: 1.5)
-                        .offset(x: animationActive ? 3 : -2)
-                    Capsule().fill(Color(hex: 0xD6E0EA).opacity(0.55)).frame(width: 9, height: 1.5)
-                        .offset(x: animationActive ? -3 : 2)
+                    Capsule().fill(Color(hex: 0xD6E0EA).opacity(0.75)).frame(width: 18, height: 2)
+                        .offset(x: animationActive ? 5 : -4)
+                    Capsule().fill(Color(hex: 0xD6E0EA).opacity(0.55)).frame(width: 14, height: 2)
+                        .offset(x: animationActive ? -5 : 4)
                 }
                 .offset(y: 7)
             }
         }
-        .frame(width: 21, height: 24)
+        .frame(width: 32, height: 30)
         .animation(reduceMotion ? nil : motionAnimation, value: animationActive)
         .onAppear { if !reduceMotion && motion != "still" { animationActive = true } }
         .onChange(of: motion) { _ in
@@ -287,7 +287,7 @@ struct WeatherMiniBadge: View {
                     .minimumScaleFactor(0.82)
             }
             .padding(.horizontal, 11)
-            .frame(height: 36)
+            .frame(height: 42)
             .background(Capsule().fill(Color(hex: 0x111B27).opacity(0.96)))
             .overlay(Capsule().stroke(Color.white.opacity(0.10), lineWidth: 1))
             .shadow(color: .black.opacity(0.18), radius: 7, y: 2)

@@ -407,6 +407,7 @@ struct VelaMapView: UIViewRepresentable {
         /// made the stroke vanish and start again. Alternatives still live in `lockedLines`.
         private var lockedRouteId = ""
         private var lockedLines: [StyledLine] = []
+        private var activeRouteLine: MKPolyline?
         private var ribbon: RouteRibbon?
         private var waveLink: CADisplayLink?
         private var wavePump: WavePump?
@@ -537,7 +538,10 @@ struct VelaMapView: UIViewRepresentable {
             let activeRibbonMissing = ribbon.map { active in
                 !map.overlays.contains { ObjectIdentifier($0 as AnyObject) == ObjectIdentifier(active) }
             } ?? false
-            if overlaysDirty || activeRibbonMissing { syncOverlays(map) }
+            let activeLineMissing = activeRouteLine.map { active in
+                !map.overlays.contains { ObjectIdentifier($0 as AnyObject) == ObjectIdentifier(active) }
+            } ?? false
+            if overlaysDirty || activeRibbonMissing || activeLineMissing { syncOverlays(map) }
             ensureWave()
         }
 
@@ -557,17 +561,20 @@ struct VelaMapView: UIViewRepresentable {
             if let h = heatOverlay { ordered.append(h) }
             if let c = cityOverlay { ordered.append(c) }
             if let z = zoneOverlay { ordered.append(z) }
-            for group in [railLines, routeLines] {
-                for item in group {
-                    styles[ObjectIdentifier(item.line)] = item.style
-                    ordered.append(item.line)
-                }
+            for item in railLines {
+                styles[ObjectIdentifier(item.line)] = item.style
+                ordered.append(item.line)
             }
-            if let ribbon { ordered.append(ribbon) }
+            // Traffic-event strokes sit below the selected route.
             for item in trafficLines {
                 styles[ObjectIdentifier(item.line)] = item.style
                 ordered.append(item.line)
             }
+            for item in routeLines {
+                styles[ObjectIdentifier(item.line)] = item.style
+                ordered.append(item.line)
+            }
+            if let ribbon { ordered.append(ribbon) }
             for item in arrowLines {
                 styles[ObjectIdentifier(item.line)] = item.style
                 ordered.append(item.line)
@@ -898,12 +905,24 @@ struct VelaMapView: UIViewRepresentable {
             }
             let navigating = model.nav != nil
             let trip = navigating ? nil : model.directions?.pickedTrip
-            let geomId = (navigating ? "nav|" : "plan|") + (trip?.id.uuidString ?? "") + (main?.id.uuidString ?? "-")
-                + alts.map(\.id.uuidString).joined(separator: ",") + (dark ? "|d" : "|l")
+            func geometryKey(_ route: Route?) -> String {
+                guard let route else { return "-" }
+                var hasher = Hasher()
+                hasher.combine(route.polyline.count)
+                for point in route.polyline {
+                    hasher.combine(point.lat.bitPattern)
+                    hasher.combine(point.lng.bitPattern)
+                }
+                return "\(route.id.uuidString):\(route.polyline.count):\(hasher.finalize())"
+            }
+            let geomId = (navigating ? "nav|" : "plan|") + (trip?.id.uuidString ?? "")
+                + geometryKey(main) + alts.map(geometryKey).joined(separator: ",")
+                + (dark ? "|d" : "|l")
 
             if geomId != lockedRouteId {
                 lockedRouteId = geomId
                 lockedLines = []
+                activeRouteLine = nil
                 func bake(_ pts: [LatLng], _ style: LineStyle) {
                     let dense = Geo.densify(pts, step: 40)
                     if let l = makeLine(dense, style) { lockedLines.append(l) }
@@ -921,7 +940,8 @@ struct VelaMapView: UIViewRepresentable {
                 // This is a persistent fallback if the custom overlay is re-created during a view transition.
                 if trip == nil, let active = main,
                    let base = makeLine(active.polyline,
-                                       LineStyle(color: UIColor(hex: 0x45DDF2), width: 7, alpha: 0.96, relative: 0.58)) {
+                                       LineStyle(color: UIColor(hex: 0x45DDF2), width: 8, alpha: 1, relative: 0.78)) {
+                    activeRouteLine = base.line
                     lockedLines.append(base)
                 }
                 if let t = trip {
@@ -954,6 +974,7 @@ struct VelaMapView: UIViewRepresentable {
                     overlaysDirty = true
                 }
                 lockedLines = []
+                activeRouteLine = nil
                 lastBubbleKey = ""
                 replaceAnnotations(&bubbleAnns, [], map)
                 replaceAnnotations(&headAnns, [], map)
@@ -1402,7 +1423,10 @@ struct VelaMapView: UIViewRepresentable {
             if overlay is RouteRibbon {
                 return RouteRibbonRenderer(overlay: overlay)
             }
-            if let line = overlay as? MKPolyline, let st = lineStyles[ObjectIdentifier(line)] {
+            if let line = overlay as? MKPolyline {
+                // A missing style entry must never make an active MKPolyline invisible.
+                let st = lineStyles[ObjectIdentifier(line)] ??
+                    LineStyle(color: UIColor(hex: 0x45DDF2), width: 8, alpha: 1, relative: 0.78)
                 if let colors = st.gradient {
                     let r = RoadGradientRenderer(polyline: line)
                     r.setColors(colors, locations: [0, 1])
