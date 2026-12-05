@@ -790,7 +790,7 @@ struct SuggestionsPanel: View {
                         HStack {
                             Text("Recent").font(.subheadline.weight(.semibold)).foregroundColor(.secondary)
                             Spacer()
-                            Button("Clear") { settings.recents = []; settings.recentPlaces = [] }
+                            Button("Wyczyść") { settings.recents = []; settings.recentPlaces = [] }
                                 .font(.subheadline).foregroundColor(Vela.accent)
                         }
                         .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 4)
