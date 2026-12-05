@@ -198,7 +198,7 @@ final class KiteAnnotationView: MKAnnotationView {
         return UIGraphicsImageRenderer(size: size).image { _ in
             let rect = CGRect(origin: .zero, size: size).insetBy(dx: 1, dy: 1)
             let path = UIBezierPath(roundedRect: rect, cornerRadius: rect.height / 2)
-            (selected ? UIColor(hex: 0x0F766E) : UIColor.white).setFill()
+            (selected ? UIColor(hex: 0xB3161B) : UIColor.white).setFill()
             (selected ? UIColor.white : UIColor(hex: 0xBDC1C6)).setStroke()
             path.lineWidth = 1.5
             path.fill()
@@ -307,7 +307,7 @@ struct VelaMapView: UIViewRepresentable {
         map.delegate = c
         map.showsUserLocation = true
         // Your blue dot in Kite's teal, to match the route and the driving arrow.
-        map.tintColor = UIColor(hex: 0x14B8A6)
+        map.tintColor = UIColor(hex: 0xFF3B3F)
         map.showsCompass = false
         map.showsScale = false
         map.isPitchEnabled = true
@@ -1048,7 +1048,7 @@ struct VelaMapView: UIViewRepresentable {
                     if shaft.count >= 2 {
                         let tip = shaft[shaft.count - 1]
                         let prev = Geo.point(along: line, meters: max(a, b - 4), cumulative: cum)
-                        let paint = slip.contains(m.type) ? UIColor(hex: 0xF59E0B) : UIColor(hex: 0x0F766E)
+                        let paint = slip.contains(m.type) ? UIColor(hex: 0xF59E0B) : UIColor(hex: 0xB3161B)
                         addMove(shaft, LineStyle(color: .black, width: 17, alpha: 0.35, relative: 0.85))
                         addMove(shaft, LineStyle(color: paint, width: 15, relative: 0.72))
                         addMove(shaft, LineStyle(color: .white, width: 9, relative: 0.42))

@@ -61,7 +61,7 @@ enum NavMotionEngine {
     }
 }
 
-/// A low-cost teal/amber ambient wash for floating navigation surfaces.
+/// A low-cost red/amber ambient wash for floating navigation surfaces.
 struct NavAmbientGlow: View {
     var intensity: Double = 1
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -72,7 +72,7 @@ struct NavAmbientGlow: View {
         GeometryReader { proxy in
             ZStack {
                 RadialGradient(
-                    colors: [Vela.tealLight.opacity(0.17 * safeIntensity), .clear],
+                    colors: [Vela.accent.opacity(0.17 * safeIntensity), .clear],
                     center: .bottom,
                     startRadius: 2,
                     endRadius: proxy.size.width * 0.82
@@ -94,7 +94,7 @@ struct NavAmbientGlow: View {
 /// Reusable active-state glow with Reduce Motion support.
 struct NavActiveGlow: ViewModifier {
     var active: Bool
-    var color: Color = Vela.tealLight
+    var color: Color = Vela.accent
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
@@ -110,7 +110,7 @@ struct NavActiveGlow: ViewModifier {
 }
 
 extension View {
-    func navActiveGlow(_ active: Bool, color: Color = Vela.tealLight) -> some View {
+    func navActiveGlow(_ active: Bool, color: Color = Vela.accent) -> some View {
         modifier(NavActiveGlow(active: active, color: color))
     }
 }

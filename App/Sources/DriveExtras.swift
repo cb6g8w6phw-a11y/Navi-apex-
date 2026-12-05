@@ -333,7 +333,7 @@ struct NowPlayingCard: View {
                     Button { music.attach() } label: {
                         Text("Pozwól na dostęp do Muzyki")
                             .font(.system(size: 13, weight: .semibold))
-                            .foregroundColor(Color(hex: 0x0F766E))
+                            .foregroundColor(Vela.accentSoft)
                     }
                     .buttonStyle(.plain)
                 }

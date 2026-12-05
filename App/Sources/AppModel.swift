@@ -6,7 +6,7 @@ import SwiftUI
 import UIKit
 
 /** The dock's pages. */
-enum AppTab: Equatable {
+enum AppTab: Equatable, Hashable {
     case map, saved, settings
 }
 

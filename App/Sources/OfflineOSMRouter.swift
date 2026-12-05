@@ -25,12 +25,14 @@ actor OfflineOSMRouter {
     private var tileGraphs: [String: Graph] = [:]
     private var tileLastUsed: [String: Date] = [:]
     private var loadingTiles = Set<String>()
+    private var activeTileLoads = 0
+    private var tileLoadWaiters: [CheckedContinuation<Void, Never>] = []
     private let maxMemoryTiles = 36
     private let maxDiskCacheBytes: Int64 = 120 * 1_024 * 1_024
     private let session: URLSession = {
         let c = URLSessionConfiguration.ephemeral
-        c.timeoutIntervalForRequest = 24
-        c.timeoutIntervalForResource = 35
+        c.timeoutIntervalForRequest = 20
+        c.timeoutIntervalForResource = 20
         c.httpAdditionalHeaders = ["User-Agent": "Navapp-iOS/0.9 offline-router"]
         return URLSession(configuration: c)
     }()
@@ -86,50 +88,135 @@ actor OfflineOSMRouter {
         let count = (latEnd - latStart + 1) * (lonEnd - lonStart + 1)
         guard count > 0, count <= maxMemoryTiles else { return false }
 
+        var requests: [(key: String, latIndex: Int, lonIndex: Int)] = []
         for latIndex in latStart...latEnd {
             for lonIndex in lonStart...lonEnd {
-                let key = "osm-tile-\(mode.rawValue)_\(latIndex)_\(lonIndex)"
-                await loadTile(key: key, latIndex: latIndex, lonIndex: lonIndex, mode: mode)
+                requests.append(("osm-tile-\(mode.rawValue)_\(latIndex)_\(lonIndex)", latIndex, lonIndex))
             }
         }
-        rebuildMergedGraph()
+        let changed = await loadTilesConcurrently(requests, mode: mode)
+        if changed { rebuildMergedGraph() }
         return points.allSatisfy { nearest($0) != nil }
     }
 
-    private func loadTile(key: String, latIndex: Int, lonIndex: Int, mode: TravelMode) async {
+    func prefetchAlong(route: [LatLng], mode: TravelMode) async {
+        guard route.count >= 2 else { return }
+        var samples = [route[0]]
+        var meters = 0.0
+        for index in 1..<route.count {
+            meters += route[index - 1].distance(to: route[index])
+            if meters >= 4_500 {
+                samples.append(route[index])
+                meters = 0
+            }
+        }
+        if samples.last?.distance(to: route[route.count - 1]) ?? .greatestFiniteMagnitude > 1 {
+            samples.append(route[route.count - 1])
+        }
+        let requests = tileRequests(around: samples, mode: mode, radius: 1)
+        if await loadTilesConcurrently(requests, mode: mode) { rebuildMergedGraph() }
+    }
+
+    func prefetchSavedPlaces(home: Place?, work: Place?, mode: TravelMode) async {
+        let points = [home?.location, work?.location].compactMap { $0 }
+        guard !points.isEmpty else { return }
+        let requests = tileRequests(around: points, mode: mode, radius: 1)
+        if await loadTilesConcurrently(requests, mode: mode) { rebuildMergedGraph() }
+    }
+
+    private func tileRequests(around points: [LatLng], mode: TravelMode, radius: Int)
+        -> [(key: String, latIndex: Int, lonIndex: Int)] {
+        var coordinates = Set<String>()
+        for point in points {
+            let lat = Int(floor(point.lat * 10)), lon = Int(floor(point.lng * 10))
+            for dy in -radius...radius {
+                for dx in -radius...radius {
+                    coordinates.insert("\(lat + dy):\(lon + dx)")
+                }
+            }
+        }
+        return coordinates.sorted().compactMap { value in
+            let parts = value.split(separator: ":")
+            guard parts.count == 2, let lat = Int(parts[0]), let lon = Int(parts[1]) else { return nil }
+            return ("osm-tile-\(mode.rawValue)_\(lat)_\(lon)", lat, lon)
+        }
+    }
+
+    private func loadTilesConcurrently(
+        _ requests: [(key: String, latIndex: Int, lonIndex: Int)], mode: TravelMode
+    ) async -> Bool {
+        guard !requests.isEmpty else { return false }
+        return await withTaskGroup(of: Bool.self) { group in
+            var iterator = requests.makeIterator()
+            for _ in 0..<min(3, requests.count) {
+                if let tile = iterator.next() {
+                    group.addTask { await self.loadTile(key: tile.key, latIndex: tile.latIndex, lonIndex: tile.lonIndex, mode: mode) }
+                }
+            }
+            var changed = false
+            while let loaded = await group.next() {
+                changed = changed || loaded
+                if let tile = iterator.next() {
+                    group.addTask { await self.loadTile(key: tile.key, latIndex: tile.latIndex, lonIndex: tile.lonIndex, mode: mode) }
+                }
+            }
+            return changed
+        }
+    }
+
+    private func acquireTileLoadSlot() async {
+        if activeTileLoads < 3 {
+            activeTileLoads += 1
+            return
+        }
+        await withCheckedContinuation { continuation in tileLoadWaiters.append(continuation) }
+    }
+
+    private func releaseTileLoadSlot() {
+        if tileLoadWaiters.isEmpty {
+            activeTileLoads = max(0, activeTileLoads - 1)
+        } else {
+            tileLoadWaiters.removeFirst().resume()
+        }
+    }
+
+    private func loadTile(key: String, latIndex: Int, lonIndex: Int, mode: TravelMode) async -> Bool {
         if tileGraphs[key] != nil {
             tileLastUsed[key] = Date()
-            return
+            return false
         }
         if let cached = readCache(key), cached.nodes.count > 20 {
             tileGraphs[key] = cached
             tileLastUsed[key] = Date()
             trimMemoryTiles()
-            return
+            return true
         }
-        let hasNetwork = await Connectivity.shared.online
-        guard hasNetwork, !loadingTiles.contains(key) else { return }
+        guard !loadingTiles.contains(key) else { return false }
         loadingTiles.insert(key)
         defer { loadingTiles.remove(key) }
+        await acquireTileLoadSlot()
+        defer { releaseTileLoadSlot() }
+        guard await Connectivity.shared.online else { return false }
 
         let south = Double(latIndex) / 10 - 0.004
         let west = Double(lonIndex) / 10 - 0.004
         let north = Double(latIndex + 1) / 10 + 0.004
         let east = Double(lonIndex + 1) / 10 + 0.004
         let box = String(format: "%.5f,%.5f,%.5f,%.5f", south, west, north, east)
-        let query = "[out:xml][timeout:25];(way[\"highway\"](\(box)););(._;>;);out body;"
+        let query = "[out:xml][timeout:18];(way[\"highway\"](\(box)););(._;>;);out body;"
         guard let encoded = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
-              let url = URL(string: "https://overpass-api.de/api/interpreter?data=\(encoded)") else { return }
+              let url = URL(string: "https://overpass-api.de/api/interpreter?data=\(encoded)") else { return false }
         var request = URLRequest(url: url)
-        request.timeoutInterval = 30
+        request.timeoutInterval = 20
         guard let (data, response) = try? await session.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200,
               let parsed = Self.parse(data, bounds: (south, west, north, east), mode: mode),
-              parsed.nodes.count > 20, parsed.edges.count > 20 else { return }
+              parsed.nodes.count > 20, parsed.edges.count > 20 else { return false }
         tileGraphs[key] = parsed
         tileLastUsed[key] = Date()
         writeCache(parsed, key: key)
         trimMemoryTiles()
+        return true
     }
 
     private func trimMemoryTiles() {

@@ -14,7 +14,7 @@ private extension Color {
         self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
     }
 
-    static let navMint = Color(hex: 0x2DD4BF)
+    static let navAccent = Color(hex: 0xFF3B3F)
     static let navRed = Color(hex: 0xE11D48)
 }
 
@@ -153,7 +153,7 @@ private struct IslandCard: View {
             HStack(spacing: 6) {
                 Image(systemName: "clock")
                     .font(.system(size: 10, weight: .bold))
-                    .foregroundColor(Color.navMint)
+                    .foregroundColor(Color.navAccent)
                 Text("ETA \(state.arrival)")
                     .font(.system(size: 11, weight: .bold, design: .rounded))
                     .monospacedDigit()
@@ -226,10 +226,10 @@ struct NavLiveActivity: Widget {
             } minimal: {
                 Image(systemName: context.state.alertKind == "camera" ? "camera.fill" : context.state.symbol)
                     .font(.system(size: 13, weight: .heavy))
-                    .foregroundColor(context.state.alertKind == "camera" ? Color.navRed : Color.navMint)
+                    .foregroundColor(context.state.alertKind == "camera" ? Color.navRed : Color.navAccent)
             }
             .widgetURL(URL(string: "kite://nav"))
-            .keylineTint(context.state.alertKind == "camera" ? Color.navRed : Color.navMint)
+            .keylineTint(context.state.alertKind == "camera" ? Color.navRed : Color.navAccent)
         }
     }
 }

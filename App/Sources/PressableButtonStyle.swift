@@ -65,7 +65,7 @@ struct PressableButtonStyle: ButtonStyle {
             .offset(y: reduceMotion ? 0 : (configuration.isPressed ? 1.4 : 0))
             .opacity(configuration.isPressed ? 0.94 : 1)
             .brightness(reduceMotion ? 0 : (configuration.isPressed ? 0.025 : 0))
-            .shadow(color: Vela.tealLight.opacity(configuration.isPressed && !reduceMotion ? 0.18 : 0),
+            .shadow(color: Vela.accent.opacity(configuration.isPressed && !reduceMotion ? 0.18 : 0),
                     radius: configuration.isPressed && !reduceMotion ? 10 : 0, x: 0, y: 2)
             .animation(reduceMotion ? nil : NavMotionEngine.animation(for: .control), value: configuration.isPressed)
             .onChange(of: configuration.isPressed) { pressed in

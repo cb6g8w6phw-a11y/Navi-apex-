@@ -68,7 +68,7 @@ enum MapIcons {
         return img
     }
 
-    /** The head of the turn arrow drawn on the road: chunky white with a dark teal edge and a soft shadow, pointing up. */
+    /** The head of the turn arrow drawn on the road: chunky white with a dark red edge and a soft shadow, pointing up. */
     static func turnHead() -> UIImage {
         let size = CGSize(width: 44, height: 40)
         return UIGraphicsImageRenderer(size: size).image { ctx in
@@ -79,7 +79,7 @@ enum MapIcons {
             p.close()
             p.lineJoinStyle = .round
             ctx.cgContext.setShadow(offset: CGSize(width: 0, height: 2), blur: 3, color: UIColor.black.withAlphaComponent(0.4).cgColor)
-            UIColor(hex: 0x0F766E).setStroke()
+            UIColor(hex: 0xB3161B).setStroke()
             p.lineWidth = 8
             p.stroke()
             ctx.cgContext.setShadow(offset: .zero, blur: 0, color: nil)
@@ -359,7 +359,7 @@ enum MapIcons {
         return UIGraphicsImageRenderer(size: size).image { _ in
             UIColor.white.setFill()
             UIBezierPath(ovalIn: CGRect(origin: .zero, size: size).insetBy(dx: 1, dy: 1)).fill()
-            UIColor(hex: 0x14B8A6).setStroke()
+            UIColor(hex: 0xFF3B3F).setStroke()
             let ring = UIBezierPath(ovalIn: CGRect(origin: .zero, size: size).insetBy(dx: 4, dy: 4))
             ring.lineWidth = 4
             ring.stroke()
@@ -367,8 +367,8 @@ enum MapIcons {
     }
 
     /**
-     * The car while navigating, Waze-style in Kite's teal: a chunky teal arrow with a white rim and a
-     * darker right half so it reads as raised, sitting on a disc with a teal ring (navy at night,
+     * The car while navigating, Waze-style in OnePlus Red: a chunky red arrow with a white rim and a
+     * darker right half so it reads as raised, sitting on a disc with a red ring (navy at night,
      * white by day).
      */
     static func puck(dark: Bool) -> UIImage {
@@ -379,7 +379,7 @@ enum MapIcons {
             let disc = UIBezierPath(ovalIn: CGRect(x: 6, y: 6, width: 64, height: 64))
             (dark ? UIColor(hex: 0x0F172A, alpha: 0.6) : UIColor(white: 1, alpha: 0.75)).setFill()
             disc.fill()
-            UIColor(hex: 0x2DD4BF, alpha: 0.75).setStroke()
+            UIColor(hex: 0xFF3B3F, alpha: 0.75).setStroke()
             disc.lineWidth = 2.5
             disc.stroke()
             let tip = CGPoint(x: 38, y: 13), left = CGPoint(x: 18, y: 60), right = CGPoint(x: 58, y: 60), notch = CGPoint(x: 38, y: 50)
@@ -394,11 +394,11 @@ enum MapIcons {
             g.saveGState()
             outline.addClip()
             let space = CGColorSpaceCreateDeviceRGB()
-            if let grad = CGGradient(colorsSpace: space, colors: [UIColor(hex: 0x99F6E4).cgColor, UIColor(hex: 0x0D9488).cgColor] as CFArray, locations: [0, 1]) {
+            if let grad = CGGradient(colorsSpace: space, colors: [UIColor(hex: 0xFF8A8D).cgColor, UIColor(hex: 0xB3161B).cgColor] as CFArray, locations: [0, 1]) {
                 g.drawLinearGradient(grad, start: tip, end: CGPoint(x: 52, y: 60), options: [])
             }
             // The right half a shade darker.
-            UIColor(hex: 0x064E3B, alpha: 0.3).setFill()
+            UIColor(hex: 0x7A1418, alpha: 0.3).setFill()
             let shade = UIBezierPath()
             shade.move(to: tip); shade.addLine(to: right); shade.addLine(to: notch); shade.close()
             shade.fill()

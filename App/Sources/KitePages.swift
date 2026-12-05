@@ -41,8 +41,8 @@ struct KiteDock: View {
                     // The pane of glass under the chosen item: teal-tinted, with a bright rim on top.
                     Capsule(style: .continuous)
                         .fill(
-                            LinearGradient(colors: [Vela.accent(scheme).opacity(scheme == .dark ? 0.34 : 0.24),
-                                                    Vela.accent(scheme).opacity(scheme == .dark ? 0.16 : 0.10)],
+                            LinearGradient(colors: [Vela.accentColor(scheme).opacity(scheme == .dark ? 0.34 : 0.24),
+                                                    Vela.accentColor(scheme).opacity(scheme == .dark ? 0.16 : 0.10)],
                                            startPoint: .top, endPoint: .bottom)
                         )
                         .overlay(
@@ -54,7 +54,7 @@ struct KiteDock: View {
                                     lineWidth: 1
                                 )
                         )
-                        .shadow(color: Vela.accent(scheme).opacity(scheme == .dark ? 0.45 : 0.30), radius: 10, y: 3)
+                        .shadow(color: Vela.accentColor(scheme).opacity(scheme == .dark ? 0.45 : 0.30), radius: 10, y: 3)
                         .matchedGeometryEffect(id: "dockPane", in: pane)
                 }
                 VStack(spacing: 3) {
@@ -247,11 +247,11 @@ struct SavedPage: View {
                     .background(
                         Circle()
                             .fill(
-                                LinearGradient(colors: [Vela.accent(scheme).opacity(0.92), Vela.accent(scheme)],
+                                LinearGradient(colors: [Vela.accentColor(scheme).opacity(0.92), Vela.accentColor(scheme)],
                                                startPoint: .top, endPoint: .bottom)
                             )
                             .overlay(Circle().stroke(Color.white.opacity(0.30), lineWidth: 1))
-                            .shadow(color: Vela.accent(scheme).opacity(0.35), radius: 8, y: 3)
+                            .shadow(color: Vela.accentColor(scheme).opacity(0.35), radius: 8, y: 3)
                     )
             }
             .buttonStyle(.plain)

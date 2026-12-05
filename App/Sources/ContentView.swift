@@ -10,6 +10,9 @@ struct ContentView: View {
     @Environment(\.colorScheme) private var systemScheme
     @Environment(\.horizontalSizeClass) private var hClass
     @Environment(\.verticalSizeClass) private var vClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var previousTab: AppTab = .map
+    @State private var tabForward = true
     @State private var screen: CGSize = .zero
     /** The side panel's width on a big screen held sideways (the open iPhone Duo), 0 on a phone. */
     private var panel: CGFloat { SidePanel.width(for: screen, h: hClass, v: vClass) }
@@ -42,6 +45,18 @@ struct ContentView: View {
     }
 
     private var dark: Bool { settings.colorScheme.map { $0 == .dark } ?? (systemScheme == .dark) }
+    private func tabOrder(_ tab: AppTab) -> Int {
+        switch tab { case .map: return 0; case .saved: return 1; case .settings: return 2 }
+    }
+    private var tabTransition: AnyTransition {
+        guard !reduceMotion else { return .opacity.animation(.easeOut(duration: 0.12)) }
+        let edge: Edge = tabForward ? .trailing : .leading
+        return .asymmetric(
+            insertion: .move(edge: edge).combined(with: .scale(scale: 0.96)).combined(with: .opacity)
+                .animation(NavMotionEngine.animation(for: .drawer)),
+            removal: .opacity.animation(.easeOut(duration: 0.12))
+        )
+    }
 
     var body: some View {
         ZStack {
@@ -55,9 +70,15 @@ struct ContentView: View {
                     DirectionsOverlay(model: model).inSidePanel(panel)
                 } else {
                     switch model.tab {
-                    case .map: BrowseOverlay(model: model)
-                    case .saved: SavedPage(model: model).sidePage(panel).transition(.opacity)
-                    case .settings: SettingsPage(model: model).sidePage(panel).transition(.opacity)
+                    case .map:
+                        BrowseOverlay(model: model)
+                            .id(model.tab).transition(tabTransition).zIndex(1)
+                    case .saved:
+                        SavedPage(model: model).sidePage(panel)
+                            .id(model.tab).transition(tabTransition).zIndex(1)
+                    case .settings:
+                        SettingsPage(model: model).sidePage(panel)
+                            .id(model.tab).transition(tabTransition).zIndex(1)
                     }
                 }
             }
@@ -177,6 +198,8 @@ struct ContentView: View {
         .onAppear { model.sideInset = panel }
         .onChange(of: panel) { model.sideInset = $0 }
         .onChange(of: model.tab) { tab in
+            tabForward = tabOrder(tab) >= tabOrder(previousTab)
+            previousTab = tab
             if tab != .map {
                 model.wazeInfo = nil
                 model.roadInfo = nil
@@ -213,6 +236,18 @@ struct ContentView: View {
                 .presentationDetents([.medium, .large])
         }
         .task { await DemoScript.run(model) }
+        .task {
+            await OfflineOSMRouter.shared.prefetchSavedPlaces(home: settings.home, work: settings.work, mode: settings.defaultMode)
+        }
+        .onChange(of: settings.home?.id) { _ in
+            Task { await OfflineOSMRouter.shared.prefetchSavedPlaces(home: settings.home, work: settings.work, mode: settings.defaultMode) }
+        }
+        .onChange(of: settings.work?.id) { _ in
+            Task { await OfflineOSMRouter.shared.prefetchSavedPlaces(home: settings.home, work: settings.work, mode: settings.defaultMode) }
+        }
+        .onChange(of: settings.defaultMode) { mode in
+            Task { await OfflineOSMRouter.shared.prefetchSavedPlaces(home: settings.home, work: settings.work, mode: mode) }
+        }
         .onReceive(launch.$pending) { kind in
             guard let kind else { return }
             launch.pending = nil
@@ -284,8 +319,8 @@ struct ModeMapSwitch: View {
                     .frame(maxWidth: .infinity).frame(height: 34)
                     .background {
                         if selected {
-                            Capsule().fill(Vela.accent(.dark).opacity(0.20))
-                                .overlay(Capsule().stroke(Vela.accent(.dark).opacity(0.30), lineWidth: 1))
+                            Capsule().fill(Vela.accentColor(.dark).opacity(0.20))
+                                .overlay(Capsule().stroke(Vela.accentColor(.dark).opacity(0.30), lineWidth: 1))
                                 .matchedGeometryEffect(id: "map-mode-selection", in: modeMotion)
                         }
                     }
@@ -396,7 +431,7 @@ struct BrowseOverlay: View {
                         HStack(alignment: .bottom) {
                             Spacer()
                             VStack(alignment: .trailing, spacing: 10) {
-                                MapFab(icon: "location.north.fill", tint: Vela.tealLight, size: 60, prominent: true) {
+                                MapFab(icon: "location.north.fill", tint: Vela.accent, size: 60, prominent: true) {
                                     model.centerOnUser()
                                 }
                                 .accessibilityLabel(model.location.denied ? "Enable location in Settings" : "Centre on me")
@@ -435,7 +470,7 @@ struct BrowseOverlay: View {
                     ))
                 }
 
-                if idle || searchFocused || voice.listening {
+                if idle || searchFocused || voice.listening || hasSheet {
                     Color.clear
                         .frame(width: geo.size.width, height: geo.size.height)
                         .overlay(alignment: .bottom) {
@@ -484,7 +519,10 @@ struct BrowseOverlay: View {
                                     }
                                     .padding(.horizontal, 12)
                                 }
-                                SearchBar(model: model, voice: voice, focused: $searchFocused, transitionNamespace: searchMotion)
+                                SearchBar(model: model, voice: voice, focused: $searchFocused,
+                                          trailingInset: hasSheet ? 72 : 0, transitionNamespace: searchMotion)
+                                    .offset(y: hasSheet ? -(geo.size.height - 50) : 0)
+                                    .animation(reduceMotion ? nil : NavMotionEngine.animation(for: .drawer), value: hasSheet)
                                 if idle && keyboard == 0 {
                                     KiteDock(model: model, bottomInset: geo.safeAreaInsets.bottom)
                                 }
@@ -497,9 +535,6 @@ struct BrowseOverlay: View {
                 }
 
                 VStack(spacing: 12) {
-                    if hasSheet && !searchFocused {
-                        SearchBar(model: model, voice: voice, focused: $searchFocused, trailingInset: hasSheet ? 72 : 0, transitionNamespace: searchMotion)
-                    }
                     if let n = model.notice, !searchFocused {
                         NoticeBanner(text: n) { model.notice = nil }
                             .padding(.leading, noticeInset)
@@ -802,15 +837,15 @@ struct SuggestionsPanel: View {
                 .overlay {
                     RoundedRectangle(cornerRadius: 22, style: .continuous)
                         .stroke(
-                            LinearGradient(colors: [Vela.tealLight.opacity(0.24), Color.white.opacity(0.07), Vela.amber.opacity(0.10)],
+                            LinearGradient(colors: [Vela.accent.opacity(0.24), Color.white.opacity(0.07), Vela.amber.opacity(0.10)],
                                            startPoint: .topLeading, endPoint: .bottomTrailing),
                             lineWidth: 0.9
                         )
                 }
-                .shadow(color: Vela.teal.opacity(0.16), radius: 22, y: 8)
+                .shadow(color: Vela.accentSoft.opacity(0.16), radius: 22, y: 8)
         )
         .overlay(alignment: .top) {
-            Capsule().fill(LinearGradient(colors: [Vela.tealLight.opacity(0.42), .clear],
+            Capsule().fill(LinearGradient(colors: [Vela.accent.opacity(0.42), .clear],
                                           startPoint: .leading, endPoint: .trailing))
                 .frame(height: 1)
                 .padding(.horizontal, 30)
@@ -975,7 +1010,7 @@ struct StatusCards: View {
             if let button {
                 Button(action: action) {
                     Text(button).font(.system(size: 17, weight: .bold)).foregroundColor(Vela.onAccent(scheme))
-                        .padding(.horizontal, 16).frame(height: 44).background(Capsule().fill(Vela.accent(scheme)))
+                        .padding(.horizontal, 16).frame(height: 44).background(Capsule().fill(Vela.accentColor(scheme)))
                 }
                 .buttonStyle(.plain)
             }

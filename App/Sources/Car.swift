@@ -167,7 +167,7 @@ struct CarCapsule: View {
 
     private var colors: [Color] {
         switch urgency {
-        case .ok: [Color(hex: 0x2DD4BF), Color(hex: 0x22D3EE)]
+        case .ok: [Vela.accent, Vela.accentSoft]
         case .soon: [Color(hex: 0xF59E0B), Color(hex: 0xF97316)]
         case .overdue: [Color(hex: 0xEF4444), Color(hex: 0xB91C1C)]
         }

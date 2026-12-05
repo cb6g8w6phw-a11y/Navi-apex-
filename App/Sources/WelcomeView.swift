@@ -41,7 +41,7 @@ struct WelcomeView: View {
                 Text("Zaczynajmy").font(.headline)
                     .frame(maxWidth: .infinity).frame(height: 54)
                     .foregroundColor(Vela.onAccent(scheme))
-                    .background(Capsule().fill(Vela.accent(scheme)))
+                    .background(Capsule().fill(Vela.accentColor(scheme)))
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 24).padding(.vertical, 12)
@@ -54,20 +54,20 @@ struct WelcomeView: View {
         Button(action: tap) {
             HStack(alignment: .top, spacing: 14) {
                 Image(systemName: icon).font(.system(size: 20, weight: .semibold)).frame(width: 28)
-                    .foregroundColor(picked ? Vela.accent(scheme) : .secondary)
+                    .foregroundColor(picked ? Vela.accentColor(scheme) : .secondary)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title).font(.headline)
                     Text(detail).font(.subheadline).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: picked ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 22)).foregroundColor(picked ? Vela.accent(scheme) : .secondary)
+                    .font(.system(size: 22)).foregroundColor(picked ? Vela.accentColor(scheme) : .secondary)
             }
             .padding(16)
             .glassCard(18)
             .overlay(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(picked ? Vela.accent(scheme) : Color.secondary.opacity(0.25), lineWidth: picked ? 2 : 1)
+                    .stroke(picked ? Vela.accentColor(scheme) : Color.secondary.opacity(0.25), lineWidth: picked ? 2 : 1)
             )
             .contentShape(Rectangle())
         }
@@ -131,7 +131,7 @@ struct WazeIntroView: View {
                 Text("Dalej").font(.headline)
                     .frame(maxWidth: .infinity).frame(height: 54)
                     .foregroundColor(Vela.onAccent(scheme))
-                    .background(Capsule().fill(Vela.accent(scheme)))
+                    .background(Capsule().fill(Vela.accentColor(scheme)))
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 24).padding(.vertical, 12)
@@ -144,20 +144,20 @@ struct WazeIntroView: View {
         Button(action: tap) {
             HStack(alignment: .top, spacing: 14) {
                 Image(systemName: icon).font(.system(size: 20, weight: .semibold)).frame(width: 28)
-                    .foregroundColor(picked ? Vela.accent(scheme) : .secondary)
+                    .foregroundColor(picked ? Vela.accentColor(scheme) : .secondary)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title).font(.headline)
                     Text(detail).font(.subheadline).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: picked ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 22)).foregroundColor(picked ? Vela.accent(scheme) : .secondary)
+                    .font(.system(size: 22)).foregroundColor(picked ? Vela.accentColor(scheme) : .secondary)
             }
             .padding(16)
             .glassCard(18)
             .overlay(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(picked ? Vela.accent(scheme) : Color.secondary.opacity(0.25), lineWidth: picked ? 2 : 1)
+                    .stroke(picked ? Vela.accentColor(scheme) : Color.secondary.opacity(0.25), lineWidth: picked ? 2 : 1)
             )
             .contentShape(Rectangle())
         }

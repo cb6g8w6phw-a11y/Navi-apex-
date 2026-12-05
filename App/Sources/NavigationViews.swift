@@ -159,11 +159,11 @@ struct NavigationOverlay: View {
                         .padding(.horizontal, 14).frame(height: 36)
                         .foregroundColor(.white)
                         .background(Capsule().fill(Color(hex: 0x0F172A).opacity(0.92)))
-                        .overlay(Capsule().strokeBorder(Color(hex: 0x2DD4BF).opacity(0.8), lineWidth: 1.5))
+                        .overlay(Capsule().strokeBorder(Vela.accent.opacity(0.8), lineWidth: 1.5))
                 }
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 8) {
-                    MapFab(icon: "location.north.fill", tint: Color(hex: 0x5EEAD4), size: 48) {
+                    MapFab(icon: "location.north.fill", tint: Vela.accent, size: 48) {
                         model.recenterNav()
                     }
                     .accessibilityLabel(nav.following ? "Pozycja na środku" : "Wróć do mojej lokalizacji")
@@ -274,8 +274,8 @@ private struct BikeCurrentSpeed: View {
             Text("km/h").font(.system(size: 10, weight: .bold))
         }
         .foregroundColor(.white).frame(width: 66, height: 66)
-        .background(Circle().fill(Color(hex: 0x0F766E).opacity(0.94)))
-        .overlay(Circle().stroke(Color(hex: 0x5EEAD4).opacity(0.85), lineWidth: 2))
+        .background(Circle().fill(Vela.accentDark.opacity(0.94)))
+        .overlay(Circle().stroke(Vela.accent.opacity(0.85), lineWidth: 2))
         .shadow(color: .black.opacity(0.3), radius: 8, y: 3)
     }
 }
@@ -303,7 +303,7 @@ private struct BikeRideStats: View {
         }
         .padding(.horizontal, 12).padding(.vertical, 10)
         .background(RoundedRectangle(cornerRadius: 16).fill(Color(hex: 0x0B1722).opacity(0.94)))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color(hex: 0x2DD4BF).opacity(0.34), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Vela.accent.opacity(0.34), lineWidth: 1))
     }
     private func metric(_ title: String, _ value: String) -> some View {
         VStack(spacing: 2) {
@@ -330,7 +330,7 @@ private struct BikeElevationProfile: View {
                     guard let first = pts.first else { return }
                     p.move(to: first)
                     for point in pts.dropFirst() { p.addLine(to: point) }
-                }.stroke(Color(hex: 0x5EEAD4), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                }.stroke(Vela.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
                 if !pts.isEmpty {
                     Circle().fill(.white).frame(width: 8, height: 8)
                         .position(pts[min(pts.count - 1, Int(progress * CGFloat(pts.count - 1)))])
@@ -480,7 +480,7 @@ struct InstructionBanner: View {
                 if expanded {
                     HStack(alignment: .center, spacing: 8) {
                         Image(systemName: "road.lanes")
-                            .foregroundColor(Color(hex: 0x2DD4BF))
+                            .foregroundColor(Vela.accent)
                         Text(nav.currentRoad ?? "Trasa")
                             .lineLimit(1)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -509,9 +509,9 @@ struct InstructionBanner: View {
         .glass(RoundedRectangle(cornerRadius: expanded ? 18 : 28, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: expanded ? 18 : 28, style: .continuous)
-                .strokeBorder(Vela.tealLight.opacity(expanded ? 0.26 : 0.17), lineWidth: 0.9)
+                .strokeBorder(Vela.accent.opacity(expanded ? 0.26 : 0.17), lineWidth: 0.9)
         }
-        .shadow(color: Vela.tealLight.opacity(expanded ? 0.12 : 0.07), radius: expanded ? 16 : 9, x: 0, y: 4)
+        .shadow(color: Vela.accent.opacity(expanded ? 0.12 : 0.07), radius: expanded ? 16 : 9, x: 0, y: 4)
         .accessibilityLabel(expanded ? "Zwiń szczegóły manewru" : "Rozwiń szczegóły manewru")
         .accessibilityHint("Dotknij, aby rozwinąć lub zwinąć kapsułkę nawigacji")
     }
@@ -525,7 +525,7 @@ struct InstructionBanner: View {
                 if then.type == .roundabout, let n = then.exit {
                     // Which exit, so the next roundabout is known before the banner changes.
                     Text("\(n)").font(.system(size: 14, weight: .heavy)).foregroundColor(.white)
-                        .frame(minWidth: 22, minHeight: 22).background(Circle().fill(Color(hex: 0x0F766E)))
+                        .frame(minWidth: 22, minHeight: 22).background(Circle().fill(Vela.accentDark))
                 }
             }
         }
@@ -689,7 +689,7 @@ struct EndTripCard: View {
                     Text("Jadę dalej").font(.system(size: 15, weight: .bold))
                         .frame(maxWidth: .infinity).frame(height: 40)
                         .foregroundColor(.white)
-                        .background(Capsule().fill(Color(hex: 0x14B8A6)))
+                        .background(Capsule().fill(Vela.accentSoft))
                 }
                 Button(action: onEnd) {
                     Text("Zakończ").font(.system(size: 15, weight: .bold))
@@ -761,8 +761,8 @@ struct TripBar: View {
         .frame(height: 58)
         .glass(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
-            .strokeBorder(Vela.tealLight.opacity(0.20), lineWidth: 0.9))
-        .shadow(color: Vela.tealLight.opacity(0.10), radius: 18, x: 0, y: 5)
+            .strokeBorder(Vela.accent.opacity(0.20), lineWidth: 0.9))
+        .shadow(color: Vela.accent.opacity(0.10), radius: 18, x: 0, y: 5)
         .animation(KiteMotion.quick, value: Int(remaining / 30))
         .padding(.horizontal, 12)
         .padding(.bottom, 4)
@@ -800,8 +800,8 @@ struct TripSide: View {
         .frame(width: 76)
         .glass(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(Vela.tealLight.opacity(0.22), lineWidth: 0.9))
-            .shadow(color: Vela.tealLight.opacity(0.10), radius: 14, x: 0, y: 4)
+                .strokeBorder(Vela.accent.opacity(0.22), lineWidth: 0.9))
+            .shadow(color: Vela.accent.opacity(0.10), radius: 14, x: 0, y: 4)
     }
 }
 

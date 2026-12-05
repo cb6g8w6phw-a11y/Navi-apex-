@@ -495,13 +495,19 @@ public enum Directions {
                                                                avoidHighways: avoidHighways, avoidTolls: avoidTolls) {
                 return Result(routes: [local])
             }
-            return Result(routes: [], error: "Brak internetu i brak zapisanych danych OSM dla tego obszaru.")
+            return Result(routes: [], error: L.t("Brak internetu i brak zapisanych danych OSM dla tego obszaru.",
+                                                 "Kein Internet und keine gespeicherten OSM-Daten für dieses Gebiet.",
+                                                 "No internet connection and no saved OSM data for this area."))
         }
         // On foot and by bike the line has to stay on paths, not on a car road Google prefers.
         if (mode == .bike || mode == .walk), heading == nil {
             let trails = await TrailRouter.routes(from: a, to: b, mode: mode, via: via)
             if !trails.isEmpty {
-                return Result(routes: alternatives ? trails : Array(trails.prefix(1)))
+                let chosen = alternatives ? trails : Array(trails.prefix(1))
+                if let line = chosen.first?.polyline {
+                    Task { await OfflineOSMRouter.shared.prefetchAlong(route: line, mode: mode) }
+                }
+                return Result(routes: chosen)
             }
         }
         // Ask both at once: Google's route knows traffic, OSRM's steps read better (Vela puts
@@ -565,6 +571,9 @@ public enum Directions {
                         for j in g[i].maneuvers.indices { g[i].maneuvers[j].instruction = British.words(g[i].maneuvers[j].instruction) }
                     }
                 }
+                if let line = g.first?.polyline {
+                    Task { await OfflineOSMRouter.shared.prefetchAlong(route: line, mode: mode) }
+                }
                 return Result(routes: g)
             }
         } catch {
@@ -572,7 +581,13 @@ public enum Directions {
         } }
         do {
             let o = try await osrmTask.value
-            if !o.isEmpty { return Result(routes: o.map(Roundabouts.settle)) }
+            if !o.isEmpty {
+                let settled = o.map(Roundabouts.settle)
+                if let line = settled.first?.polyline {
+                    Task { await OfflineOSMRouter.shared.prefetchAlong(route: line, mode: mode) }
+                }
+                return Result(routes: settled)
+            }
         } catch {
             err = error.localizedDescription
         }

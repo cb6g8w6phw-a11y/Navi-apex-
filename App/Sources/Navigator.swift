@@ -376,16 +376,19 @@ final class Navigator: ObservableObject {
         // wrong turn, so no "Rerouting" every few seconds until the car has reached the route once
         // (or has clearly gone another way). A coast through a tunnel stays on the line.
         let fixTimestamp = loc.timestamp.timeIntervalSince1970
+        let rerouteThreshold = max(40, loc.horizontalAccuracy * 1.5)
         if p.offsetMeters < 40 {
             joinedRoute = true
-            offRouteFixCount = 0
-        } else if label == nil, fixTimestamp > lastOffRouteFixTimestamp + 0.1 {
+        }
+        if label == nil, p.offRoute, p.offsetMeters > rerouteThreshold,
+           fixTimestamp > lastOffRouteFixTimestamp + 0.1 {
             offRouteFixCount += 1
-        } else if label != nil {
+        } else {
+            // A trusted fix back on route (or a dead-reckoning estimate) breaks the GPS streak.
             offRouteFixCount = 0
         }
         lastOffRouteFixTimestamp = max(lastOffRouteFixTimestamp, fixTimestamp)
-        if label == nil, p.offsetMeters > 40, offRouteFixCount >= 3,
+        if label == nil, p.offRoute, p.offsetMeters > rerouteThreshold, offRouteFixCount >= 3,
            !rerouting, (joinedRoute || p.offsetMeters > 400),
            Date().timeIntervalSince(lastReroute) > 3 {
             offRouteFixCount = 0

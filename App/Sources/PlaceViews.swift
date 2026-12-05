@@ -40,7 +40,7 @@ struct PlaceHeader: View {
                     }
                     .foregroundColor(Vela.onAccent(scheme))
                     .frame(maxWidth: .infinity, minHeight: 56)
-                    .background(Capsule().fill(Vela.accent(scheme)))
+                    .background(Capsule().fill(Vela.accentColor(scheme)))
                 }
                 .buttonStyle(.plain)
                 Button {

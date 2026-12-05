@@ -159,7 +159,7 @@ struct EndpointsCard: View {
                     model.clearReportCards()
                     pickerKind = state.reversed ? .destination : .origin
                 } label: {
-                    endpoint(icon: "circle", color: Vela.tealLight,
+                    endpoint(icon: "circle", color: Vela.accent,
                              text: state.reversed ? state.destination.name : (state.origin?.name ?? L.t("Twoja lokalizacja", "Ihr Standort", "Your location")))
                 }.buttonStyle(.plain)
                 ForEach(Array(state.stops.enumerated()), id: \.offset) { i, stop in
@@ -408,7 +408,7 @@ struct CompactRoutes: View {
         .foregroundColor(ink)
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, minHeight: 36, alignment: .center)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(on ? Vela.accent(scheme) : Vela.chip(scheme)))
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(on ? Vela.accentColor(scheme) : Vela.chip(scheme)))
     }
 
     private func via(_ r: Route) -> String {

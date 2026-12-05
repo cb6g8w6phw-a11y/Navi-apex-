@@ -23,7 +23,7 @@ struct MindNoteCard: View {
     private var color: Color {
         switch note.tone {
         case "warn": return Color(hex: 0xF59E0B)
-        case "good": return Color(hex: 0x14B8A6)
+        case "good": return Vela.accent
         default: return Color(hex: 0x38BDF8)
         }
     }

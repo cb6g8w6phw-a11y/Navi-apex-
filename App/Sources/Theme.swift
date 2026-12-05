@@ -2,42 +2,52 @@ import SwiftUI
 import UIKit
 
 /**
- * Kite's colors: a deep navy night look with one bright teal for "go" (the Android app's
- * names are kept so older code reads the same). Sized and colored for a phone in a car holder.
+ * OnePlus Red palette: bright red for active controls, deeper reds for filled surfaces,
+ * with separate semantic colors for cameras, police and road status.
  */
 enum Vela {
-    /** The Black theme: pure black pages and cards, for OLED screens and night driving. */
     static var black: Bool { AppSettings.shared.theme == .black }
-    static let teal = Color(hex: 0x0F766E)
-    static let tealLight = Color(hex: 0x2DD4BF)
+    static let accent = Color(hex: 0xFF3B3F)
+    static let accentSoft = Color(hex: 0xB3161B)
+    static let accentDark = Color(hex: 0x7A1418)
     static let amber = Color(hex: 0xFFBD59)
     static let routeBlue = Color(hex: 0x2F7BFF)
-    /** The driving banner: deep teal, with a darker band for the lanes. */
-    static let navGreen = Color(hex: 0x0F766E)
-    static let navBand = Color(hex: 0x0A1F1C)
+    static let navGreen = Color(hex: 0x7A1418)
+    static let navBand = Color(hex: 0x1A0708)
     static let open = Color(hex: 0x16A34A)
     static let openDark = Color(hex: 0x4ADE80)
-    static let closed = Color(hex: 0xDC2626)
-    static let closedDark = Color(hex: 0xF87171)
+    static let closed = Color(hex: 0x7F1D1D)
+    static let closedDark = Color(hex: 0x991B1B)
     static let star = Color(hex: 0xF9AB00)
-    /** Speed cameras: loud orange, so a glance is enough. */
     static let camera = Color(hex: 0xFF8A00)
     static let police = Color(hex: 0x2F7BFF)
 
-    /** The filled "Go" color: bright teal with dark text, day and night. */
-    static func accent(_ scheme: ColorScheme) -> Color { scheme == .dark ? tealLight : Color(hex: 0x14B8A6) }
-    static func onAccent(_ scheme: ColorScheme) -> Color { Color(hex: 0x04241F) }
-    /** Teal for text and icons on the page (darker by day so it reads on white). */
-    static func accentText(_ scheme: ColorScheme) -> Color { scheme == .dark ? tealLight : teal }
-    static func sheet(_ scheme: ColorScheme) -> Color { scheme == .dark ? (black ? Color(hex: 0x0B0B0C) : Color(hex: 0x0C1A17)) : .white }
-    /** Cards, buttons and tiles floating on the map. */
-    static func surface(_ scheme: ColorScheme) -> Color { scheme == .dark ? (black ? Color(hex: 0x141416) : Color(hex: 0x10211D)) : .white }
-    /** Behind whole pages (Saved, Settings). */
-    static func ground(_ scheme: ColorScheme) -> Color { scheme == .dark ? (black ? Color(hex: 0x000000) : Color(hex: 0x07110F)) : Color(hex: 0xF2F5F9) }
-    static func chip(_ scheme: ColorScheme) -> Color { scheme == .dark ? (black ? Color(hex: 0x212124) : Color(hex: 0x142A25)) : Color(hex: 0xEDF1F6) }
-    static func tonal(_ scheme: ColorScheme) -> Color { scheme == .dark ? (black ? Color(hex: 0x0F2E2B) : Color(hex: 0x12403C)) : Color(hex: 0xCCFBF1) }
-    static func onTonal(_ scheme: ColorScheme) -> Color { scheme == .dark ? Color(hex: 0x99F6E4) : Color(hex: 0x134E4A) }
-    static func muted(_ scheme: ColorScheme) -> Color { scheme == .dark ? (black ? Color(hex: 0x9A9AA0) : Color(hex: 0xA0B2AA)) : Color(hex: 0x64748B) }
+    static func accentColor(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? accent : Color(hex: 0xE5262B)
+    }
+    static func onAccent(_ scheme: ColorScheme) -> Color { .white }
+    static func accentText(_ scheme: ColorScheme) -> Color { scheme == .dark ? accent : accentSoft }
+    static func sheet(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? (black ? Color(hex: 0x080405) : Color(hex: 0x140B0C)) : .white
+    }
+    static func surface(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? (black ? Color(hex: 0x140B0C) : Color(hex: 0x1A0F10)) : .white
+    }
+    static func ground(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? (black ? .black : Color(hex: 0x0D0708)) : Color(hex: 0xF2F5F9)
+    }
+    static func chip(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? (black ? Color(hex: 0x1A0F10) : Color(hex: 0x261416)) : Color(hex: 0xEDF1F6)
+    }
+    static func tonal(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? (black ? Color(hex: 0x261416) : Color(hex: 0x3A1517)) : Color(hex: 0xFFE1E2)
+    }
+    static func onTonal(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(hex: 0xFFB8BA) : Color(hex: 0x8C1D22)
+    }
+    static func muted(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? (black ? Color(hex: 0x9A9AA0) : Color(hex: 0xA7A0A1)) : Color(hex: 0x64748B)
+    }
 }
 
 /** Kite's type: rounded, and never smaller than a size that reads from a phone holder. */
@@ -379,7 +389,7 @@ struct MapFab: View {
                 ZStack {
                     Circle()
                         .fill(LinearGradient(
-                            colors: [Color(hex: 0x17443D), Color(hex: 0x0A211D)],
+                            colors: [Color(hex: 0x4A1316), Color(hex: 0x1F0708)],
                             startPoint: .topLeading, endPoint: .bottomTrailing
                         ))
                     Circle().strokeBorder(Vela.tealLight.opacity(0.62), lineWidth: 1.15)
