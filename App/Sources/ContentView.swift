@@ -72,13 +72,13 @@ struct ContentView: View {
                     switch model.tab {
                     case .map:
                         BrowseOverlay(model: model)
-                            .id(model.tab).transition(tabTransition).zIndex(1)
+                            .id(model.tab).transition(tabTransition).zIndex(model.tab == .map ? 2 : 1)
                     case .saved:
                         SavedPage(model: model).sidePage(panel)
-                            .id(model.tab).transition(tabTransition).zIndex(1)
+                            .id(model.tab).transition(tabTransition).zIndex(model.tab == .saved ? 2 : 1)
                     case .settings:
                         SettingsPage(model: model).sidePage(panel)
-                            .id(model.tab).transition(tabTransition).zIndex(1)
+                            .id(model.tab).transition(tabTransition).zIndex(model.tab == .settings ? 2 : 1)
                     }
                 }
             }
@@ -195,7 +195,7 @@ struct ContentView: View {
             }
         }
         .environment(\.sidePanel, panel)
-        .onAppear { model.sideInset = panel }
+        .onAppear { model.sideInset = panel; previousTab = model.tab }
         .onChange(of: panel) { model.sideInset = $0 }
         .onChange(of: model.tab) { tab in
             tabForward = tabOrder(tab) >= tabOrder(previousTab)

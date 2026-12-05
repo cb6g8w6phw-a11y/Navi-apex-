@@ -392,8 +392,8 @@ struct MapFab: View {
                             colors: [Color(hex: 0x4A1316), Color(hex: 0x1F0708)],
                             startPoint: .topLeading, endPoint: .bottomTrailing
                         ))
-                    Circle().strokeBorder(Vela.tealLight.opacity(0.62), lineWidth: 1.15)
-                    Circle().stroke(Vela.tealLight.opacity(0.16), lineWidth: 5).padding(4)
+                    Circle().strokeBorder(Vela.accent.opacity(0.62), lineWidth: 1.15)
+                    Circle().stroke(Vela.accent.opacity(0.16), lineWidth: 5).padding(4)
                     Circle().fill(LinearGradient(
                         colors: [Color.white.opacity(0.13), .clear],
                         startPoint: .top, endPoint: .center
@@ -403,7 +403,7 @@ struct MapFab: View {
                         .foregroundColor(tint)
                 }
                 .frame(width: size, height: size)
-                .shadow(color: Vela.teal.opacity(0.34), radius: 16, y: 6)
+                .shadow(color: Vela.accentSoft.opacity(0.34), radius: 16, y: 6)
                 .shadow(color: .black.opacity(0.28), radius: 8, y: 4)
             } else {
                 Image(systemName: icon)
