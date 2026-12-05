@@ -157,7 +157,7 @@ struct ContentView: View {
                             Spacer()
                         }
                         .padding(.horizontal, 16)
-                        .padding(.top, 8)
+                        .padding(.top, 58)
                     }
                     Spacer()
                 }
@@ -172,8 +172,7 @@ struct ContentView: View {
                                  model.select(Place(id: "fuel:\(st.id)", name: st.title, location: st.location, source: "osm"))
                              },
                              close: { withAnimation { model.fuelInfo = nil } })
-                        .padding(.leading, stripPad)
-                        .padding(.top, 64)
+                        .padding(.top, showWeatherBall ? 104 : 64)
                         .transition(.move(edge: .top).combined(with: .opacity))
                     Spacer()
                 }
@@ -423,21 +422,6 @@ struct BrowseOverlay: View {
                         VStack(spacing: 8) {
                             MapFab(icon: "square.3.layers.3d", size: 44) { model.showLayers = true }
                                 .accessibilityLabel("Warstwy mapy")
-                            if settings.parkingButton || settings.parking != nil {
-                                Menu {
-                                    Button { model.saveParking() } label: { Label("Tu stoję", systemImage: "parkingsign") }
-                                    if settings.parking != nil {
-                                        Button { model.walkToCar() } label: { Label("Prowadź pieszo do auta", systemImage: "figure.walk") }
-                                        Button(role: .destructive) { model.clearParking() } label: { Label("Zapomnij miejsce", systemImage: "trash") }
-                                    }
-                                } label: {
-                                    Image(systemName: "parkingsign")
-                                        .font(.system(size: 22, weight: .semibold))
-                                        .foregroundColor(settings.parking != nil ? Vela.accent : .primary)
-                                        .frame(width: 44, height: 44)
-                                        .glassButton(Circle())
-                                }
-                            }
                             if model.mapHeading > 1 && model.mapHeading < 359 {
                                 Button { model.map?.setDirection(0, animated: true) } label: {
                                     CompassNeedle()
@@ -456,10 +440,27 @@ struct BrowseOverlay: View {
                     Spacer()
                     // During navigation, NavigationOverlay owns the single recenter control.
                     // Do not stack a second map-location button underneath it.
-                    if model.nav == nil && (sheetH < full * 0.6 || panel > 0) {
+                    if model.nav == nil && !searchFocused && !voice.listening
+                        && (sheetH < full * 0.6 || panel > 0) {
                         HStack(alignment: .bottom) {
                             Spacer()
-                            VStack(alignment: .trailing, spacing: 10) {
+                            VStack(alignment: .trailing, spacing: 12) {
+                                if settings.parkingButton || settings.parking != nil {
+                                    Menu {
+                                        Button { model.saveParking() } label: { Label("Zapisz miejsce", systemImage: "parkingsign") }
+                                        if settings.parking != nil {
+                                            Button { model.walkToCar() } label: { Label("Prowadź pieszo do auta", systemImage: "figure.walk") }
+                                            Button(role: .destructive) { model.clearParking() } label: { Label("Zapomnij miejsce", systemImage: "trash") }
+                                        }
+                                    } label: {
+                                        Image(systemName: "parkingsign")
+                                            .font(.system(size: 19, weight: .semibold))
+                                            .foregroundColor(settings.parking != nil ? Vela.accent : .primary)
+                                            .frame(width: 48, height: 48)
+                                            .glassButton(Circle())
+                                    }
+                                    .accessibilityLabel("Parking")
+                                }
                                 MapFab(icon: "location.north.fill", tint: Vela.accent, size: 48, prominent: true) {
                                     model.centerOnUser()
                                 }
@@ -474,13 +475,12 @@ struct BrowseOverlay: View {
                                         }
                                     }
                                     Button { showClosure = true } label: { Label("Zgłoś zamknięcie", systemImage: "exclamationmark.triangle.fill") }
-                                    Button { model.saveParking() } label: { Label("Tu stoję", systemImage: "parkingsign") }
                                 }
                             }
                         }
                         .padding(.bottom, panel > 0 ? 16
                                  : hasSheet ? max(sheetH - geo.safeAreaInsets.bottom, 0) + 14
-                                 : max(dockTop - geo.safeAreaInsets.bottom, 0) + (idle ? 184 : 16))
+                                 : max(dockTop - geo.safeAreaInsets.bottom, 0) + (idle ? 88 : 16))
                         .padding(.leading, panel)
                     }
                 }
