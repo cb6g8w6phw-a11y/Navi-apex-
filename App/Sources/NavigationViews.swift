@@ -992,6 +992,7 @@ struct RouteWazeSummary: View {
     @State private var reports: [RouteReport]?
     @State private var expanded = false
     @State private var wazeUnavailable = false
+    @State private var reportsRetry = 0
 
     private var currentAlong: Double {
         model.nav?.route.id == route.id ? (model.nav?.progress?.alongMeters ?? 0) : 0
@@ -1037,7 +1038,7 @@ struct RouteWazeSummary: View {
                         .foregroundColor(visibleReports.isEmpty ? Vela.open : Color(hex: 0x80DCCB))
                     if reports != nil {
                         if visibleReports.isEmpty {
-                            Text(wazeUnavailable ? "Nie udało się sprawdzić zagrożeń i fotoradarów" : "Brak zagrożeń i fotoradarów na trasie")
+                            Text(wazeUnavailable ? "Dane zgłoszeń chwilowo niedostępne" : "Brak zagrożeń i fotoradarów na trasie")
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundColor(Color(hex: 0xD5DFE9))
                                 .lineLimit(1)
@@ -1073,7 +1074,22 @@ struct RouteWazeSummary: View {
             .buttonStyle(.plain)
              .disabled(visibleReports.isEmpty)
 
-            if expanded, reports != nil, !visibleReports.isEmpty {
+            if reports != nil, wazeUnavailable {
+                 Button {
+                     reportsRetry += 1
+                 } label: {
+                     Label("Spróbuj ponownie", systemImage: "arrow.clockwise")
+                         .font(.system(size: 10, weight: .semibold))
+                         .foregroundColor(Color(hex: 0xAFC0D0))
+                         .padding(.horizontal, 10)
+                         .frame(height: 25)
+                         .background(Capsule().fill(Color(hex: 0x1B2937)))
+                 }
+                 .buttonStyle(.plain)
+                 .frame(maxWidth: .infinity, alignment: .leading)
+             }
+
+             if expanded, reports != nil, !visibleReports.isEmpty {
                 VStack(spacing: 5) {
                     ForEach(visibleReports) { report in
                         Button { open(report) } label: {
@@ -1121,7 +1137,7 @@ struct RouteWazeSummary: View {
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
-        .task(id: route.id) { await loadReports() }
+        .task(id: "\(route.id)-\(reportsRetry)") { await loadReports() }
     }
 
     @MainActor
@@ -1151,7 +1167,10 @@ struct RouteWazeSummary: View {
         guard !Task.isCancelled else { return }
         let wazeFailed = useWaze && closures == nil && live == nil
         let cameraFailed = useCameras && cameras == nil
-        wazeUnavailable = wazeFailed || cameraFailed
+        let hasEnabledSource = useWaze || useCameras
+        let everyEnabledSourceFailed = (!useWaze || wazeFailed) && (!useCameras || cameraFailed)
+        // One working source is enough to show valid results; partial source failure is not a total failure.
+        wazeUnavailable = hasEnabledSource && everyEnabledSourceFailed
 
         var found: [RouteReport] = []
         var merged: [String: WazeAlert] = [:]
