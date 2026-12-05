@@ -413,8 +413,6 @@ struct VelaMapView: UIViewRepresentable {
         /// made the stroke vanish and start again. Alternatives still live in `lockedLines`.
         private var lockedRouteId = ""
         private var lockedLines: [StyledLine] = []
-        private var activeRouteLine: MKPolyline?
-        private var activeRouteStyle: LineStyle?
         private var ribbon: RouteRibbon?
         private var waveLink: CADisplayLink?
         private var wavePump: WavePump?
@@ -568,10 +566,7 @@ struct VelaMapView: UIViewRepresentable {
             let activeRibbonMissing = ribbon.map { active in
                 !map.overlays.contains { ObjectIdentifier($0 as AnyObject) == ObjectIdentifier(active) }
             } ?? false
-            let activeLineMissing = activeRouteLine.map { active in
-                !map.overlays.contains { ObjectIdentifier($0 as AnyObject) == ObjectIdentifier(active) }
-            } ?? false
-            if overlaysDirty || activeRibbonMissing || activeLineMissing { syncOverlays(map) }
+            if overlaysDirty || activeRibbonMissing { syncOverlays(map) }
             ensureWave()
         }
 
@@ -601,18 +596,10 @@ struct VelaMapView: UIViewRepresentable {
                 ordered.append(item.line)
             }
             for item in routeLines {
-                // In route preview the full cyan MKPolyline sits above the custom ribbon,
-                // so a ribbon redraw can never mask or break the route line.
-                if model.nav == nil, let activeRouteLine,
-                   ObjectIdentifier(item.line) == ObjectIdentifier(activeRouteLine) { continue }
                 styles[ObjectIdentifier(item.line)] = item.style
                 ordered.append(item.line)
             }
-            if model.nav == nil, let activeRouteLine, let activeRouteStyle {
-                // Keep a native fallback underneath the animated custom ribbon, never above it.
-                styles[ObjectIdentifier(activeRouteLine)] = activeRouteStyle
-                ordered.append(activeRouteLine)
-            }
+            // The animated ribbon is the sole selected-route overlay in preview and navigation.
             if let ribbon { ordered.append(ribbon) }
             for item in arrowLines {
                 styles[ObjectIdentifier(item.line)] = item.style
@@ -963,8 +950,6 @@ struct VelaMapView: UIViewRepresentable {
             if geomId != lockedRouteId {
                 lockedRouteId = geomId
                 lockedLines = []
-                activeRouteLine = nil
-                activeRouteStyle = nil
                 func bake(_ pts: [LatLng], _ style: LineStyle) {
                     let dense = Geo.densify(pts, step: 40)
                     if let l = makeLine(dense, style) { lockedLines.append(l) }
@@ -976,16 +961,6 @@ struct VelaMapView: UIViewRepresentable {
                 for r in alts {
                     let paint = UIColor(hex: 0x8793A1).withAlphaComponent(quicker(r) ? 0.72 : 0.42)
                     bake(r.polyline, LineStyle(color: paint, width: 3.6, alpha: 0.9, relative: 0.48))
-                }
-                // A single thin native fallback sits exactly under the animated ribbon.
-                // It has the same width and colour, so it cannot create a dark outline or road-sized band.
-                if trip == nil, let active = main, active.polyline.count >= 2 {
-                    if let base = makeLine(active.polyline,
-                                           LineStyle(color: UIColor(hex: 0x45DDF2), width: 4.0, alpha: 0.92, relative: 0.78)) {
-                        activeRouteLine = base.line
-                        activeRouteStyle = base.style
-                        lockedLines.append(base)
-                    }
                 }
                 if let t = trip {
                     let legs = t.legs.filter { $0.path.count >= 2 }
@@ -1012,13 +987,11 @@ struct VelaMapView: UIViewRepresentable {
             guard main != nil || trip != nil || !alts.isEmpty else {
                 if ribbon != nil || !routeLines.isEmpty || !arrowLines.isEmpty {
                     ribbon = nil
-                    activeRouteStyle = nil
                     routeLines = []
                     arrowLines = []
                     overlaysDirty = true
                 }
                 lockedLines = []
-                activeRouteLine = nil
                 lastBubbleKey = ""
                 replaceAnnotations(&bubbleAnns, [], map)
                 replaceAnnotations(&headAnns, [], map)
