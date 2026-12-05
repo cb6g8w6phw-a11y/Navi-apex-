@@ -10,8 +10,8 @@ extension Geo {
             let a = line[i - 1], b = line[i]
             let d = a.distance(to: b)
             if d > step {
-                let n = Int(ceil(d / step))
-                if n > 1 && n < 400 {
+                let n = min(100_000, Int(ceil(d / step)))
+                if n > 1 {
                     for k in 1..<n {
                         let f = Double(k) / Double(n)
                         out.append(LatLng(a.lat + (b.lat - a.lat) * f, a.lng + (b.lng - a.lng) * f))
