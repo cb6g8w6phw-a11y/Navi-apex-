@@ -3,6 +3,7 @@ import SwiftUI
 /** Route preview: the from/to card on top, routes on the map, the trip sheet below. */
 struct DirectionsOverlay: View {
     @ObservedObject var model: AppModel
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject private var settings = AppSettings.shared
     @ObservedObject private var mind = MindSettings.shared
     /** How tall the from/to card is, so the sheet at full height stops below it. */
@@ -180,7 +181,7 @@ struct EndpointsCard: View {
                     model.clearReportCards()
                     pickerKind = state.reversed ? .origin : .destination
                 } label: {
-                    endpoint(icon: "mappin.circle.fill", color: Vela.closed,
+                    endpoint(icon: "mappin.circle.fill", color: Vela.accentText(scheme),
                              text: state.reversed ? (state.origin?.name ?? L.t("Twoja lokalizacja", "Ihr Standort", "Your location")) : state.destination.name)
                 }.buttonStyle(.plain)
                 if !state.transit && state.stops.count < 8 {
@@ -657,7 +658,7 @@ struct TripBody: View {
 
     static func delayColor(_ r: Route, _ scheme: ColorScheme) -> Color {
         switch r.delayLevel {
-        case 2: return scheme == .dark ? Vela.closedDark : Vela.closed
+        case 2: return Vela.closedText(scheme)
         case 1: return Color(hex: 0xE37400)
         default: return Vela.accentText(scheme)
         }
@@ -892,6 +893,7 @@ private let clock: DateFormatter = {
 struct TripRow: View {
     let trip: TransitTrip
     let picked: Bool
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -926,7 +928,7 @@ struct TripRow: View {
                 }
                 if let late = trip.rides.first?.delayMinutes {
                     Text(late > 0 ? "\(late) min late" : late < 0 ? "\(-late) min early" : "On time")
-                        .foregroundColor(late > 1 ? Vela.closed : Vela.open)
+                        .foregroundColor(late > 1 ? Vela.closedText(scheme) : Vela.open)
                 }
             }
             .font(.caption).foregroundColor(.secondary)

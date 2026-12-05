@@ -370,7 +370,7 @@ struct PlacePicker: View {
     private func row(_ p: Place) -> some View {
         Button { pick(p) } label: {
             HStack(spacing: 14) {
-                Image(systemName: "mappin.circle.fill").font(.system(size: 26)).foregroundColor(Vela.closed)
+                Image(systemName: "mappin.circle.fill").font(.system(size: 26)).foregroundColor(Vela.accentText(scheme))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(p.name).font(.system(size: 18, weight: .semibold)).foregroundColor(.primary).lineLimit(2)
                     if let a = p.address, a != p.name {
