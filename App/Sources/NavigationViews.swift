@@ -456,6 +456,7 @@ struct TopPing: View {
  */
 struct InstructionBanner: View {
     @ObservedObject var nav: Navigator
+    @State private var expanded = false
 
     var body: some View {
         let m = nav.nextManeuver
@@ -464,33 +465,68 @@ struct InstructionBanner: View {
             if let parts = Self.split(Self.headline(m)) { return parts.1 }
             return Self.headline(m)
         }()
-        HStack(spacing: 8) {
-            if m?.type == .roundabout {
-                RoundaboutDiagram(shape: m?.roundabout, exit: m?.exit ?? 1, clockwise: leftTraffic)
-                    .frame(width: 28, height: 28)
-            } else {
-                Image(systemName: maneuverSymbol(m?.type ?? .straight))
-                    .font(.system(size: 26, weight: .heavy))
-                    .frame(width: 32)
+        Button {
+            Haptics.select()
+            withAnimation(KiteMotion.bounce) { expanded.toggle() }
+        } label: {
+            VStack(alignment: .leading, spacing: expanded ? 8 : 0) {
+                HStack(spacing: 8) {
+                    if m?.type == .roundabout {
+                        RoundaboutDiagram(shape: m?.roundabout, exit: m?.exit ?? 1, clockwise: leftTraffic)
+                            .frame(width: 28, height: 28)
+                    } else {
+                        Image(systemName: maneuverSymbol(m?.type ?? .straight))
+                            .font(.system(size: 26, weight: .heavy))
+                            .frame(width: 32)
+                    }
+                    if let p = nav.progress {
+                        Text(Fmt.distance(p.distanceToNext))
+                            .font(.system(size: 26, weight: .heavy))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                    }
+                    Text(line)
+                        .font(.system(size: 16, weight: .semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Spacer(minLength: 4)
+                    thenView
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(.secondary.opacity(0.8))
+                }
+                if expanded {
+                    HStack(alignment: .center, spacing: 8) {
+                        Image(systemName: "road.lanes")
+                            .foregroundColor(Color(hex: 0x2DD4BF))
+                        Text(nav.currentRoad ?? "Trasa")
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if let next = nav.thenManeuver {
+                            Text("Potem: " + next.instruction)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.trailing)
+                                .frame(maxWidth: 150, alignment: .trailing)
+                        } else {
+                            Text("Szczegóły trasy")
+                                .lineLimit(1)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(.secondary)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                }
             }
-            if let p = nav.progress {
-                Text(Fmt.distance(p.distanceToNext))
-                    .font(.system(size: 26, weight: .heavy))
-                    .monospacedDigit()
-                    .lineLimit(1)
-            }
-            Text(line)
-                .font(.system(size: 16, weight: .semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Spacer(minLength: 4)
-            thenView
+            .foregroundColor(.primary)
+            .padding(.horizontal, 14)
+            .padding(.vertical, expanded ? 10 : 0)
+            .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
         }
-        .foregroundColor(.primary)
-        .padding(.horizontal, 14)
-        .frame(minHeight: 54)
-        .glass(Capsule())
-        .accessibilityElement(children: .combine)
+        .buttonStyle(.plain)
+        .glass(RoundedRectangle(cornerRadius: expanded ? 18 : 28, style: .continuous))
+        .accessibilityLabel(expanded ? "Zwiń szczegóły manewru" : "Rozwiń szczegóły manewru")
+        .accessibilityHint("Dotknij, aby rozwinąć lub zwinąć kapsułkę nawigacji")
     }
 
     @ViewBuilder
