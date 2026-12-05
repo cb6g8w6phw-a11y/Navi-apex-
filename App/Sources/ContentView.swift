@@ -426,7 +426,10 @@ struct BrowseOverlay: View {
                     }
                     .ignoresSafeArea(edges: .bottom)
                     .inSidePanel(panel)
-                    .transition(.move(edge: .bottom))
+                    .transition(.asymmetric(
+                        insertion: .move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.985, anchor: .bottom)),
+                        removal: .move(edge: .bottom).combined(with: .opacity)
+                    ))
                 }
 
                 if idle || searchFocused || voice.listening {
@@ -469,7 +472,7 @@ struct BrowseOverlay: View {
                                     }
                                     .padding(.horizontal, 12)
                                 }
-                                SearchBar(model: model, voice: voice, focused: $searchFocused)
+                                SearchBar(model: model, voice: voice, focused: $searchFocused, transitionNamespace: searchMotion)
                                 if idle && keyboard == 0 {
                                     KiteDock(model: model, bottomInset: geo.safeAreaInsets.bottom)
                                 }
@@ -483,7 +486,7 @@ struct BrowseOverlay: View {
 
                 VStack(spacing: 12) {
                     if hasSheet && !searchFocused {
-                        SearchBar(model: model, voice: voice, focused: $searchFocused, trailingInset: hasSheet ? 72 : 0)
+                        SearchBar(model: model, voice: voice, focused: $searchFocused, trailingInset: hasSheet ? 72 : 0, transitionNamespace: searchMotion)
                     }
                     if let n = model.notice, !searchFocused {
                         NoticeBanner(text: n) { model.notice = nil }
@@ -587,6 +590,7 @@ struct SearchBar: View {
     @ObservedObject var voice: VoiceSearch
     var focused: FocusState<Bool>.Binding
     var trailingInset: CGFloat = 0
+    var transitionNamespace: Namespace.ID
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -653,6 +657,7 @@ struct SearchBar: View {
         .padding(.leading, 12)
         .padding(.trailing, 8)
         .frame(height: 44)
+        .matchedGeometryEffect(id: "navi-search-capsule", in: transitionNamespace)
         .glass(Capsule())
         .padding(.leading, 16)
         .padding(.trailing, 16 + trailingInset)
