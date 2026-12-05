@@ -9,7 +9,7 @@ actor OfflineOSMRouter {
     fileprivate struct WayDraft { var id: Int64; var refs: [Int64] = []; var tags: [String: String] = [:] }
     private struct Edge: Codable {
         var from: Int64; var to: Int64; var meters: Double; var name: String?
-        var highway: String; var maxSpeed: Double?; var toll: Bool
+        var highway: String; var maxSpeed: Double?; var toll: Bool; var roundabout: Bool
         var oneWay: Bool; var reverseOnly: Bool; var reversed: Bool
         var bicycleBothWays: Bool
     }
@@ -224,9 +224,10 @@ actor OfflineOSMRouter {
                 let length = distance(n1, n2)
                 guard length > 0.8, length < 2_500 else { continue }
                 let toll = ["yes", "1", "true"].contains((tags["toll"] ?? "").lowercased())
-                edges.append(Edge(from: x, to: y, meters: length, name: name, highway: highway, maxSpeed: speed, toll: toll,
+                let roundabout = ["roundabout", "circular"].contains(tags["junction"] ?? "")
+                edges.append(Edge(from: x, to: y, meters: length, name: name, highway: highway, maxSpeed: speed, toll: toll, roundabout: roundabout,
                                   oneWay: oneWay, reverseOnly: reverseOnly, reversed: false, bicycleBothWays: bicycleBothWays))
-                edges.append(Edge(from: y, to: x, meters: length, name: name, highway: highway, maxSpeed: speed, toll: toll,
+                edges.append(Edge(from: y, to: x, meters: length, name: name, highway: highway, maxSpeed: speed, toll: toll, roundabout: roundabout,
                                   oneWay: oneWay, reverseOnly: reverseOnly, reversed: true, bicycleBothWays: bicycleBothWays))
             }
         }
@@ -337,24 +338,83 @@ actor OfflineOSMRouter {
         for point in rawLine where line.last.map({ $0.distance(to: point) > 1 }) ?? true { line.append(point) }
         guard line.count >= 2 else { return nil }
         let cumulative = Geo.cumulative(line), total = cumulative.last ?? 0
-        var steps = [Maneuver(type: .depart, instruction: "Rozpocznij trasę", location: line[0], alongMeters: 0, distanceMeters: 0)]
+        var steps = [Maneuver(type: .depart, instruction: L.t("Rozpocznij trasę", "Route starten", "Start route"),
+                                location: line[0], alongMeters: 0, distanceMeters: 0)]
         if chain.count > 2 {
-            for i in 1..<(chain.count - 1) {
-                let a = LatLng(chain[i - 1].lat, chain[i - 1].lon)
-                let b = LatLng(chain[i].lat, chain[i].lon)
-                let c = LatLng(chain[i + 1].lat, chain[i + 1].lon)
-                let delta = (Geo.bearing(b, c) - Geo.bearing(a, b) + 540).truncatingRemainder(dividingBy: 360) - 180
-                if abs(delta) < 38 { continue }
-                let type: ManeuverType = delta > 0 ? .turnRight : .turnLeft
-                let along = Geo.project(b, on: line, cumulative: cumulative).along
-                let name = used.indices.contains(i) ? used[i].name : nil
-                let phrase = type == .turnRight ? "Skręć w prawo" : "Skręć w lewo"
-                steps.append(Maneuver(type: type, instruction: phrase + (name.map { " na \($0)" } ?? ""),
-                                      location: b, alongMeters: along, distanceMeters: 0, road: name))
+            var edgeIndex = 0
+            while edgeIndex < used.count {
+                if used[edgeIndex].roundabout {
+                    let firstRoundaboutEdge = edgeIndex
+                    while edgeIndex + 1 < used.count && used[edgeIndex + 1].roundabout { edgeIndex += 1 }
+                    let lastRoundaboutEdge = edgeIndex
+                    var exitNumber = 0
+                    if lastRoundaboutEdge + 1 < used.count {
+                        for nodeIndex in (firstRoundaboutEdge + 1)...(lastRoundaboutEdge + 1) {
+                            let node = chain[nodeIndex]
+                            let previousID = chain[nodeIndex - 1].id
+                            let exits = (adjacency[node.id] ?? []).filter {
+                                $0.to != previousID && !$0.roundabout &&
+                                permitted($0, mode: mode, avoidHighways: avoidHighways, avoidTolls: avoidTolls)
+                            }
+                            exitNumber += exits.count
+                        }
+                    }
+                    let entry = chain[firstRoundaboutEdge]
+                    let location = LatLng(entry.lat, entry.lon)
+                    let along = Geo.project(location, on: line, cumulative: cumulative).along
+                    let road = used.dropFirst(firstRoundaboutEdge).prefix(lastRoundaboutEdge - firstRoundaboutEdge + 1)
+                        .compactMap(\.name).first
+                    let instruction = L.t("Zjazd z ronda, \(max(1, exitNumber)). zjazd",
+                                           "Im Kreisverkehr die \(max(1, exitNumber)). Ausfahrt nehmen",
+                                           "Take the \(max(1, exitNumber)) exit at the roundabout")
+                    steps.append(Maneuver(type: .roundabout, instruction: instruction, location: location,
+                                          alongMeters: along, distanceMeters: 0, road: road, exit: max(1, exitNumber)))
+                    edgeIndex += 1
+                    continue
+                }
+
+                let nodeIndex = edgeIndex + 1
+                if nodeIndex < chain.count - 1,
+                   !used[edgeIndex].roundabout, !used[nodeIndex].roundabout {
+                    let previous = used[edgeIndex], next = used[nodeIndex]
+                    let node = chain[nodeIndex]
+                    let a = LatLng(chain[nodeIndex - 1].lat, chain[nodeIndex - 1].lon)
+                    let b = LatLng(node.lat, node.lon)
+                    let c = LatLng(chain[nodeIndex + 1].lat, chain[nodeIndex + 1].lon)
+                    let delta = (Geo.bearing(b, c) - Geo.bearing(a, b) + 540).truncatingRemainder(dividingBy: 360) - 180
+                    let junctionDegree = (adjacency[node.id] ?? []).filter {
+                        permitted($0, mode: mode, avoidHighways: avoidHighways, avoidTolls: avoidTolls)
+                    }.count
+                    let nameChanged = previous.name != next.name && (previous.name != nil || next.name != nil)
+                    if junctionDegree > 2 || nameChanged {
+                        let type: ManeuverType
+                        let phrase: String
+                        if abs(delta) < 38 {
+                            type = .straight
+                            phrase = L.t("Jedź dalej", "Weiterfahren", "Continue")
+                        } else if delta > 0 {
+                            type = .turnRight
+                            phrase = L.t("Skręć w prawo", "Rechts abbiegen", "Turn right")
+                        } else {
+                            type = .turnLeft
+                            phrase = L.t("Skręć w lewo", "Links abbiegen", "Turn left")
+                        }
+                        let along = Geo.project(b, on: line, cumulative: cumulative).along
+                        let name = next.name
+                        let instruction = phrase + (name.map { " auf \($0)" } ?? "")
+                        let localizedInstruction = name == nil ? phrase :
+                            (AppSettings.shared.language == "pl" ? phrase + " w " + (name ?? "") :
+                             AppSettings.shared.language == "de" ? phrase + " auf " + (name ?? "") :
+                             phrase + " onto " + (name ?? ""))
+                        steps.append(Maneuver(type: type, instruction: localizedInstruction, location: b,
+                                              alongMeters: along, distanceMeters: 0, road: name))
+                    }
+                }
+                edgeIndex += 1
             }
         }
-        steps.append(Maneuver(type: .arrive, instruction: "Jesteś na miejscu", location: line[line.count - 1],
-                              alongMeters: total, distanceMeters: 0))
+        steps.append(Maneuver(type: .arrive, instruction: L.t("Jesteś na miejscu", "Sie haben Ihr Ziel erreicht", "You have arrived"),
+                              location: line[line.count - 1], alongMeters: total, distanceMeters: 0))
         steps.sort { $0.alongMeters < $1.alongMeters }
         for i in 0..<(steps.count - 1) { steps[i].distanceMeters = max(0, steps[i + 1].alongMeters - steps[i].alongMeters) }
         return Route(mode: mode, polyline: line, distanceMeters: total, typicalSeconds: duration,
