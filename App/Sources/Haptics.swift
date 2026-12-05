@@ -28,7 +28,7 @@ enum Haptics {
         UISelectionFeedbackGenerator().selectionChanged()
     }
     static func success() { play(.medium) }
-    static func warning() { play(.strong) }
+    static func warning() { play(.medium) }
     static func play(_ min: Level) {
         let l = level
         guard l != .off else { return }

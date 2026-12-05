@@ -80,9 +80,6 @@ struct SettingsView: View {
     let onChange: () -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
-    @State private var versionTaps = 0
-    @State private var loadingSim: CouchScene?
-    @State private var simError: String?
     var body: some View {
         if DemoScript.step == "wazesettings" {
             // Straight into the Waze screen, for the build's screenshot of it.
@@ -154,13 +151,6 @@ struct SettingsView: View {
             }
         }
         .navigationViewStyle(.stack)
-    }
-
-    private var version: String {
-        let info = Bundle.main.infoDictionary
-        let short = info?["CFBundleShortVersionString"] as? String ?? ""
-        let build = info?["CFBundleVersion"] as? String ?? ""
-        return build.isEmpty || build == "1" ? short : "\(short) · \(build)"
     }
 
     private func menuRow<Page: View>(_ title: String, detail: String, value: String? = nil, icon: String, color: UInt32,
@@ -393,96 +383,6 @@ struct SettingsView: View {
         .navigationTitle("Mapa i wyświetlanie")
     }
 
-    private var musicPage: some View {
-        Form {
-            Section {
-                ForEach(MusicCatalog.builtins) { app in
-                    Toggle(isOn: Binding(
-                        get: { settings.musicEnabled.contains(app.id) || (settings.musicEnabled.isEmpty && app.id == "apple") },
-                        set: { settings.setMusic(app.id, on: $0) }
-                    )) {
-                        SettingLabel(app.name,
-                                     detail: app.isApple ? "Pauza, poprzedni i następny w trakcie jazdy." : "Otwiera aplikację. iPhone nie oddaje jej pauzy.",
-                                     icon: app.symbol, color: app.color)
-                    }
-                    if app.id != "apple" && settings.musicEnabled.contains(app.id) {
-                        Button("Otwórz \(app.name)") { MusicCatalog.open(app) }
-                            .foregroundColor(.primary)
-                    }
-                }
-            } header: {
-                Text("Usługi")
-            } footer: {
-                Text("Włączone usługi widać w odtwarzaczu pod ceną paliwa. Apple Music da się prowadzić stąd. Reszta otwiera swoją aplikację.")
-            }
-            Section {
-                TextField("Nazwa, np. Mornye", text: $musicName)
-                TextField("Link albo schemat, np. livecontainer://", text: $musicLink)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .keyboardType(.URL)
-                Button("Dodaj z linku") {
-                    if settings.addMusicLink(name: musicName, link: musicLink) {
-                        musicName = ""
-                        musicLink = ""
-                        musicNote = ""
-                    } else {
-                        musicNote = "Wpisz nazwę i link. Adres ze strony, schemat aplikacji albo link z Live Container."
-                    }
-                }
-                if !musicNote.isEmpty {
-                    Text(musicNote).font(.footnote).foregroundColor(.secondary)
-                }
-                ForEach(settings.musicExtras) { extra in
-                    Button { MusicCatalog.open(MusicTarget(id: extra.id, name: extra.name, symbol: "link", color: 0x0891B2, link: extra.link, store: nil)) } label: {
-                        SettingLabel(extra.name, detail: extra.link, icon: "link", color: 0x0891B2)
-                    }
-                    .foregroundColor(.primary)
-                }
-                .onDelete { settings.removeMusicLinks(at: $0) }
-            } header: {
-                Text("Inne z linku")
-            } footer: {
-                Text("Tak jak dokładanie usługi w Mornye: wklejasz link i Navapp go otwiera. Przesuń wiersz w lewo, żeby usunąć. Navapp nie pobiera utworów.")
-            }
-        }
-        .kiteList()
-        .navigationTitle("Muzyka")
-    }
-
-    private var motionPage: some View {
-        Form {
-            Section {
-                Picker(selection: $settings.motionStyle) {
-                    ForEach(MotionStyle.allCases) { style in
-                        Text(style.label).tag(style)
-                    }
-                } label: {
-                    SettingLabel("Tempo animacji", detail: "Zmiana działa od razu w kartach, menu i elementach nawigacji.", icon: "speedometer", color: 0x0891B2)
-                }
-            } footer: {
-                Text("Szybko · ColorOS daje krótkie, sprężyste przejścia. Standardowo jest neutralnie, a Łagodnie wydłuża ruch i ogranicza odbicie.")
-            }
-            Section {
-                Toggle(isOn: $settings.hapticsEnabled) {
-                    SettingLabel("Wibracje dotykowe", detail: "Potwierdzenia kliknięć, wyborów i ważnych akcji.", icon: "iphone.radiowaves.left.and.right", color: 0x7C3AED)
-                }
-                Picker(selection: $settings.hapticLevel) {
-                    ForEach(Haptics.Level.allCases) { level in
-                        Text(level.label).tag(level)
-                    }
-                } label: {
-                    SettingLabel("Siła wibracji", icon: "waveform", color: 0x7C3AED)
-                }
-                .disabled(!settings.hapticsEnabled)
-            } footer: {
-                Text("Wibracje możesz całkowicie wyłączyć. Siła określa intensywność potwierdzeń dotykowych; systemowe ograniczenia iPhone’a nadal mają pierwszeństwo.")
-            }
-        }
-        .kiteList()
-        .navigationTitle("Płynność i haptyka")
-    }
-
     private var placesPage: some View {
         Form {
             Section {
@@ -514,83 +414,7 @@ struct SettingsView: View {
         .navigationTitle("Moje miejsca")
     }
 
-    private var privacyPage: some View {
-        Form {
-            Section {
-                Toggle(isOn: $settings.noGoogle) { SettingLabel("Używaj Navapp bez Google", icon: "lock.fill", color: 0x475569) }
-            } footer: {
-                Text("Wyłączone (zwykle): wyszukiwanie, szczegóły miejsc, trasy i ruch pochodzą z Google, pytane anonimowo, bez konta. Włączone: wszystko pochodzi z otwartych usług i nic nie trafia do Google, ale wyszukiwanie i trasy są mniej kompletne.")
-            }
-        }
-        .kiteList()
-        .navigationTitle("Prywatność")
-    }
 
-    private var aboutPage: some View {
-        Form {
-            Section {
-                Button {
-                    versionTaps += 1
-                    if versionTaps >= 5 { mind.simUnlocked = true }
-                } label: {
-                    HStack {
-                        Text("Wersja").foregroundColor(.primary)
-                        Spacer()
-                        Text(version).foregroundColor(.secondary)
-                    }
-                }
-                if mind.simUnlocked {
-                    Text("Tryb symulacji jest na dole Ustawień.").font(.caption).foregroundColor(.secondary)
-                }
-                Link("Navapp na GitHubie", destination: URL(string: "https://github.com/matteofx1/kite-maps")!)
-                Link("Na bazie Vela Maps dla Androida", destination: URL(string: "https://github.com/PimpinPumpkin/Vela")!)
-                Link("Raporty Waze na żywo jak w SABRE Plus (MIT)", destination: URL(string: "https://github.com/nicglazkov/highway-radar-sabre-plus")!)
-                Text("Wolne oprogramowanie na licencji GPL-3.0. Mapy © Apple. Trasy © FOSSGIS OSRM, współtwórcy OpenStreetMap. Cieniowanie © Esri. Ceny paliw: Tankerkönig / MTS-K (CC BY 4.0). Roboty, zamknięcia i zdjęcia z autostrad: Autobahn GmbH. Pogoda: Open-Meteo.com (CC BY 4.0). Radar opadów: Deutscher Wetterdienst (DWD). Obrysy stref: Tyremap (CC BY 4.0) i OpenStreetMap (ODbL).")
-                    .font(.caption).foregroundColor(.secondary)
-            }
-        }
-        .kiteList()
-        .navigationTitle("O aplikacji")
-    }
-
-    /// Hidden until the version row is tapped five times. Shows the real drive cards, without moving.
-    private var simPage: some View {
-        Form {
-            Section {
-                simButton(.highways, "Symuluj unikanie autostrad", "Trasa bocznymi drogami, bez autostrady.", "road.lanes", 0x1D4ED8)
-                simButton(.junctions, "Symuluj trudne skrzyżowanie", "Karta omijania skrzyżowania bez świateł.", "arrow.triangle.turn.up.right.circle.fill", 0x0F766E)
-                simButton(.detour, "Symuluj prawdziwy czas objazdu", "Korek i boczna droga, która naprawdę jedzie.", "clock.fill", 0x2563EB)
-                simButton(.tunnel, "Symuluj wjazd do tunelu", "Trasa przez Elbtunnel i karta czujników.", "location.slash.fill", 0x0F766E)
-                simButton(.wave, "Symuluj zieloną falę", "Prędkość, żeby trafić światła na zielono.", "lightbulb.fill", 0x16A34A)
-                simButton(.haptic, "Symuluj wibrację przed skrętem", "Telefon wibruje, karta mówi za ile skręt.", "iphone.radiowaves.left.and.right", 0x7C3AED)
-                simButton(.border, "Symuluj dojazd do granicy DE–PL", "Trasa Helmstedt–Poznań, kolejka i paliwo.", "flag.fill", 0xDC2626)
-                simButton(.umwelt, "Symuluj strefę Umwelt", "Trasa do centrum Magdeburga i plakietka.", "leaf.fill", 0x16A34A)
-                simButton(.pump, "Symuluj stację benzynową", "Pytanie o tankowanie, cena i litry do baku.", "fuelpump.fill", 0x2563EB)
-            } footer: {
-                Text(simError ?? "Każdy przycisk otwiera mapę z linią trasy i kartą tej funkcji. Na górze jest czerwony Zamknij. GPS zostaje w spokoju.")
-            }
-        }
-        .kiteList()
-        .navigationTitle("Tryb symulacji")
-        .onAppear { loadingSim = nil }
-    }
-
-    private func simButton(_ scene: CouchScene, _ title: String, _ detail: String, _ icon: String, _ color: UInt32) -> some View {
-        Button {
-            loadingSim = scene
-            simError = nil
-            simulate?(scene) { message in
-                loadingSim = nil
-                simError = message
-            }
-        } label: {
-            HStack {
-                SettingLabel(title, detail: loadingSim == scene ? "Ładuję trasę…" : detail, icon: icon, color: color)
-                if loadingSim == scene { ProgressView() }
-            }
-        }
-        .disabled(loadingSim != nil)
-    }
 }
 
 /** A settings row's name with a small coloured icon in front, like the iPhone's own Settings. */
