@@ -91,7 +91,7 @@ struct PlaceBody: View {
                     .pickerStyle(.segmented)
                 }
                 if tab == 0 { overview } else { about }
-                Text(place.source == "google" ? "Place details from Google Maps" : "Map data © OpenStreetMap contributors")
+                Text(place.source == "google" ? "Szczegóły miejsca z Map Google" : "Dane mapy © współtwórcy OpenStreetMap")
                     .font(.caption).foregroundColor(.secondary)
             }
             .padding(.horizontal, 16)
@@ -122,7 +122,7 @@ struct PlaceBody: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 if let s = driveSeconds {
-                    Label("\(Fmt.duration(s)) drive", systemImage: "car.fill")
+                    Label("\(Fmt.duration(s)) jazdy", systemImage: "car.fill")
                         .font(.body.weight(.bold))
                         .padding(.horizontal, 16).frame(height: 52)
                         .background(Capsule().stroke(Color.secondary.opacity(0.35)))
@@ -148,14 +148,14 @@ struct PlaceBody: View {
                         Button { model.setWork(place) } label: { Label("Ustaw jako pracę", systemImage: "briefcase") }
                     }
                     Button { UIPasteboard.general.string = String(format: "%.6f, %.6f", place.location.lat, place.location.lng) } label: {
-                        Label("Copy coordinates", systemImage: "doc.on.doc")
+                        Label("Kopiuj współrzędne", systemImage: "doc.on.doc")
                     }
                     if let a = place.address {
                         Button { UIPasteboard.general.string = [place.name, a].joined(separator: ", ") } label: {
-                            Label("Copy address", systemImage: "doc.on.clipboard")
+                            Label("Kopiuj adres", systemImage: "doc.on.clipboard")
                         }
                     }
-                    Section("Open in") {
+                    Section("Otwórz w") {
                         ForEach(OtherApp.allCases, id: \.self) { app in
                             Button { openURL(app.url(for: place)) } label: { Label(app.rawValue, systemImage: app.icon) }
                         }
@@ -342,7 +342,7 @@ struct DepartureBoard: View {
                             Text(countdown(d.time)).font(.subheadline.weight(.semibold))
                                 .foregroundColor(d.delayMinutes != nil ? Vela.open : .primary)
                             if let late = d.delayMinutes, late != 0 {
-                                Text(late > 0 ? "\(late) min late" : "\(-late) min early").font(.caption2)
+                                Text(late > 0 ? "\(late) min opóźnienia" : "\(-late) min wcześniej").font(.caption2)
                                     .foregroundColor(late > 0 ? Vela.closedText(scheme) : Vela.open)
                             }
                         }
