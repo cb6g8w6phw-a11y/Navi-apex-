@@ -383,6 +383,44 @@ struct SettingsView: View {
         .navigationTitle("Mapa i wyświetlanie")
     }
 
+    private var motionPage: some View {
+        Form {
+            Section {
+                Picker(selection: $settings.motionStyle) {
+                    ForEach(MotionStyle.allCases) { style in
+                        Text(style.label).tag(style)
+                    }
+                } label: {
+                    SettingLabel("Tempo animacji", detail: "Zmiana działa od razu w kartach, menu i elementach nawigacji.", icon: "speedometer", color: 0x0891B2)
+                }
+            } footer: {
+                Text("Szybko · ColorOS daje krótkie, sprężyste przejścia. Standardowo jest neutralnie, a Łagodnie wydłuża ruch i ogranicza odbicie.")
+            }
+            Section {
+                Toggle(isOn: $settings.hapticsEnabled) {
+                    SettingLabel("Wibracje dotykowe", detail: "Potwierdzenia kliknięć, wyborów i ważnych akcji.", icon: "iphone.radiowaves.left.and.right", color: 0x7C3AED)
+                }
+                Picker(selection: $settings.hapticLevel) {
+                    ForEach(Haptics.Level.allCases) { level in
+                        Text(level.label).tag(level)
+                    }
+                } label: {
+                    SettingLabel("Siła wibracji", icon: "waveform", color: 0x7C3AED)
+                }
+                .disabled(!settings.hapticsEnabled)
+            } footer: {
+                Text("Wibracje możesz całkowicie wyłączyć. Siła określa intensywność potwierdzeń dotykowych; systemowe ograniczenia iPhone’a nadal mają pierwszeństwo.")
+            }
+        }
+        .kiteList()
+        .navigationTitle("Płynność i haptyka")
+        .onChange(of: settings.motionStyle) { _ in Haptics.select() }
+        .onChange(of: settings.hapticsEnabled) { enabled in
+            if enabled { Haptics.success() }
+        }
+        .onChange(of: settings.hapticLevel) { _ in Haptics.select() }
+    }
+
     private var placesPage: some View {
         Form {
             Section {
