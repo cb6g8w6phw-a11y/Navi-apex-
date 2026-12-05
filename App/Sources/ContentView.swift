@@ -69,7 +69,7 @@ struct ContentView: View {
         withAnimation(animation, completionCriteria: .logicallyComplete) {
             model.tab = tab
         } completion: {
-            if tab == .map { pageBackdropVisible = false }
+            if tab == .map && model.tab == .map { pageBackdropVisible = false }
         }
     }
 
