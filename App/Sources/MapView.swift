@@ -1369,6 +1369,17 @@ struct VelaMapView: UIViewRepresentable {
             if model.directions != nil, Date().timeIntervalSince(lastPickAt) < 0.5 { return }
             lastPickAt = Date()
             map.deselectAnnotation(annotation, animated: false)
+            if model.nav == nil, let pin = annotation as? KiteAnnotation {
+                switch pin.layer {
+                case .waze, .camera, .fuel, .roadEvent:
+                    let coordinate = CLLocationCoordinate2D(latitude: pin.coordinate.latitude, longitude: pin.coordinate.longitude)
+                    map.show(MKMapView.rect(around: coordinate, meters: 760),
+                             padding: UIEdgeInsets(top: 130, left: model.sideInset, bottom: 240, right: 24),
+                             animated: true)
+                default:
+                    break
+                }
+            }
             if let a = annotation as? KiteAnnotation {
                 switch a.layer {
                 case .bubble:
