@@ -11,6 +11,7 @@ struct KiteDock: View {
     @ObservedObject var model: AppModel
     let bottomInset: CGFloat
     let pane: Namespace.ID
+    let onSelectTab: (AppTab) -> Void
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -75,13 +76,7 @@ struct KiteDock: View {
     }
 
     private func pick(_ tab: AppTab) {
-        guard tab != model.tab else { return }
-        Haptics.select()
-        if model.tab == .settings { model.reloadRoutes() }
-        let order: [AppTab] = [.map, .saved, .settings]
-        model.tabForward = (order.firstIndex(of: tab) ?? 0) > (order.firstIndex(of: model.tab) ?? 0)
-        let animation = reduceMotion ? Animation.easeInOut(duration: 0.15) : NavMotionEngine.animation(for: .drawer)
-        withAnimation(animation) { model.tab = tab }
+        onSelectTab(tab)
     }
 
     /** The item sinks a little under the finger before the pane travels. */
@@ -102,6 +97,13 @@ struct WazeMapChips: View {
     var body: some View {
         if settings.wazeOn {
             let level = model.areaRisk.map { PoliceRisk.level($0) } ?? .low
+            let levelLabel: String = {
+                switch level {
+                case .low: return "Niskie"
+                case .medium: return "Umiarkowane"
+                case .high: return "Wysokie"
+                }
+            }()
             let live = model.wazeLiveCount ?? 0
             HStack(spacing: 6) {
                 Image(systemName: "flame.fill").font(.system(size: 13, weight: .bold)).foregroundColor(Color(hex: 0xE91E63))
@@ -111,7 +113,7 @@ struct WazeMapChips: View {
                 Capsule().fill(Color.primary.opacity(0.2)).frame(width: 1, height: 16)
                 Image(systemName: "shield.lefthalf.filled").font(.system(size: 13, weight: .bold))
                     .foregroundColor(PoliceRiskChip.color(level))
-                Text(level.rawValue.capitalized).font(.system(size: 12, weight: .bold))
+                Text(levelLabel).font(.system(size: 12, weight: .bold))
                     .lineLimit(1).minimumScaleFactor(0.65).fixedSize(horizontal: false, vertical: true)
                 Capsule().fill(Color.primary.opacity(0.2)).frame(width: 1, height: 16)
                 Circle().fill(Color(hex: 0x22C55E)).frame(width: 8, height: 8)
@@ -132,6 +134,7 @@ struct WazeMapChips: View {
 /** The Saved page of the dock: Home and Work as big tiles, then every saved place with its own Go. */
 struct SavedPage: View {
     @ObservedObject var model: AppModel
+    let onSelectTab: (AppTab) -> Void
     @ObservedObject private var settings = AppSettings.shared
     @Environment(\.colorScheme) private var scheme
     @State private var renaming: Place?
@@ -271,16 +274,12 @@ struct SavedPage: View {
     }
 
     private func go(_ p: Place) {
-        Haptics.select()
-        model.tabForward = false
-        withAnimation(NavMotionEngine.animation(for: .drawer)) { model.tab = .map }
+        onSelectTab(.map)
         model.openDirections(to: p)
     }
 
     private func show(_ p: Place) {
-        Haptics.select()
-        model.tabForward = false
-        withAnimation(NavMotionEngine.animation(for: .drawer)) { model.tab = .map }
+        onSelectTab(.map)
         model.select(p)
     }
 }
