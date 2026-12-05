@@ -504,6 +504,11 @@ final class AppModel: ObservableObject {
         directions = DirectionsState(destination: place, mode: settings.defaultMode)
         parkingHits = []
         detent = .peek
+        if let origin = directions?.origin?.location ?? userLatLng {
+            frame([origin, place.location], bottomFraction: 0.32, top: 150)
+        } else {
+            frame([place.location])
+        }
         loadAllModes()
     }
 
@@ -608,7 +613,15 @@ final class AppModel: ObservableObject {
         directions?.mode = m
         directions?.selected = 0
         settings.defaultMode = m
-        frameRoute()
+        if directions?.route != nil || directions?.pickedTrip != nil {
+            frameRoute()
+        } else if let d = directions {
+            if let origin = d.origin?.location ?? userLatLng {
+                frame([origin, d.destination.location], bottomFraction: 0.32, top: 150)
+            } else {
+                frame([d.destination.location])
+            }
+        }
     }
 
     func addStop(_ p: Place) {
