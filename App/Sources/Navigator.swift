@@ -162,6 +162,7 @@ final class Navigator: ObservableObject {
 
     init(route: Route, destination: Place, stops: [Place] = [], settings: AppSettings) {
         self.route = route
+        self.trafficScale = route.trafficSeconds.map { $0 / max(route.typicalSeconds, 1) } ?? 1
         self.destination = destination
         self.stops = stops
         tracker = RouteTracker(route: route)
@@ -391,7 +392,7 @@ final class Navigator: ObservableObject {
     }
 
     private func checkLights(_ p: RouteTracker.Progress) {
-        guard route.mode == .drive || route.mode == .bike, MindSettings.shared.greenWave else {
+        guard route.mode == .drive || route.mode == .bike else {
             if signalAhead != nil { signalAhead = nil }
             return
         }
@@ -419,11 +420,11 @@ final class Navigator: ObservableObject {
     private func checkMind(_ p: RouteTracker.Progress, _ loc: CLLocation) {
         guard route.mode == .drive else { guidance = nil; return }
         let mind = MindSettings.shared
-        if mind.haptics, speedMps > 1.5, let maneuver = nextManeuver, maneuver.type != .arrive {
+        if speedMps > 1.5, let maneuver = nextManeuver, maneuver.type != .arrive {
             let distance = maneuver.alongMeters - p.alongMeters
             if distance <= 120, distance > 35, abs(hapticTurnAt - maneuver.alongMeters) > 1 {
                 hapticTurnAt = maneuver.alongMeters
-                RouteMind.haptic(.rigid)
+                Haptics.impact(style: .rigid)
             }
         }
         guard Date().timeIntervalSince(mindAt) > 12 else { return }
@@ -1259,7 +1260,7 @@ final class Navigator: ObservableObject {
      */
     private func checkTraffic(_ p: RouteTracker.Progress, _ loc: CLLocation) {
         guard route.mode == .drive, !AppSettings.shared.noGoogle, MindSettings.shared.trueTime,
-              !rerouting, !trafficLoading, !demoAlerts,
+              !rerouting, !trafficLoading, !demoAlerts, route.trafficSeconds != nil,
               p.remainingMeters > 5000, !p.offRoute, Date().timeIntervalSince(trafficAt) > 240 else { return }
         trafficLoading = true
         trafficAt = Date()
@@ -1397,7 +1398,7 @@ final class Navigator: ObservableObject {
         toldZone30 = false
         limitWas = nil
         schoolAt = []
-        trafficScale = 1
+        trafficScale = fresh.trafficSeconds.map { $0 / max(fresh.typicalSeconds, 1) } ?? 1
         trafficAt = Date()
         loadCameras()
         loadSchools()

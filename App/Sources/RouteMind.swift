@@ -9,9 +9,6 @@ final class MindSettings: ObservableObject {
 
     @Published var deadReckoning: Bool { didSet { d.set(deadReckoning, forKey: "mind.dr") } }
     @Published var trueTime: Bool { didSet { d.set(trueTime, forKey: "mind.trueTime") } }
-    @Published var avoidHardJunctions: Bool { didSet { d.set(avoidHardJunctions, forKey: "mind.hard") } }
-    @Published var greenWave: Bool { didSet { d.set(greenWave, forKey: "mind.green") } }
-    @Published var haptics: Bool { didSet { d.set(haptics, forKey: "mind.haptics") } }
     @Published var borderAssist: Bool { didSet { d.set(borderAssist, forKey: "mind.border") } }
     @Published var umwelt: Bool { didSet { d.set(umwelt, forKey: "mind.umwelt") } }
     /// GPS worse than this many metres is handed to the phone sensors.
@@ -26,9 +23,6 @@ final class MindSettings: ObservableObject {
     private init() {
         deadReckoning = d.object(forKey: "mind.dr") as? Bool ?? true
         trueTime = d.object(forKey: "mind.trueTime") as? Bool ?? true
-        avoidHardJunctions = d.object(forKey: "mind.hard") as? Bool ?? false
-        greenWave = d.object(forKey: "mind.green") as? Bool ?? true
-        haptics = d.object(forKey: "mind.haptics") as? Bool ?? true
         borderAssist = d.object(forKey: "mind.border") as? Bool ?? true
         umwelt = d.object(forKey: "mind.umwelt") as? Bool ?? true
         gpsTrust = d.object(forKey: "mind.trust") as? Int ?? 80
@@ -173,7 +167,7 @@ enum RouteMind {
             if let d = destination, let z = umwelt(at: d), z.name != here { return Zone(name: z.name, sticker: z.sticker) }
             return firstZone(on: line, from: 0, to: .greatestFiniteMagnitude, skip: here)
         }
-        if let z = firstZone(on: line, from: along, to: along + 3_500, skip: here) { return z }
+        if let z = firstZone(on: line, from: along, to: .greatestFiniteMagnitude, skip: here) { return z }
         if let d = destination, let z = umwelt(at: d), z.name != here, (me?.distance(to: d) ?? 1e12) < 8_000 {
             return Zone(name: z.name, sticker: z.sticker)
         }
@@ -225,7 +219,7 @@ enum RouteMind {
         let cumulative = Geo.cumulative(line)
         return borders.compactMap { crossing -> BorderAhead? in
             let hit = Geo.project(crossing.location, on: line, cumulative: cumulative)
-            guard hit.offset < 8_000, hit.along > along + 100, hit.along - along <= 50_000 else { return nil }
+            guard hit.offset < 2_500, hit.along > along + 100, hit.along - along <= 50_000 else { return nil }
             return BorderAhead(name: crossing.name, meters: hit.along - along, alongMeters: hit.along)
         }.min { $0.meters < $1.meters }
     }
@@ -261,29 +255,9 @@ enum RouteMind {
     }
 
     /// Prefer a simpler junction sequence when the extra time is modest. Shared by planning and live reroutes.
+    /// Compatibility shim: the difficult-junction preference was removed from route settings.
     @MainActor
-    static func preferEasyRoutes(_ routes: [Route]) -> [Route] {
-        guard MindSettings.shared.avoidHardJunctions, routes.count > 1 else { return routes }
-        func difficulty(_ route: Route) -> Int {
-            route.maneuvers.reduce(0) { score, maneuver in
-                switch maneuver.type {
-                case .uturn, .sharpLeft, .sharpRight: return score + 3
-                case .roundabout: return score + ((maneuver.exit ?? 1) > 2 ? 2 : 1)
-                case .turnLeft: return score + 1
-                default: return score
-                }
-            }
-        }
-        let fastest = routes.map(\.durationSeconds).min() ?? 0
-        let timeLimit = fastest + min(480, max(90, fastest * 0.2))
-        guard let easy = routes.filter({ $0.durationSeconds <= timeLimit })
-            .min(by: { difficulty($0) < difficulty($1) }),
-              let index = routes.firstIndex(where: { $0.id == easy.id }), index != 0 else { return routes }
-        var ordered = routes
-        ordered.remove(at: index)
-        ordered.insert(easy, at: 0)
-        return ordered
-    }
+    static func preferEasyRoutes(_ routes: [Route]) -> [Route] { routes }
 
     static func borderNote(near p: LatLng) -> GuidanceNote? {
         let ranked = borders.map { ($0, p.distance(to: $0.location)) }.sorted { $0.1 < $1.1 }
@@ -303,7 +277,6 @@ enum RouteMind {
 
     @MainActor
     static func haptic(_ style: UIImpactFeedbackGenerator.FeedbackStyle) {
-        guard MindSettings.shared.haptics else { return }
         Haptics.impact(style: style)
     }
 }

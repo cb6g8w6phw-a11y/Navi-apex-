@@ -72,17 +72,32 @@ final class DeadReckoning {
         lockCourse = nil
     }
 
+    /// Clear every learned sensor reference; the next GPS fix becomes the new anchor.
+    private func resetSensorState() {
+        stop()
+        lat = 0
+        lng = 0
+        speed = 0
+        heading = 0
+        ready = false
+        lockYaw = nil
+        lockCourse = nil
+        forward = nil
+        lastMotion = nil
+        lastGps = nil
+        lastGpsSpeed = 0
+        lastEmit = nil
+        pressureBase = nil
+        pressureTunnel = false
+        weakGps = false
+        route = []
+    }
+
     /// A GPS measurement. Motion keeps integrating on its own after this returns.
     func fuse(_ gps: CLLocation, route line: [LatLng]) -> ReckoningFix {
         if MindSettings.shared.resetAsked {
             MindSettings.shared.resetAsked = false
-            stop()
-            pressureBase = nil
-            pressureTunnel = false
-            ready = false
-            forward = nil
-            lockYaw = nil
-            lockCourse = nil
+            resetSensorState()
         }
         start()
         route = line

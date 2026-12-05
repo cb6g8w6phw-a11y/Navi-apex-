@@ -103,9 +103,6 @@ struct SettingsView: View {
                         groupLine
                         menuRow("Kamery i prędkość", detail: "Fotoradary, alarm prędkości",
                                 icon: "camera.fill", color: 0xDC2626, grouped: true) { camerasPage }
-                        groupLine
-                        menuRow("Kamery na żywo", detail: "Zdjęcia z autostrad w Niemczech",
-                                icon: "video.fill", color: 0x2563EB, grouped: true) { LiveCamerasPage() }
                     }
                     settingsGroup {
                         menuRow("Ostrzeżenia drogowe", detail: "Policja, wypadki, zamknięcia",
@@ -292,42 +289,92 @@ struct SettingsView: View {
 
     private var routesPage: some View {
         Form {
-            Section {
-                Toggle(isOn: $settings.avoidTolls) { SettingLabel("Unikaj dróg płatnych", detail: "Omija odcinki z opłatą i bramki.", icon: "sterlingsign.circle.fill", color: 0xF59E0B) }
+            Section("Preferencje trasy") {
+                Toggle(isOn: $settings.avoidTolls) {
+                    SettingLabel("Unikaj dróg płatnych", detail: "Omija odcinki z opłatą i bramki.", icon: "sterlingsign.circle.fill", color: 0xF59E0B)
+                }
                 Toggle(isOn: $settings.avoidHighways) {
                     SettingLabel("Unikaj autostrad", detail: "Prowadzi bez autostrad, bocznymi drogami.", icon: "road.lanes", color: 0x1D4ED8)
                 }
-                Toggle(isOn: $mind.avoidHardJunctions) { SettingLabel("Unikaj trudnych skrzyżowań", detail: "Preferuje łatwiejszy wariant także po ponownym przeliczeniu trasy.", icon: "arrow.triangle.turn.up.right.circle.fill", color: 0x0F766E) }
-                Toggle(isOn: $mind.trueTime) { SettingLabel("Prawdziwy czas objazdu", detail: "Pokazuje objazd tylko wtedy, gdy dostępne są aktualne czasy obu tras.", icon: "clock.fill", color: 0x2563EB) }
-                Toggle(isOn: $mind.deadReckoning) { SettingLabel("Wspomaganie GPS czujnikami", detail: "Żyroskop i akcelerometr podtrzymują pozycję między pomiarami GPS i podczas krótkiej utraty sygnału — w aucie i na rowerze.", icon: "location.slash.fill", color: 0x0F766E) }
-                Toggle(isOn: $mind.greenWave) { SettingLabel("Światła na trasie", detail: "Pokazuje rzeczywiste lokalizacje sygnalizacji. Fazy zielonej i czerwonej nie są udostępniane.", icon: "lightbulb.fill", color: 0x16A34A) }
-                Toggle(isOn: $mind.haptics) { SettingLabel("Wibracja przed skrętem", icon: "iphone.radiowaves.left.and.right", color: 0x7C3AED) }
-                Toggle(isOn: $mind.borderAssist) { SettingLabel("Granica DE–PL", detail: "Pokazuje przejście na trasie; korek tylko ze świeżych zgłoszeń Waze, bez zgadywania czasu kolejki.", icon: "flag.fill", color: 0xDC2626) }
-                Toggle(isOn: $mind.umwelt) { SettingLabel("Strefa Umwelt", detail: "Ostrzega o kolejnej strefie na przebiegu aktywnej trasy.", icon: "leaf.fill", color: 0x16A34A) }
+                Toggle(isOn: $mind.trueTime) {
+                    SettingLabel("Prawdziwy czas objazdu", detail: "Objazd pojawi się dopiero po porównaniu aktualnego czasu obecnej trasy i alternatywy.", icon: "clock.fill", color: 0x2563EB)
+                }
+                Toggle(isOn: $mind.deadReckoning) {
+                    SettingLabel("Czujniki w tunelu", detail: "Żyroskop i akcelerometr wspierają GPS w aucie i na rowerze, gdy sygnał słabnie.", icon: "location.slash.fill", color: 0x0F766E)
+                }
+                Toggle(isOn: $mind.borderAssist) {
+                    SettingLabel("Granica DE–PL", detail: "Wykrywa przejście tylko wtedy, gdy przebieg trasy prowadzi blisko zmapowanego przejazdu granicznego.", icon: "flag.fill", color: 0xDC2626)
+                }
+                Toggle(isOn: $mind.umwelt) {
+                    SettingLabel("Strefa Umwelt", detail: "Sprawdza dalszy przebieg całej trasy względem rzeczywistych granic stref.", icon: "leaf.fill", color: 0x16A34A)
+                }
             }
             Section {
-                Stepper(value: $mind.gpsTrust, in: 25...150, step: 5) {
-                    SettingLabel("GPS słaby od \(mind.gpsTrust) m", icon: "location.fill", color: 0x0891B2)
+                calibrationStepper("GPS słaby od", value: $mind.gpsTrust, range: 25...150, step: 5, suffix: " m",
+                                   icon: "location.fill", color: 0x0891B2)
+                calibrationStepper("Korekta kierunku", value: $mind.headingTrim, range: -30...30, step: 1, suffix: "°",
+                                   icon: "location.north.line.fill", color: 0x0F766E)
+                Button {
+                    withAnimation(KiteMotion.bounce) { calibrate?() }
+                } label: {
+                    SettingLabel("Skalibruj kompas", detail: "Wykonaj ósemkę iPhone’em na postoju. Korekta kierunku zostaje zapisana.", icon: "compass.drawing", color: 0x0891B2)
                 }
-                Stepper(value: $mind.headingTrim, in: -30...30, step: 1) {
-                    SettingLabel("Korekta kierunku: \(mind.headingTrim)°", icon: "location.north.line.fill", color: 0x0F766E)
-                }
-                Button { calibrate?() } label: {
-                    SettingLabel("Skalibruj kompas", detail: "Ósemka w powietrzu, gdy auto stoi.", icon: "compass.drawing", color: 0x0891B2)
-                }
+                .buttonStyle(PressableButtonStyle())
                 .foregroundColor(.primary)
-                Button { mind.resetAsked = true } label: {
-                    SettingLabel("Wyzeruj czujniki", icon: "arrow.counterclockwise", color: 0xDC2626)
+                Button {
+                    mind.resetAsked = true
+                } label: {
+                    SettingLabel("Wyzeruj czujniki", detail: "Przy następnym pomiarze GPS odrzuci przewidywaną pozycję i wyczyści stan czujników.", icon: "arrow.counterclockwise", color: 0xDC2626)
                 }
+                .buttonStyle(PressableButtonStyle())
                 .foregroundColor(.primary)
             } header: {
                 Text("Kalibracja")
             } footer: {
-                Text("Czujniki wchodzą w tunelu albo gdy GPS myli się bardziej niż wybrany próg. Korekta kierunku obraca strzałkę. Kompas kalibrujesz tylko tutaj, na postoju: ósemka w powietrzu, potem wyzeruj czujniki. Przycisk lokalizacji na mapie tylko centruje.")
+                Text("Próg GPS decyduje, kiedy pozycję przejmują czujniki. Korekta kierunku dodaje stały kąt do kursu kompasu. Reset czyści bieżący stan żyroskopu, akcelerometru i barometru przy najbliższym poprawnym odczycie GPS. Haptyka i tempo animacji są sterowane globalnie w sekcji Płynność i haptyka.")
             }
         }
+        .toggleStyle(HapticToggleStyle())
         .kiteList()
         .navigationTitle("Trasy")
+        .animation(KiteMotion.current, value: mind.trueTime)
+        .animation(KiteMotion.current, value: mind.deadReckoning)
+        .animation(KiteMotion.current, value: mind.borderAssist)
+        .animation(KiteMotion.current, value: mind.umwelt)
+        .animation(KiteMotion.current, value: mind.gpsTrust)
+        .animation(KiteMotion.current, value: mind.headingTrim)
+    }
+
+    private func calibrationStepper(_ title: String, value: Binding<Int>, range: ClosedRange<Int>,
+                                    step: Int, suffix: String, icon: String, color: UInt32) -> some View {
+        HStack(spacing: 10) {
+            SettingLabel("\(title): \(value.wrappedValue)\(suffix)", icon: icon, color: color)
+            Spacer(minLength: 8)
+            Button {
+                guard value.wrappedValue > range.lowerBound else { return }
+                withAnimation(KiteMotion.bounce) { value.wrappedValue = max(range.lowerBound, value.wrappedValue - step) }
+            } label: {
+                Image(systemName: "minus")
+                    .font(.system(size: 13, weight: .bold))
+                    .frame(width: 34, height: 34)
+                    .background(Circle().fill(Color.white.opacity(value.wrappedValue > range.lowerBound ? 0.12 : 0.05)))
+            }
+            .buttonStyle(PressableButtonStyle())
+            .disabled(value.wrappedValue <= range.lowerBound)
+            Button {
+                guard value.wrappedValue < range.upperBound else { return }
+                withAnimation(KiteMotion.bounce) { value.wrappedValue = min(range.upperBound, value.wrappedValue + step) }
+            } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 13, weight: .bold))
+                    .frame(width: 34, height: 34)
+                    .background(Circle().fill(Color.white.opacity(value.wrappedValue < range.upperBound ? 0.12 : 0.05)))
+            }
+            .buttonStyle(PressableButtonStyle())
+            .disabled(value.wrappedValue >= range.upperBound)
+        }
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
     }
 
     private var camerasPage: some View {
