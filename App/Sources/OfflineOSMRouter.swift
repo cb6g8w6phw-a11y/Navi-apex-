@@ -20,7 +20,11 @@ actor OfflineOSMRouter {
     private var graph: Graph?
     private var adjacency: [Int64: [Edge]] = [:]
     private var nodeByID: [Int64: Node] = [:]
-    private var loading = false
+    private var tileGraphs: [String: Graph] = [:]
+    private var tileLastUsed: [String: Date] = [:]
+    private var loadingTiles = Set<String>()
+    private let maxMemoryTiles = 36
+    private let maxDiskCacheBytes: Int64 = 120 * 1_024 * 1_024
     private let session: URLSession = {
         let c = URLSessionConfiguration.ephemeral
         c.timeoutIntervalForRequest = 24
@@ -34,8 +38,7 @@ actor OfflineOSMRouter {
         let points = [start] + via + [end]
         guard points.count >= 2,
               zip(points, points.dropFirst()).allSatisfy({ $0.distance(to: $1) < 38_000 }) else { return nil }
-        for point in points where !contains(point) { await downloadCorridor(from: point, to: point) }
-        guard points.allSatisfy(contains), !nodeByID.isEmpty else { return nil }
+        guard await loadTiles(covering: points), !nodeByID.isEmpty else { return nil }
 
         var line: [LatLng] = []
         var maneuvers: [Maneuver] = []
@@ -70,24 +73,46 @@ actor OfflineOSMRouter {
                      maneuvers: maneuvers, source: "offline-osm")
     }
 
-    private func contains(_ p: LatLng) -> Bool {
-        guard let g = graph else { return false }
-        return p.lat >= g.south && p.lat <= g.north && p.lng >= g.west && p.lng <= g.east
+    /// Loads a rectangular corridor as fixed 0.1° tiles. Cached tiles are reused independently.
+    private func loadTiles(covering points: [LatLng]) async -> Bool {
+        guard let minLat = points.map(\.lat).min(), let maxLat = points.map(\.lat).max(),
+              let minLon = points.map(\.lng).min(), let maxLon = points.map(\.lng).max() else { return false }
+        let south = minLat - 0.015, north = maxLat + 0.015
+        let west = minLon - 0.02, east = maxLon + 0.02
+        let latStart = Int(floor(south * 10)), latEnd = Int(floor(north * 10))
+        let lonStart = Int(floor(west * 10)), lonEnd = Int(floor(east * 10))
+        let count = (latEnd - latStart + 1) * (lonEnd - lonStart + 1)
+        guard count > 0, count <= maxMemoryTiles else { return false }
+
+        for latIndex in latStart...latEnd {
+            for lonIndex in lonStart...lonEnd {
+                let key = "osm-tile-\(latIndex)_\(lonIndex)"
+                await loadTile(key: key, latIndex: latIndex, lonIndex: lonIndex)
+            }
+        }
+        rebuildMergedGraph()
+        return points.allSatisfy { nearest($0) != nil }
     }
 
-    private func downloadCorridor(from a: LatLng, to b: LatLng) async {
-        guard !loading else { return }
-        let south = min(a.lat, b.lat) - 0.035
-        let north = max(a.lat, b.lat) + 0.035
-        let midLat = (a.lat + b.lat) / 2
-        let padLon = 0.045 / max(0.35, cos(midLat * .pi / 180))
-        let west = min(a.lng, b.lng) - padLon
-        let east = max(a.lng, b.lng) + padLon
-        guard north - south <= 0.32, east - west <= 0.42 else { return }
-        let key = "osm-\(Int(south * 1000))_\(Int(west * 1000))_\(Int(north * 1000))_\(Int(east * 1000))"
-        if let cached = readCache(key), cached.nodes.count > 20 { install(cached); return }
-        loading = true
-        defer { loading = false }
+    private func loadTile(key: String, latIndex: Int, lonIndex: Int) async {
+        if tileGraphs[key] != nil {
+            tileLastUsed[key] = Date()
+            return
+        }
+        if let cached = readCache(key), cached.nodes.count > 20 {
+            tileGraphs[key] = cached
+            tileLastUsed[key] = Date()
+            trimMemoryTiles()
+            return
+        }
+        guard Connectivity.shared.online, !loadingTiles.contains(key) else { return }
+        loadingTiles.insert(key)
+        defer { loadingTiles.remove(key) }
+
+        let south = Double(latIndex) / 10 - 0.004
+        let west = Double(lonIndex) / 10 - 0.004
+        let north = Double(latIndex + 1) / 10 + 0.004
+        let east = Double(lonIndex + 1) / 10 + 0.004
         let box = String(format: "%.5f,%.5f,%.5f,%.5f", south, west, north, east)
         let query = "[out:xml][timeout:25];(way[\"highway\"](\(box)););(._;>;);out body;"
         guard let encoded = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
@@ -98,15 +123,37 @@ actor OfflineOSMRouter {
               (response as? HTTPURLResponse)?.statusCode == 200,
               let parsed = Self.parse(data, bounds: (south, west, north, east)),
               parsed.nodes.count > 20, parsed.edges.count > 20 else { return }
+        tileGraphs[key] = parsed
+        tileLastUsed[key] = Date()
         writeCache(parsed, key: key)
-        install(parsed)
+        trimMemoryTiles()
     }
 
-    private func install(_ value: Graph) {
-        graph = value
-        nodeByID = Dictionary(value.nodes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    private func trimMemoryTiles() {
+        while tileGraphs.count > maxMemoryTiles,
+              let oldest = tileLastUsed.min(by: { $0.value < $1.value })?.key {
+            tileGraphs.removeValue(forKey: oldest)
+            tileLastUsed.removeValue(forKey: oldest)
+        }
+    }
+
+    /// Merges tile fragments by OSM node/edge identity so routes can cross tile boundaries.
+    private func rebuildMergedGraph() {
+        var nodes: [Int64: Node] = [:]
+        var edges: [String: Edge] = [:]
+        var south = Double.greatestFiniteMagnitude, west = Double.greatestFiniteMagnitude
+        var north = -Double.greatestFiniteMagnitude, east = -Double.greatestFiniteMagnitude
+        for value in tileGraphs.values {
+            south = min(south, value.south); west = min(west, value.west)
+            north = max(north, value.north); east = max(east, value.east)
+            for node in value.nodes { nodes[node.id] = node }
+            for edge in value.edges { edges["\(edge.from):\(edge.to)"] = edge }
+        }
+        nodeByID = nodes
         adjacency.removeAll(keepingCapacity: true)
-        for edge in value.edges { adjacency[edge.from, default: []].append(edge) }
+        for edge in edges.values { adjacency[edge.from, default: []].append(edge) }
+        graph = nodes.isEmpty ? nil : Graph(nodes: Array(nodes.values), edges: Array(edges.values),
+                                            south: south, west: west, north: north, east: east)
     }
 
     private func cacheURL(_ key: String) -> URL? {
@@ -115,6 +162,7 @@ actor OfflineOSMRouter {
     }
     private func readCache(_ key: String) -> Graph? {
         guard let url = cacheURL(key), let data = try? Data(contentsOf: url) else { return nil }
+        try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: url.path)
         return try? PropertyListDecoder().decode(Graph.self, from: data)
     }
     private func writeCache(_ value: Graph, key: String) {
@@ -122,7 +170,22 @@ actor OfflineOSMRouter {
         do {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try PropertyListEncoder().encode(value).write(to: url, options: .atomic)
+            pruneDiskCache()
         } catch { }
+    }
+    private func pruneDiskCache() {
+        guard let folder = cacheURL("placeholder")?.deletingLastPathComponent(),
+              let files = try? FileManager.default.contentsOfDirectory(at: folder,
+                  includingPropertiesForKeys: [.fileSizeKey, .contentModificationDateKey]) else { return }
+        var entries: [(url: URL, size: Int64, date: Date)] = files.compactMap { url in
+            guard let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]) else { return nil }
+            return (url, Int64(values.fileSize ?? 0), values.contentModificationDate ?? .distantPast)
+        }
+        var total = entries.reduce(Int64(0)) { $0 + $1.size }
+        for item in entries.sorted(by: { $0.date < $1.date }) where total > maxDiskCacheBytes {
+            try? FileManager.default.removeItem(at: item.url)
+            total -= item.size
+        }
     }
 
     private static func parse(_ data: Data, bounds: (Double, Double, Double, Double)) -> Graph? {
