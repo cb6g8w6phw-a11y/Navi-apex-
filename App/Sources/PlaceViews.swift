@@ -58,7 +58,7 @@ struct PlaceHeader: View {
                     .background(Capsule().fill(Vela.tonal(scheme)))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Start driving now")
+                .accessibilityLabel("Rozpocznij jazdę")
             }
             .padding(.top, 8)
         }
@@ -128,24 +128,24 @@ struct PlaceBody: View {
                         .background(Capsule().stroke(Color.secondary.opacity(0.35)))
                 }
                 if let tel = telURL(place.phone) {
-                    PillButton(title: "Call", icon: "phone.fill") { openURL(tel) }
+                    PillButton(title: "Zadzwoń", icon: "phone.fill") { openURL(tel) }
                 }
                 if let web = webURL(place.website) {
-                    PillButton(title: "Website", icon: "globe") { openURL(web) }
+                    PillButton(title: "Strona", icon: "globe") { openURL(web) }
                 }
                 if place.id == model.settings.parking?.id {
-                    PillButton(title: "Clear spot", icon: "xmark.circle") { model.clearParking() }
+                    PillButton(title: "Wyczyść miejsce", icon: "xmark.circle") { model.clearParking() }
                 }
                 Menu {
                     if model.settings.home?.id == place.id {
-                        Button(role: .destructive) { model.setHome(nil) } label: { Label("Remove home", systemImage: "house.slash") }
+                        Button(role: .destructive) { model.setHome(nil) } label: { Label("Usuń adres domu", systemImage: "house.slash") }
                     } else {
-                        Button { model.setHome(place) } label: { Label("Set as home", systemImage: "house") }
+                        Button { model.setHome(place) } label: { Label("Ustaw jako dom", systemImage: "house") }
                     }
                     if model.settings.work?.id == place.id {
-                        Button(role: .destructive) { model.setWork(nil) } label: { Label("Remove work", systemImage: "briefcase") }
+                        Button(role: .destructive) { model.setWork(nil) } label: { Label("Usuń adres pracy", systemImage: "briefcase") }
                     } else {
-                        Button { model.setWork(place) } label: { Label("Set as work", systemImage: "briefcase") }
+                        Button { model.setWork(place) } label: { Label("Ustaw jako pracę", systemImage: "briefcase") }
                     }
                     Button { UIPasteboard.general.string = String(format: "%.6f, %.6f", place.location.lat, place.location.lng) } label: {
                         Label("Copy coordinates", systemImage: "doc.on.doc")
@@ -287,9 +287,9 @@ struct SavedView: View {
                                 }
                             }
                             .contextMenu {
-                                Button { startRename(p) } label: { Label("Rename", systemImage: "pencil") }
+                                Button { startRename(p) } label: { Label("Zmień nazwę", systemImage: "pencil") }
                                 Button(role: .destructive) { settings.saved.removeAll { $0.id == p.id } } label: {
-                                    Label("Remove", systemImage: "trash")
+                                    Label("Usuń", systemImage: "trash")
                                 }
                             }
                             .swipeActions(edge: .leading) {
@@ -300,17 +300,17 @@ struct SavedView: View {
                     }
                 }
             }
-            .navigationTitle("Saved")
+            .navigationTitle("Zapisane")
             .navigationBarTitleDisplayMode(.inline)
-            .alert("Rename", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-                TextField("Name", text: $newName)
-                Button("Save") {
+            .alert("Zmień nazwę", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+                TextField("Nazwa", text: $newName)
+                Button("Zapisz") {
                     if let p = renaming { settings.renameSaved(p.id, to: newName) }
                     renaming = nil
                 }
-                Button("Cancel", role: .cancel) { renaming = nil }
+                Button("Anuluj", role: .cancel) { renaming = nil }
             }
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Gotowe") { dismiss() } } }
         }
     }
 }

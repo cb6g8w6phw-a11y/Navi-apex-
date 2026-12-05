@@ -9,7 +9,7 @@ struct ResultsHeader: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(model.resultsTitle.capitalizedFirst).font(.system(size: 24, weight: .heavy))
-                    Text("\(model.visibleResults.count) results").font(.subheadline).foregroundColor(.secondary)
+                    Text("\(model.visibleResults.count) wyników").font(.subheadline).foregroundColor(.secondary)
                 }
                 Spacer()
                 CircleIconButton(icon: model.detent == .full ? "chevron.down" : "chevron.up") {
@@ -19,16 +19,16 @@ struct ResultsHeader: View {
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    FilterChip(title: "Open now", on: model.openNowOnly) { model.openNowOnly.toggle(); model.mapTick += 1 }
+                    FilterChip(title: "Czynne teraz", on: model.openNowOnly) { model.openNowOnly.toggle(); model.mapTick += 1 }
                     Menu {
-                        Picker("Sort", selection: $model.sort) {
+                        Picker("Sortuj", selection: $model.sort) {
                             ForEach(SortMode.allCases) { Text($0.rawValue).tag($0) }
                         }
                     } label: {
-                        FilterChipLabel(title: model.sort == .relevance ? "Sort" : model.sort.rawValue,
+                        FilterChipLabel(title: model.sort == .relevance ? "Sortuj" : model.sort.rawValue,
                                         on: model.sort != .relevance, menu: true)
                     }
-                    FilterChip(title: "Rating 4.0+", on: model.rating4Only) { model.rating4Only.toggle(); model.mapTick += 1 }
+                    FilterChip(title: "Ocena 4,0+", on: model.rating4Only) { model.rating4Only.toggle(); model.mapTick += 1 }
                 }
             }
         }
@@ -120,15 +120,15 @@ struct ResultRow: View {
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    PillButton(title: "Directions", icon: "arrow.triangle.turn.up.right.diamond.fill", filled: true) {
+                    PillButton(title: "Trasa", icon: "arrow.triangle.turn.up.right.diamond.fill", filled: true) {
                         model.selected = place
                         model.openDirections(to: place)
                     }
                     if let tel = telURL(place.phone) {
-                        PillButton(title: "Call", icon: "phone.fill") { openURL(tel) }
+                        PillButton(title: "Zadzwoń", icon: "phone.fill") { openURL(tel) }
                     }
                     if let web = webURL(place.website) {
-                        PillButton(title: "Website", icon: "globe") { openURL(web) }
+                        PillButton(title: "Strona", icon: "globe") { openURL(web) }
                     }
                     if let share = place.shareURL {
                         ShareLink(item: share) {
