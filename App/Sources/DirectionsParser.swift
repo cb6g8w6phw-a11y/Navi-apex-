@@ -73,9 +73,18 @@ enum DirectionsParser {
               let distance = dbl(at(summary, 2, 0)),
               let typical = dbl(at(summary, 3, 0)) else { return nil }
         let traffic = dbl(at(summary, 10, 0, 0))
-        let start = coord(at(summary, 7, 3, 2)), end = coord(at(summary, 7, 3, 3))
-        let line = (geometry?.count ?? 0) >= 2 ? geometry! : [start, end].compactMap { $0 }
-        guard line.count >= 2 else { return nil }
+        // Never replace a missing overview with [start, end]: MapKit would draw a straight
+        // chord across fields and motorways. An incomplete Google geometry is rejected so
+        // Directions.routes can use the full OSRM road geometry instead.
+        guard let line = geometry, line.count >= 2,
+              line.allSatisfy({ $0.lat.isFinite && $0.lng.isFinite && (-90...90).contains($0.lat) && (-180...180).contains($0.lng) }) else {
+            return nil
+        }
+        let shapeMeters = Geo.length(line)
+        let minimumPlausible = max(80, distance * 0.55)
+        let maximumPlausible = max(distance * 2.0, distance + 3_000)
+        guard shapeMeters.isFinite, shapeMeters >= minimumPlausible, shapeMeters <= maximumPlausible,
+              distance <= 2_000 || line.count >= 4 else { return nil }
         let spans: [TrafficSpan] = (arr(at(route, 3, 5, 0)) ?? []).compactMap { s in
             guard let level = int(at(s, 0)), let st = dbl(at(s, 1)), let len = dbl(at(s, 2)), len > 0, level >= 1 else { return nil }
             return TrafficSpan(level: level, startMeters: st, lengthMeters: len)
@@ -97,13 +106,21 @@ enum DirectionsParser {
 
     /** `[0]` latitude deltas, `[1]` longitude deltas, E7, the first absolute. */
     static func decodeGeometry(_ node: Any?) -> [LatLng]? {
-        guard let lat = arr(at(node, 0)), let lng = arr(at(node, 1)), lat.count == lng.count, lat.count >= 2 else { return nil }
+        guard let lat = arr(at(node, 0)), let lng = arr(at(node, 1)),
+              lat.count == lng.count, lat.count >= 2 else { return nil }
         var la = 0.0, ln = 0.0
-        return lat.indices.map { i in
-            la += dbl(lat[i]) ?? 0
-            ln += dbl(lng[i]) ?? 0
-            return LatLng(la / 1e7, ln / 1e7)
+        var line: [LatLng] = []
+        line.reserveCapacity(lat.count)
+        for i in lat.indices {
+            guard let dLat = dbl(lat[i]), let dLng = dbl(lng[i]),
+                  dLat.isFinite, dLng.isFinite else { return nil }
+            la += dLat
+            ln += dLng
+            let point = LatLng(la / 1e7, ln / 1e7)
+            guard (-90...90).contains(point.lat), (-180...180).contains(point.lng) else { return nil }
+            line.append(point)
         }
+        return line
     }
 
     static func collectSteps(_ n: Any, into out: inout [Maneuver]) {
