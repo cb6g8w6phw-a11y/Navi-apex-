@@ -41,6 +41,7 @@ final class NavGlide: NSObject {
     private var fixSpeed: Double = 0
     private var fixCourse: Double = -1
     private var onRoute = false
+    private var lineRouteID: UUID?
     private var line: [LatLng] = []
     private var cum: [Double] = []
     private var targetAcross: Double = 600
@@ -54,19 +55,23 @@ final class NavGlide: NSObject {
     /** The car on the map: one annotation that is moved and turned every frame. */
     private var puck: KiteAnnotation?
     /** How far the camera sits from the road, per metre of "across" (tune this if the view feels too close or too far). */
-    nonisolated static let distanceFactor: Double = 1.6
+    nonisolated static let distanceFactor: Double = 1.35
 
     /** Called on every GPS fix while navigating. */
     func fix(_ n: Navigator, _ loc: CLLocation, across: Double, jump: Bool) {
         nav = n
         let p = n.progress
         let poly = n.route.polyline
-        if poly.count != line.count || poly.first != line.first || poly.last != line.last {
+        if lineRouteID != n.route.id || poly.count != line.count || poly.first != line.first || poly.last != line.last {
+            lineRouteID = n.route.id
             line = poly
             cum = Geo.cumulative(poly)
             shownAlong = nil
         }
-        onRoute = p.map { !$0.offRoute && $0.offsetMeters < 40 } ?? false
+        // Fused sensor positions can be a little farther from the centreline than raw GPS.
+        // Keep using the route's snapped progress while it is still considered on-route.
+        let snapTolerance = n.reckoningLabel == nil ? 120.0 : 220.0
+        onRoute = p.map { !$0.offRoute && $0.offsetMeters < snapTolerance } ?? false
         fixAt = CACurrentMediaTime()
         fixAlong = p?.alongMeters ?? 0
         fixCoord = loc.coordinate
@@ -90,6 +95,9 @@ final class NavGlide: NSObject {
         nav = nil
         shownAlong = nil
         shownCoord = nil
+        lineRouteID = nil
+        line = []
+        cum = []
         lastFrame = 0
         if let p = puck { map?.removeAnnotation(p) }
         puck = nil
@@ -161,7 +169,8 @@ final class NavGlide: NSObject {
         if let v = map.view(for: car) as? KiteAnnotationView { v.applyRotation(in: map) }
 
         if n.following {
-            let dist = max(150, shownAcross * Self.distanceFactor)
+            // Hard cap prevents a stale overview-scale value from zooming out across regions.
+            let dist = min(1_200, max(420, shownAcross * Self.distanceFactor))
             // MapKit has no edge padding for the camera, so look a little ahead of the car instead:
             // that is what puts the car low on the screen with the road ahead filling the rest.
             let h = max(map.bounds.height, 1)

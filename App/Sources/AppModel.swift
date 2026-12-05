@@ -793,6 +793,8 @@ final class AppModel: ObservableObject {
     }
 
     func frameRoute() {
+        // A delayed route-preview update must never fit the entire journey over the live driving camera.
+        guard nav == nil else { return }
         if let t = directions?.pickedTrip {
             if t.path.count >= 2 { frame(t.path, bottomFraction: 0.42) }
             mapTick += 1
@@ -873,9 +875,17 @@ final class AppModel: ObservableObject {
     /** Show the whole remaining trip; the camera stops following until re-centered. */
     func overviewNav() {
         guard let n = nav else { return }
-        n.following = false
-        let line = n.progress.map { Geo.slice(n.route.polyline, from: $0.alongMeters, to: Geo.length(n.route.polyline)) } ?? n.route.polyline
-        frame(line, bottomFraction: 0.25, top: 200)
+        // Keep the live driving view at road scale; never zoom out to fit hundreds of kilometres.
+        n.following = true
+        if let loc = n.lastFix ?? location.last {
+            followCamera(n, loc, animated: true)
+        } else if let p = n.progress {
+            let point = p.snapped
+            let fix = CLLocation(coordinate: CLLocationCoordinate2D(latitude: point.lat, longitude: point.lng),
+                                 altitude: 0, horizontalAccuracy: 5, verticalAccuracy: -1,
+                                 course: p.routeBearing, speed: n.speedMps, timestamp: Date())
+            followCamera(n, fix, animated: false)
+        }
     }
 
     private func locationChanged(_ loc: CLLocation) {
@@ -925,7 +935,9 @@ final class AppModel: ObservableObject {
     private func followCamera(_ n: Navigator, _ loc: CLLocation, animated: Bool) {
         let p = n.progress
         let speed = max(0, loc.speed)
-        var across = n.route.mode == .drive ? min(1400, max(450, 300 + speed * 30)) : 300
+        // Road-scale framing: widen gently with speed, but never let motorway speed pull the
+        // camera back to a route overview. NavGlide applies a second hard distance cap.
+        var across = n.route.mode == .drive ? min(760, max(320, 300 + speed * 10)) : 300
         // Close to a roundabout, zoom in so the whole of it and its exits fill the view.
         if n.nextManeuver?.type == .roundabout, let d = p?.distanceToNext, d < 350 { across = min(across, 380) }
         glide.fix(n, loc, across: across, jump: !animated)

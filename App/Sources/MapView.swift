@@ -532,7 +532,12 @@ struct VelaMapView: UIViewRepresentable {
             let railWanted = s.transitLines && !navigating
             if railWanted == railLines.isEmpty && !railShapes.isEmpty { rebuildRail() }
             if s.transitLines { loadRail(map) }
-            if overlaysDirty { syncOverlays(map) }
+            // MapKit can detach overlays while the representable changes state at navigation start.
+            // Re-attach the active route ribbon if it ever disappears from the map.
+            let activeRibbonMissing = ribbon.map { active in
+                !map.overlays.contains { ObjectIdentifier($0 as AnyObject) == ObjectIdentifier(active) }
+            } ?? false
+            if overlaysDirty || activeRibbonMissing { syncOverlays(map) }
             ensureWave()
         }
 
@@ -911,6 +916,13 @@ struct VelaMapView: UIViewRepresentable {
                     let paint = quicker(r) ? UIColor(hex: 0x67E8F9) : UIColor(hex: 0xF87171)
                     bake(r.polyline, LineStyle(color: UIColor.black, width: 8, alpha: 0.28, relative: 0.85))
                     bake(r.polyline, LineStyle(color: paint, width: 5, alpha: 0.9, relative: 0.5))
+                }
+                // A native full-length MKPolyline remains underneath the animated ribbon.
+                // This is a persistent fallback if the custom overlay is re-created during a view transition.
+                if trip == nil, let active = main,
+                   let base = makeLine(active.polyline,
+                                       LineStyle(color: UIColor(hex: 0x45DDF2), width: 7, alpha: 0.96, relative: 0.58)) {
+                    lockedLines.append(base)
                 }
                 if let t = trip {
                     let legs = t.legs.filter { $0.path.count >= 2 }
