@@ -39,7 +39,7 @@ actor OfflineOSMRouter {
                avoidHighways: Bool = false, avoidTolls: Bool = false) async -> Route? {
         let points = [start] + via + [end]
         guard points.count >= 2,
-              zip(points, points.dropFirst()).allSatisfy { pair in pair.0.distance(to: pair.1) < 38_000 } else { return nil }
+              zip(points, points.dropFirst()).allSatisfy({ pair in pair.0.distance(to: pair.1) < 38_000 }) else { return nil }
         guard await loadTiles(covering: points, mode: mode), !nodeByID.isEmpty else { return nil }
 
         var line: [LatLng] = []
