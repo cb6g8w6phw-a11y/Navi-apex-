@@ -480,7 +480,7 @@ struct BrowseOverlay: View {
                         }
                         .padding(.bottom, panel > 0 ? 16
                                  : hasSheet ? max(sheetH - geo.safeAreaInsets.bottom, 0) + 14
-                                 : max(dockTop - geo.safeAreaInsets.bottom, 0) + (idle ? 184 : 16))
+                                 : max(dockTop - geo.safeAreaInsets.bottom, 0) + (idle ? 88 : 16))
                         .padding(.leading, panel)
                     }
                 }
