@@ -77,6 +77,9 @@ final class Navigator: ObservableObject {
     private var toldNoSignal = false
     private var spokenStage: [Int: Int] = [:]
     private var stoppedNearEnd: Date?
+    private var arrivalFixCount = 0
+    private var lastSpeedAt: Date?
+    private var filteredSpeedMps: Double = 0
     /** Today's traffic against the route's estimate, from the latest look (1 = as planned). */
     private var trafficScale = 1.0
     private var trafficAt = Date()
@@ -305,26 +308,52 @@ final class Navigator: ObservableObject {
         reckoningLabel = label
         lastFix = loc
         recordTrackPoint(loc)
-        // The build's screenshots keep their made-up speed.
-        if !demoAlerts { speedMps = max(0, loc.speed) }
+
+        // GPS speed is especially noisy below 10 km/h. A short low-pass filter keeps
+        // the speed badge and route matcher from reacting to every one-second spike.
+        if !demoAlerts {
+            let rawSpeed = loc.speed.isFinite ? max(0, loc.speed) : filteredSpeedMps
+            let dt = max(0.1, min(4, loc.timestamp.timeIntervalSince(lastSpeedAt ?? loc.timestamp)))
+            let alpha = rawSpeed < 2.8 ? 0.28 : 0.48
+            if lastSpeedAt == nil || dt > 3 {
+                filteredSpeedMps = rawSpeed
+            } else {
+                filteredSpeedMps += (rawSpeed - filteredSpeedMps) * alpha
+            }
+            if rawSpeed < 0.25 && filteredSpeedMps < 0.45 { filteredSpeedMps = 0 }
+            lastSpeedAt = loc.timestamp
+            speedMps = max(0, filteredSpeedMps)
+        }
+
         var p = tracker.update(LatLng(loc.coordinate.latitude, loc.coordinate.longitude),
-                               accuracy: max(loc.horizontalAccuracy, 5), heading: Self.heading(loc))
+                               accuracy: max(loc.horizontalAccuracy, 5), heading: Self.heading(loc),
+                               speed: speedMps, timestamp: loc.timestamp)
         // The arrival time follows the traffic as it changes on the way, not only as it was at the start.
         p.remainingSeconds *= trafficScale
         progress = p
-        onPosition?(loc)
-        // Parked in a car park short of the pin, or on the far side of the building: that's
-        // arriving too, or the trip (and full-power GPS) would never end.
-        if loc.speed >= 0 && loc.speed < 1, p.remainingMeters < 150 {
+
+        // The map puck follows the smoothed point on the route, not the raw GPS wobble.
+        let mapFix = CLLocation(coordinate: CLLocationCoordinate2D(latitude: p.snapped.lat, longitude: p.snapped.lng),
+                                altitude: loc.altitude, horizontalAccuracy: max(5, min(20, loc.horizontalAccuracy)),
+                                verticalAccuracy: loc.verticalAccuracy, course: p.routeBearing,
+                                speed: speedMps, timestamp: loc.timestamp)
+        onPosition?(mapFix)
+
+        let routeEnd = route.polyline.last ?? destination.location
+        let endpointDistance = LatLng(loc.coordinate.latitude, loc.coordinate.longitude).distance(to: routeEnd)
+        let inArrivalArea = p.remainingMeters <= 45 && p.offsetMeters <= 25 && endpointDistance <= 55
+        arrivalFixCount = inArrivalArea ? arrivalFixCount + 1 : 0
+
+        // A stopped vehicle may finish slightly short of the destination pin, but only
+        // when it is genuinely at the route endpoint—not merely crawling at the route start.
+        if speedMps < 0.5 && p.remainingMeters <= 60 && endpointDistance <= 55 && p.offsetMeters <= 30 {
             if stoppedNearEnd == nil { stoppedNearEnd = loc.timestamp }
         } else {
             stoppedNearEnd = nil
         }
-        // Off the road into a car park (or right at the end): 20 seconds stopped. Still on the road
-        // short of it, it could be a red light or a queue, so a minute and a half.
-        let offRoad = p.offsetMeters > 20 || p.remainingMeters < 40
-        let parked = stoppedNearEnd.map { loc.timestamp.timeIntervalSince($0) > (offRoad ? 20 : 90) } ?? false
-        if p.arrived || parked {
+        let parked = stoppedNearEnd.map { loc.timestamp.timeIntervalSince($0) > 90 } ?? false
+        let reachedEnd = arrivalFixCount >= 2 && p.remainingMeters <= 25 && endpointDistance <= 35
+        if reachedEnd || parked {
             arrived = true
             speak("Jesteś na miejscu: \(destination.name)" + (destinationSide.map { ", po stronie \($0)." } ?? "."))
             // Parked, the phone goes in a pocket: let the screen sleep, and a few minutes on, end
@@ -350,7 +379,7 @@ final class Navigator: ObservableObject {
             checkJamDetour(p, loc); checkFuel(p); checkRisk(p); checkAircraft(loc); checkZones(p); checkMind(p, loc)
             speeding.toleranceKmh = Double(AppSettings.shared.speedSlack)
             if AppSettings.shared.speedingAlert,
-               speeding.update(speedKmh: loc.speed >= 0 ? loc.speed * 3.6 : nil, limitKmh: speedLimitKmh, now: loc.timestamp.timeIntervalSince1970) {
+               speeding.update(speedKmh: speedMps * 3.6, limitKmh: speedLimitKmh, now: loc.timestamp.timeIntervalSince1970) {
                 speak("Przekraczasz dozwoloną prędkość.")
             }
         } else {

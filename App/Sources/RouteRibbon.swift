@@ -105,7 +105,7 @@ final class RouteRibbonRenderer: MKOverlayRenderer {
         // Keep the moving white traffic pulse, but let the underlying traffic colour remain smooth.
         if ribbon.live {
             for s in ribbon.spans {
-                let a = max(s.a, ribbon.traveled)
+                let a = max(s.a, ribbon.traveled + 70)
                 let b = min(s.b, total)
                 guard b > a + 8 else { continue }
                 let len = b - a
@@ -178,7 +178,7 @@ final class RouteRibbonRenderer: MKOverlayRenderer {
     /// White direction marks. Drawn with the line, so they are not annotations that get deleted and reborn.
     private func drawChevrons(_ ribbon: RouteRibbon, zoomScale: MKZoomScale, in mapRect: MKMapRect, context: CGContext) {
         let total = ribbon.total
-        let start = ribbon.traveled + 28
+        let start = ribbon.traveled + 85
         let end = min(total, ribbon.traveled + 7_000)
         guard end > start else { return }
         let len = 8 / zoomScale
