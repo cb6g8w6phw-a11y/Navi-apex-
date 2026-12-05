@@ -11,23 +11,23 @@ enum KiteMotion {
     }
     static var easeOut: Animation {
         switch style {
-        case .fast: return .easeOut(duration: 0.16)
-        case .standard: return .easeOut(duration: 0.24)
-        case .gentle: return .easeOut(duration: 0.36)
+        case .fast: return .spring(response: 0.20, dampingFraction: 0.88, blendDuration: 0.04)
+        case .standard: return .spring(response: 0.28, dampingFraction: 0.90, blendDuration: 0.06)
+        case .gentle: return .spring(response: 0.40, dampingFraction: 0.94, blendDuration: 0.08)
         }
     }
     static var easeIn: Animation {
         switch style {
-        case .fast: return .easeIn(duration: 0.14)
-        case .standard: return .easeIn(duration: 0.22)
-        case .gentle: return .easeIn(duration: 0.34)
+        case .fast: return .spring(response: 0.18, dampingFraction: 0.92, blendDuration: 0.04)
+        case .standard: return .spring(response: 0.26, dampingFraction: 0.93, blendDuration: 0.06)
+        case .gentle: return .spring(response: 0.38, dampingFraction: 0.96, blendDuration: 0.08)
         }
     }
     static var easeInOut: Animation {
         switch style {
-        case .fast: return .easeInOut(duration: 0.20)
-        case .standard: return .easeInOut(duration: 0.30)
-        case .gentle: return .easeInOut(duration: 0.44)
+        case .fast: return .spring(response: 0.24, dampingFraction: 0.84, blendDuration: 0.05)
+        case .standard: return .spring(response: 0.36, dampingFraction: 0.88, blendDuration: 0.07)
+        case .gentle: return .spring(response: 0.54, dampingFraction: 0.93, blendDuration: 0.10)
         }
     }
     static var bounce: Animation {
@@ -38,6 +38,14 @@ enum KiteMotion {
         }
     }
     static var pulse: Animation { easeInOut }
+    /// A heavier spring reserved for large cards and shared-geometry morphs.
+    static var morph: Animation {
+        switch style {
+        case .fast: return .spring(response: 0.38, dampingFraction: 0.84, blendDuration: 0.08)
+        case .standard: return .spring(response: 0.52, dampingFraction: 0.87, blendDuration: 0.10)
+        case .gentle: return .spring(response: 0.68, dampingFraction: 0.92, blendDuration: 0.12)
+        }
+    }
     static var tap: Animation { current }
     static var quick: Animation { easeOut }
     static var standard: Animation { current }
@@ -90,8 +98,12 @@ struct PressableButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(reduceMotion ? 1 : (configuration.isPressed ? 0.975 : 1))
-            .opacity(configuration.isPressed ? 0.92 : 1)
+            .scaleEffect(reduceMotion ? 1 : (configuration.isPressed ? 0.965 : 1))
+            .offset(y: reduceMotion ? 0 : (configuration.isPressed ? 1.2 : 0))
+            .opacity(configuration.isPressed ? 0.94 : 1)
+            .brightness(reduceMotion ? 0 : (configuration.isPressed ? 0.025 : 0))
+            .shadow(color: Vela.tealLight.opacity(configuration.isPressed && !reduceMotion ? 0.16 : 0),
+                    radius: configuration.isPressed && !reduceMotion ? 9 : 0, x: 0, y: 2)
             .animation(reduceMotion ? nil : KiteMotion.current, value: configuration.isPressed)
             .onChange(of: configuration.isPressed) { pressed in
                 if pressed { Haptics.tap() }

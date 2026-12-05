@@ -10,6 +10,7 @@ enum Vela {
     static var black: Bool { AppSettings.shared.theme == .black }
     static let teal = Color(hex: 0x0F766E)
     static let tealLight = Color(hex: 0x2DD4BF)
+    static let amber = Color(hex: 0xFFBD59)
     static let routeBlue = Color(hex: 0x2F7BFF)
     /** The driving banner: deep teal, with a darker band for the lanes. */
     static let navGreen = Color(hex: 0x0F766E)
@@ -28,15 +29,15 @@ enum Vela {
     static func onAccent(_ scheme: ColorScheme) -> Color { Color(hex: 0x04241F) }
     /** Teal for text and icons on the page (darker by day so it reads on white). */
     static func accentText(_ scheme: ColorScheme) -> Color { scheme == .dark ? tealLight : teal }
-    static func sheet(_ scheme: ColorScheme) -> Color { scheme == .dark ? (black ? Color(hex: 0x0B0B0C) : Color(hex: 0x151F30)) : .white }
+    static func sheet(_ scheme: ColorScheme) -> Color { scheme == .dark ? (black ? Color(hex: 0x0B0B0C) : Color(hex: 0x0C1A17)) : .white }
     /** Cards, buttons and tiles floating on the map. */
-    static func surface(_ scheme: ColorScheme) -> Color { scheme == .dark ? (black ? Color(hex: 0x141416) : Color(hex: 0x1A2638)) : .white }
+    static func surface(_ scheme: ColorScheme) -> Color { scheme == .dark ? (black ? Color(hex: 0x141416) : Color(hex: 0x10211D)) : .white }
     /** Behind whole pages (Saved, Settings). */
-    static func ground(_ scheme: ColorScheme) -> Color { scheme == .dark ? (black ? Color(hex: 0x000000) : Color(hex: 0x0E1726)) : Color(hex: 0xF2F5F9) }
-    static func chip(_ scheme: ColorScheme) -> Color { scheme == .dark ? (black ? Color(hex: 0x212124) : Color(hex: 0x243349)) : Color(hex: 0xEDF1F6) }
+    static func ground(_ scheme: ColorScheme) -> Color { scheme == .dark ? (black ? Color(hex: 0x000000) : Color(hex: 0x07110F)) : Color(hex: 0xF2F5F9) }
+    static func chip(_ scheme: ColorScheme) -> Color { scheme == .dark ? (black ? Color(hex: 0x212124) : Color(hex: 0x142A25)) : Color(hex: 0xEDF1F6) }
     static func tonal(_ scheme: ColorScheme) -> Color { scheme == .dark ? (black ? Color(hex: 0x0F2E2B) : Color(hex: 0x12403C)) : Color(hex: 0xCCFBF1) }
     static func onTonal(_ scheme: ColorScheme) -> Color { scheme == .dark ? Color(hex: 0x99F6E4) : Color(hex: 0x134E4A) }
-    static func muted(_ scheme: ColorScheme) -> Color { scheme == .dark ? (black ? Color(hex: 0x9A9AA0) : Color(hex: 0x94A3B8)) : Color(hex: 0x64748B) }
+    static func muted(_ scheme: ColorScheme) -> Color { scheme == .dark ? (black ? Color(hex: 0x9A9AA0) : Color(hex: 0xA0B2AA)) : Color(hex: 0x64748B) }
 }
 
 /** Kite's type: rounded, and never smaller than a size that reads from a phone holder. */

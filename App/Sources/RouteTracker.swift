@@ -97,7 +97,7 @@ public final class RouteTracker {
         }
 
         let alpha = safeSpeed < 2.8 ? 0.32 : 0.62
-        if let smoothed = smoothedAlong {
+        if let smoothed = smoothAlong {
             smoothAlong = max(lastAlong ?? 0, smoothed + (accepted - smoothed) * alpha)
         } else {
             smoothAlong = accepted

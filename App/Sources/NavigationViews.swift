@@ -225,7 +225,7 @@ struct NavigationOverlay: View {
         }
         .onAppear {
             guard !nav.arrived else { return }
-            withAnimation(KiteMotion.standard) { tripAside = true }
+            withAnimation(KiteMotion.morph) { tripAside = true }
         }
         .task {
             NowPlay.shared.attach()
@@ -482,6 +482,7 @@ struct InstructionBanner: View {
                     if let p = nav.progress {
                         Text(Fmt.distance(p.distanceToNext))
                             .font(.system(size: 26, weight: .heavy))
+                            .contentTransition(.numericText())
                             .monospacedDigit()
                             .lineLimit(1)
                     }
@@ -525,6 +526,11 @@ struct InstructionBanner: View {
         }
         .buttonStyle(.plain)
         .glass(RoundedRectangle(cornerRadius: expanded ? 18 : 28, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: expanded ? 18 : 28, style: .continuous)
+                .strokeBorder(Vela.tealLight.opacity(expanded ? 0.26 : 0.17), lineWidth: 0.9)
+        }
+        .shadow(color: Vela.tealLight.opacity(expanded ? 0.12 : 0.07), radius: expanded ? 16 : 9, x: 0, y: 4)
         .accessibilityLabel(expanded ? "Zwiń szczegóły manewru" : "Rozwiń szczegóły manewru")
         .accessibilityHint("Dotknij, aby rozwinąć lub zwinąć kapsułkę nawigacji")
     }
@@ -744,10 +750,19 @@ struct TripBar: View {
             VStack(spacing: 1) {
                 Text(Fmt.duration(remaining)).font(.system(size: 22, weight: .heavy))
                     .foregroundColor(.primary)
+                    .contentTransition(.numericText())
                     .lineLimit(1).minimumScaleFactor(0.7)
-                Text("\(Fmt.distance(meters)) · \(Fmt.arrival(remaining))").font(.system(size: 14, weight: .medium))
-                    .foregroundColor(.secondary)
-                    .lineLimit(1).minimumScaleFactor(0.8)
+                HStack(spacing: 5) {
+                    Text(Fmt.distance(meters))
+                        .foregroundColor(Vela.muted(scheme))
+                    Text("·")
+                        .foregroundColor(Vela.muted(scheme))
+                    Text(Fmt.arrival(remaining))
+                        .foregroundColor(Vela.amber)
+                        .contentTransition(.numericText())
+                }
+                .font(.system(size: 14, weight: .semibold))
+                .lineLimit(1).minimumScaleFactor(0.8)
             }
             .frame(maxWidth: .infinity)
             Button(action: onSteps) {
@@ -764,6 +779,10 @@ struct TripBar: View {
         .padding(.horizontal, 10)
         .frame(height: 58)
         .glass(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
+            .strokeBorder(Vela.tealLight.opacity(0.20), lineWidth: 0.9))
+        .shadow(color: Vela.tealLight.opacity(0.10), radius: 18, x: 0, y: 5)
+        .animation(KiteMotion.quick, value: Int(remaining / 30))
         .padding(.horizontal, 12)
         .padding(.bottom, 4)
     }
@@ -799,6 +818,9 @@ struct TripSide: View {
         .padding(.vertical, 10)
         .frame(width: 76)
         .glass(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(Vela.tealLight.opacity(0.22), lineWidth: 0.9))
+            .shadow(color: Vela.tealLight.opacity(0.10), radius: 14, x: 0, y: 4)
     }
 }
 
