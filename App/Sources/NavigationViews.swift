@@ -357,11 +357,6 @@ private struct BikeElevationProfile: View {
 
     /** Fotoradar, policja i roboty: cienki pasek nad skrętem, nie duża karta. */
     @ViewBuilder private var topAlerts: some View {
-        if let label = nav.reckoningLabel {
-            TopPing(icon: "location.slash.fill", tint: Color(hex: 0x38BDF8),
-                    title: "GPS wspomagany", detail: "")
-                .accessibilityLabel("Sygnał GPS niedokładny. Prowadzenie z czujników telefonu.")
-        }
         if let offer = nav.detourOffer, offer.extraSeconds <= -300 {
             let minutes = Int((abs(offer.extraSeconds) / 60).rounded())
             Button {
