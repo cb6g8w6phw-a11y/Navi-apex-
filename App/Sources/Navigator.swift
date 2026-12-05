@@ -385,7 +385,7 @@ final class Navigator: ObservableObject {
             offRouteFixCount = 0
         }
         lastOffRouteFixTimestamp = max(lastOffRouteFixTimestamp, fixTimestamp)
-        if label == nil, p.offsetMeters > 40, offRouteFixCount >= 3, p.offRoute,
+        if label == nil, p.offsetMeters > 40, offRouteFixCount >= 3,
            !rerouting, (joinedRoute || p.offsetMeters > 400),
            Date().timeIntervalSince(lastReroute) > 3 {
             offRouteFixCount = 0
