@@ -173,6 +173,8 @@ final class AppModel: ObservableObject {
     private var transitRequest = 0
     private var searchTask: Task<Void, Never>?
     private var navSub: AnyCancellable?
+    private var lastPumpWatchAt = Date.distantPast
+    private var lastPumpWatchLocation: CLLocation?
 
     init() {
         location = LocationService()
@@ -879,7 +881,14 @@ final class AppModel: ObservableObject {
     }
 
     private func locationChanged(_ loc: CLLocation) {
-        watchPump(loc)
+        // Fuel-station proximity checks do not need every high-frequency GPS sample.
+        // Keep navigation on the full stream; coalesce only this independent side task.
+        let moved = lastPumpWatchLocation.map { $0.distance(from: loc) >= 12 } ?? true
+        if moved || loc.timestamp.timeIntervalSince(lastPumpWatchAt) >= 1.5 {
+            lastPumpWatchAt = loc.timestamp
+            lastPumpWatchLocation = loc
+            watchPump(loc)
+        }
         guard let n = nav, !n.isCouch else { return }
         n.handle(loc)
     }
