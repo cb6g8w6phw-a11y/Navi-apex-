@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /** The spring the sheet settles with. */
-private var sheetSnap: Animation { KiteMotion.current }
+private var sheetSnap: Animation { NavMotionEngine.animation(for: .sheet) }
 
 /**
  * Vela's draggable bottom sheet: peek, half and full heights. Drag it from anywhere: below full
@@ -108,6 +108,7 @@ struct BottomSheet<Header: View, Content: View>: View {
         .frame(height: current, alignment: .top)
         .frame(maxWidth: .infinity)
         .modifier(SheetGlass(shape: shape, scheme: scheme))
+        .overlay(alignment: .bottom) { NavAmbientGlow(intensity: floating ? 0.72 : 1).clipShape(shape).allowsHitTesting(false) }
         .clipShape(shape)
         // Below full height it floats just off the screen's edges, the way iOS 26 sheets do.
         .padding(.horizontal, floating ? 8 : 0)
@@ -137,7 +138,11 @@ extension BottomSheet {
     }
 
     private func settle(_ v: DragGesture.Value) {
-        let end = height(detent) - v.predictedEndTranslation.height
+        let currentHeight = height(detent) - v.translation.height
+        let projected = NavMotionEngine.projectedPosition(current: currentHeight,
+                                                          predicted: height(detent) - v.predictedEndTranslation.height,
+                                                          velocity: (v.predictedEndTranslation.height - v.translation.height))
+        let end = projected
         let options: [SheetDetent] = [.peek, .half, .full]
         let best = options.min { a, b in
             abs(height(a) - end) < abs(height(b) - end)
