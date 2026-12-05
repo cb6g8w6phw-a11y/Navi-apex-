@@ -396,10 +396,10 @@ struct BrowseOverlay: View {
                         HStack(alignment: .bottom) {
                             Spacer()
                             VStack(alignment: .trailing, spacing: 10) {
-                                 MapFab(icon: "location.fill", tint: Vela.accentText(scheme), size: 64) {
+                                MapFab(icon: "location.north.fill", tint: Vela.tealLight, size: 60, prominent: true) {
                                     model.centerOnUser()
                                 }
-                                .accessibilityLabel("Centre on me")
+                                .accessibilityLabel(model.location.denied ? "Enable location in Settings" : "Centre on me")
                                 .contextMenu {
                                     if let u = model.userLatLng {
                                         ShareLink(item: URL(string: "https://maps.google.com/?q=\(u.lat),\(u.lng)")!) {
@@ -443,16 +443,17 @@ struct BrowseOverlay: View {
                                 if searchFocused {
                                     SuggestionsPanel(model: model) {
                                         Haptics.select()
-                                        withAnimation(KiteMotion.bounce) { searchFocused = false }
+                                        withAnimation(reduceMotion ? nil : NavMotionEngine.animation(for: .drawer)) { searchFocused = false }
                                     }
                                     .frame(maxHeight: 280)
                                     .transition(reduceMotion
                                         ? .opacity
                                         : .asymmetric(
-                                            insertion: .move(edge: .bottom)
-                                                .combined(with: .opacity)
-                                                .combined(with: .scale(scale: 0.965, anchor: .bottom)),
-                                            removal: .opacity.combined(with: .scale(scale: 0.985, anchor: .bottom))
+                                            insertion: .modifier(
+                                                active: BubbleRevealModifier(progress: 0),
+                                                identity: BubbleRevealModifier(progress: 1)
+                                            ),
+                                            removal: .opacity
                                         ))
                                     .animation(reduceMotion ? nil : NavMotionEngine.animation(for: .drawer),
                                                value: searchFocused)
@@ -503,7 +504,7 @@ struct BrowseOverlay: View {
                         NoticeBanner(text: n) { model.notice = nil }
                             .padding(.leading, noticeInset)
                     }
-                    if !searchFocused { StatusCards(location: model.location) }
+                    if !searchFocused { StatusCards() }
                 }
                 .padding(.top, 6)
                 .inSidePanel(panel)
@@ -587,8 +588,13 @@ private struct BubbleRevealShape: Shape {
     }
 }
 
-private struct BubbleRevealModifier: ViewModifier {
-    let progress: CGFloat
+private struct BubbleRevealModifier: AnimatableModifier {
+    var progress: CGFloat
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
 
     func body(content: Content) -> some View {
         content
@@ -612,7 +618,11 @@ struct SearchBar: View {
             if focused.wrappedValue || !model.results.isEmpty || model.selected != nil {
                 Button {
                     Haptics.select()
-                    if focused.wrappedValue { focused.wrappedValue = false } else { model.clearSearch() }
+                    if focused.wrappedValue {
+                        withAnimation(NavMotionEngine.animation(for: .drawer)) { focused.wrappedValue = false }
+                    } else {
+                        model.clearSearch()
+                    }
                 } label: {
                     Image(systemName: "arrow.left").font(.system(size: 22, weight: .semibold))
                         .frame(width: 44, height: 44)
@@ -640,7 +650,7 @@ struct SearchBar: View {
                 Button {
                     Haptics.tap()
                     model.clearSearch()
-                    focused.wrappedValue = false
+                    withAnimation(NavMotionEngine.animation(for: .drawer)) { focused.wrappedValue = false }
                 } label: {
                     Image(systemName: "xmark").font(.system(size: 19, weight: .bold))
                         .frame(width: 48, height: 48)
@@ -651,7 +661,7 @@ struct SearchBar: View {
             } else {
                 Button {
                     Haptics.tap()
-                    focused.wrappedValue = false
+                    withAnimation(NavMotionEngine.animation(for: .drawer)) { focused.wrappedValue = false }
                     voice.start(onDone: { text in
                         model.query = text
                         model.search(text)
@@ -941,17 +951,13 @@ struct Triangle: Shape {
     }
 }
 
-/** Why the map can't do its job right now: location turned off, or no internet. */
+/** A quiet connection hint; GPS permission is handled only when the user taps the location control. */
 struct StatusCards: View {
-    @ObservedObject var location: LocationService
     @ObservedObject private var net = Connectivity.shared
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        if location.denied || DemoScript.step == "locationoff" {
-            card(icon: "location.slash.fill", color: Vela.closed, title: "Location is off",
-                 detail: "Navapp needs it to show where you are and to guide you.", button: "Turn on") { LocationService.openSettings() }
-        } else if !net.online {
+        if !net.online {
             card(icon: "wifi.slash", color: Color(hex: 0xF59E0B), title: "No internet connection",
                  detail: "Search, routes and live traffic need one. The map you've already seen still works.", button: nil) {}
         }

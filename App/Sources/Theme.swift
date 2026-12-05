@@ -366,18 +366,56 @@ struct MapFab: View {
     let icon: String
     var tint: Color = .primary
     var size: CGFloat = 56
+    var prominent = false
     let action: () -> Void
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: icon)
-                .font(.system(size: size * 0.4, weight: .semibold))
-                .foregroundColor(tint)
+        Button {
+            if prominent { Haptics.select() }
+            action()
+        } label: {
+            if prominent {
+                ZStack {
+                    Circle()
+                        .fill(LinearGradient(
+                            colors: [Color(hex: 0x17443D), Color(hex: 0x0A211D)],
+                            startPoint: .topLeading, endPoint: .bottomTrailing
+                        ))
+                    Circle().strokeBorder(Vela.tealLight.opacity(0.62), lineWidth: 1.15)
+                    Circle().stroke(Vela.tealLight.opacity(0.16), lineWidth: 5).padding(4)
+                    Circle().fill(LinearGradient(
+                        colors: [Color.white.opacity(0.13), .clear],
+                        startPoint: .top, endPoint: .center
+                    ))
+                    Image(systemName: icon)
+                        .font(.system(size: size * 0.36, weight: .semibold))
+                        .foregroundColor(tint)
+                }
                 .frame(width: size, height: size)
-                .glassButton(Circle())
+                .shadow(color: Vela.teal.opacity(0.34), radius: 16, y: 6)
+                .shadow(color: .black.opacity(0.28), radius: 8, y: 4)
+            } else {
+                Image(systemName: icon)
+                    .font(.system(size: size * 0.4, weight: .semibold))
+                    .foregroundColor(tint)
+                    .frame(width: size, height: size)
+                    .glassButton(Circle())
+            }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MapFABPressStyle())
+    }
+}
+
+private struct MapFABPressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.91 : 1)
+            .rotationEffect(.degrees(configuration.isPressed ? -1.5 : 0))
+            .animation(reduceMotion ? nil : NavMotionEngine.animation(for: .control),
+                       value: configuration.isPressed)
     }
 }
 
