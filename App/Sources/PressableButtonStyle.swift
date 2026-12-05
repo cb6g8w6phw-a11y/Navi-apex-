@@ -56,6 +56,13 @@ enum KiteMotion {
         case .gentle: return 12
         }
     }
+    static var durationScale: Double {
+        switch style {
+        case .fast: return 0.72
+        case .standard: return 1.0
+        case .gentle: return 1.35
+        }
+    }
 }
 
 struct PressableButtonStyle: ButtonStyle {

@@ -209,11 +209,12 @@ private struct WeatherBadgeIcon: View {
     }
 
     private var motionAnimation: Animation {
+        let scale = KiteMotion.durationScale
         switch motion {
-        case "rain", "snow": return .linear(duration: motion == "snow" ? 2.2 : 1.35).repeatForever(autoreverses: true)
-        case "fog": return .easeInOut(duration: 3.2).repeatForever(autoreverses: true)
-        case "sun": return .easeInOut(duration: 2.8).repeatForever(autoreverses: true)
-        case "wind": return .easeInOut(duration: 1.9).repeatForever(autoreverses: true)
+        case "rain", "snow": return .linear(duration: (motion == "snow" ? 2.2 : 1.35) * scale).repeatForever(autoreverses: true)
+        case "fog": return .easeInOut(duration: 3.2 * scale).repeatForever(autoreverses: true)
+        case "sun": return .easeInOut(duration: 2.8 * scale).repeatForever(autoreverses: true)
+        case "wind": return .easeInOut(duration: 1.9 * scale).repeatForever(autoreverses: true)
         default: return .default
         }
     }
