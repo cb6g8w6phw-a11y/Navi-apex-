@@ -11,8 +11,7 @@ struct ContentView: View {
     @Environment(\.horizontalSizeClass) private var hClass
     @Environment(\.verticalSizeClass) private var vClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var previousTab: AppTab = .map
-    @State private var tabForward = true
+    @Namespace private var dockMotion
     @State private var screen: CGSize = .zero
     /** The side panel's width on a big screen held sideways (the open iPhone Duo), 0 on a phone. */
     private var panel: CGFloat { SidePanel.width(for: screen, h: hClass, v: vClass) }
@@ -48,38 +47,49 @@ struct ContentView: View {
     private func tabOrder(_ tab: AppTab) -> Int {
         switch tab { case .map: return 0; case .saved: return 1; case .settings: return 2 }
     }
+    private var tabSpring: Animation { .spring(response: 0.42, dampingFraction: 0.86) }
     private var tabTransition: AnyTransition {
-        guard !reduceMotion else { return .opacity.animation(.easeOut(duration: 0.12)) }
-        let edge: Edge = tabForward ? .trailing : .leading
+        guard !reduceMotion else { return .opacity.animation(.easeInOut(duration: 0.15)) }
+        let edge: Edge = model.tabForward ? .trailing : .leading
+        let outgoingX = model.tabForward ? -screen.width * 0.25 : screen.width * 0.25
         return .asymmetric(
             insertion: .move(edge: edge).combined(with: .scale(scale: 0.96)).combined(with: .opacity)
-                .animation(NavMotionEngine.animation(for: .drawer)),
-            removal: .opacity.animation(.easeOut(duration: 0.12))
+                .animation(tabSpring),
+            removal: .offset(x: outgoingX).combined(with: .opacity).animation(tabSpring)
         )
+    }
+    private func selectTab(_ tab: AppTab) {
+        guard tab != model.tab else { return }
+        model.tabForward = tabOrder(tab) > tabOrder(model.tab)
+        withAnimation(tabSpring) { model.tab = tab }
     }
 
     var body: some View {
         ZStack {
             VelaMapView(model: model, settings: settings, dark: dark)
                 .ignoresSafeArea()
-            // The pages are drawn again when the Black theme comes on or goes off (the map is left alone).
+            // Keep BrowseOverlay mounted so MapKit and search state survive tab changes.
+            BrowseOverlay(model: model)
+                .opacity(model.tab == .map && model.nav == nil && model.directions == nil ? 1 : 0)
+                .offset(x: reduceMotion || model.tab == .map ? 0 : -screen.width * 0.25)
+                .scaleEffect(reduceMotion || model.tab == .map ? 1 : 0.96)
+                .allowsHitTesting(model.tab == .map && model.nav == nil && model.directions == nil)
+                .animation(reduceMotion ? .easeInOut(duration: 0.15) : tabSpring, value: model.tab)
+                .zIndex(model.tab == .map ? 2 : 0)
+                .id(settings.theme == .black)
+
+            // Foreground route and non-map pages sit above the persistent map page.
             Group {
                 if let nav = model.nav {
                     NavigationOverlay(model: model, nav: nav)
                 } else if model.directions != nil {
                     DirectionsOverlay(model: model).inSidePanel(panel)
-                } else {
-                    switch model.tab {
-                    case .map:
-                        BrowseOverlay(model: model)
-                            .id(model.tab).transition(tabTransition).zIndex(model.tab == .map ? 2 : 1)
-                    case .saved:
-                        SavedPage(model: model).sidePage(panel)
-                            .id(model.tab).transition(tabTransition).zIndex(model.tab == .saved ? 2 : 1)
-                    case .settings:
-                        SettingsPage(model: model).sidePage(panel)
-                            .id(model.tab).transition(tabTransition).zIndex(model.tab == .settings ? 2 : 1)
-                    }
+                } else if model.tab == .saved {
+                    SavedPage(model: model).sidePage(panel)
+                        .transition(tabTransition).zIndex(3)
+                } else if model.tab == .settings {
+                    SettingsPage(model: model).sidePage(panel)
+                        .transition(tabTransition).zIndex(3)
                 }
             }
             .id(settings.theme == .black)
@@ -172,6 +182,15 @@ struct ContentView: View {
                 }
                 .inSidePanel(panel)
             }
+            if model.nav == nil && model.directions == nil {
+                GeometryReader { geo in
+                    KiteDock(model: model, bottomInset: geo.safeAreaInsets.bottom, pane: dockMotion)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                        .ignoresSafeArea(edges: .bottom)
+                        .offset(y: geo.safeAreaInsets.bottom)
+                }
+                .zIndex(100)
+            }
         }
         .overlay(alignment: .bottom) {
             if DemoScript.step == "wazemap" || DemoScript.step == "wazeuk" || DemoScript.step == "wazesizes" {
@@ -195,11 +214,9 @@ struct ContentView: View {
             }
         }
         .environment(\.sidePanel, panel)
-        .onAppear { model.sideInset = panel; previousTab = model.tab }
+        .onAppear { model.sideInset = panel }
         .onChange(of: panel) { model.sideInset = $0 }
         .onChange(of: model.tab) { tab in
-            tabForward = tabOrder(tab) >= tabOrder(previousTab)
-            previousTab = tab
             if tab != .map {
                 model.wazeInfo = nil
                 model.roadInfo = nil
@@ -215,13 +232,7 @@ struct ContentView: View {
         }
         .animation(KiteMotion.easeOut, value: model.wazeInfo?.id)
         .animation(KiteMotion.easeOut, value: model.roadInfo?.id)
-        .animation(KiteMotion.easeOut, value: model.tab)
         .kiteType()
-        .transaction { transaction in
-            if let animation = transaction.animation {
-                transaction.animation = animation.speed(1 / KiteMotion.durationScale)
-            }
-        }
         .buttonStyle(PressableButtonStyle())
         .toggleStyle(HapticToggleStyle())
         .preferredColorScheme(settings.colorScheme)
@@ -257,12 +268,12 @@ struct ContentView: View {
             // Older ways in (a shortcut, the demo) open the Settings page of the dock.
             guard on else { return }
             model.showSettings = false
-            model.tab = .settings
+            selectTab(.settings)
         }
         .onChange(of: model.showSaved) { on in
             guard on else { return }
             model.showSaved = false
-            model.tab = .saved
+            selectTab(.saved)
         }
         .sheet(isPresented: $model.showLayers) {
             LayersSheet(settings: settings).kiteType()
@@ -523,9 +534,6 @@ struct BrowseOverlay: View {
                                           trailingInset: hasSheet ? 72 : 0, transitionNamespace: searchMotion)
                                     .offset(y: hasSheet ? -(geo.size.height - 50) : 0)
                                     .animation(reduceMotion ? nil : NavMotionEngine.animation(for: .drawer), value: hasSheet)
-                                if idle && keyboard == 0 {
-                                    KiteDock(model: model, bottomInset: geo.safeAreaInsets.bottom)
-                                }
                             }
                             .padding(.bottom, searchFocused || voice.listening ? 8 : 0)
                         }

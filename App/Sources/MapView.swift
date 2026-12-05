@@ -359,7 +359,11 @@ struct VelaMapView: UIViewRepresentable {
         if c.dark != dark {
             c.dark = dark
             c.repaint(map)
+            c.lastUpdateKey = nil
         }
+        let updateKey = c.updateKey(for: map)
+        guard c.lastUpdateKey != updateKey else { return }
+        c.lastUpdateKey = updateKey
         c.render(map)
         c.loadRouteCameras(map)
         c.loadCameras(map)
@@ -388,6 +392,7 @@ struct VelaMapView: UIViewRepresentable {
         private var lastUserClosureKey = ""
         private var lastFuelKey = ""
         private var lastConfigKey = ""
+        fileprivate var lastUpdateKey: Int?
 
         /** Which zoom-gated layers were showing, so zooming across a limit redraws them. */
         private var gates = [false, false, false, false]
@@ -449,6 +454,26 @@ struct VelaMapView: UIViewRepresentable {
         private var railBox: (s: Double, w: Double, n: Double, e: Double, z: Int)?
 
         init(model: AppModel) { self.model = model }
+
+        func updateKey(for map: MKMapView) -> Int {
+            var hasher = Hasher()
+            hasher.combine(model.tab)
+            hasher.combine(map.zoomLevel)
+            hasher.combine(model.selected?.id)
+            hasher.combine(model.results.map(\.id))
+            hasher.combine(model.nav?.route.id)
+            hasher.combine(model.directions != nil)
+            let settings = model.settings
+            hasher.combine(settings.satellite)
+            hasher.combine(settings.traffic)
+            hasher.combine(settings.terrain)
+            hasher.combine(settings.radarOn)
+            hasher.combine(settings.transitLines)
+            hasher.combine(settings.speedCameras)
+            hasher.combine(settings.plateCameras)
+            hasher.combine(settings.fuelOn)
+            return hasher.finalize()
+        }
 
         // MARK: Look
 

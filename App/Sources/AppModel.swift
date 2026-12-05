@@ -123,6 +123,8 @@ final class AppModel: ObservableObject {
     @Published var showLayers = false
     /** Which page of the dock is open. */
     @Published var tab: AppTab = .map
+    /// Set before changing tabs so both pages animate in the same direction.
+    var tabForward = true
     /** Live Waze reports in view, for the "Live from Waze" chip; nil until Waze answers. */
     @Published var wazeLiveCount: Int?
     /** The police risk around you (0 to 100), for the chip on the map. */

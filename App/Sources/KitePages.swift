@@ -10,9 +10,9 @@ import UIKit
 struct KiteDock: View {
     @ObservedObject var model: AppModel
     let bottomInset: CGFloat
+    let pane: Namespace.ID
     @Environment(\.colorScheme) private var scheme
-    /** Ties the sliding pane to the item that owns it now, so it travels between them. */
-    @Namespace private var pane
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let height: CGFloat = 58
     /** How far the dock sits above the screen's bottom edge. */
@@ -78,7 +78,8 @@ struct KiteDock: View {
         guard tab != model.tab else { return }
         Haptics.select()
         if model.tab == .settings { model.reloadRoutes() }
-        withAnimation(KiteMotion.current) { model.tab = tab }
+        let animation: Animation = reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.42, dampingFraction: 0.86)
+        withAnimation(animation) { model.tab = tab }
     }
 
     /** The item sinks a little under the finger before the pane travels. */
@@ -174,9 +175,6 @@ struct SavedPage: View {
                     .padding(.top, 12)
                     .padding(.bottom, KiteDock.height + 40)
                 }
-                KiteDock(model: model, bottomInset: geo.safeAreaInsets.bottom)
-                    .ignoresSafeArea(edges: .bottom)
-                    .offset(y: geo.safeAreaInsets.bottom)
             }
         }
         .alert("Rename", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
@@ -295,9 +293,6 @@ struct SettingsPage: View {
                              rideAgain: { model.rideAgain($0, reverse: $1) },
                              onChange: { model.reloadRoutes() })
                     .safeAreaInset(edge: .bottom) { Color.clear.frame(height: KiteDock.height + KiteDock.bottomGap(geo.safeAreaInsets.bottom) + 24) }
-                KiteDock(model: model, bottomInset: geo.safeAreaInsets.bottom)
-                    .ignoresSafeArea(edges: .bottom)
-                    .offset(y: geo.safeAreaInsets.bottom)
             }
         }
     }
