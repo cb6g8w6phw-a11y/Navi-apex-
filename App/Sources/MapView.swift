@@ -361,6 +361,7 @@ struct VelaMapView: UIViewRepresentable {
             c.repaint(map)
         }
         c.render(map)
+        c.loadRouteCameras(map)
         c.loadCameras(map)
         c.loadWaze(map)
         c.loadRoadEvents(map)
@@ -431,6 +432,9 @@ struct VelaMapView: UIViewRepresentable {
 
         /** Cameras fetched so far, and the 0.1° cells already asked for (cameras don't move). */
         private var cameras: [Int64: RoadCamera] = [:]
+        private var routePreviewCameras: [Int64: RoadCamera] = [:]
+        private var routeCameraRequestKey = ""
+        private var routeCameraFetch: Task<Void, Never>?
         private var cameraCells: Set<String> = []
         private var cameraFetch: Task<Void, Never>?
         private var railFetch: Task<Void, Never>?
@@ -521,7 +525,7 @@ struct VelaMapView: UIViewRepresentable {
             }
 
             let z = map.zoomLevel
-            gates = [z >= 11, z >= 14, z >= 10, z >= 9]
+            gates = [z >= 7, z >= 14, z >= 10, z >= 9]
             renderResults(map)
             renderRoutes(map)
             renderCameras(map)
@@ -652,11 +656,13 @@ struct VelaMapView: UIViewRepresentable {
         private func renderCameras(_ map: MKMapView) {
             let s = model.settings
             let line = model.nav?.route.polyline ?? model.directions?.route?.polyline ?? []
-            let key = "\(s.speedCameras)\(s.plateCameras)\(s.watchCameras)\(cameras.count)\(line.count)\(line.first?.lat ?? 0)\(gates[0])"
+            let key = "\(s.speedCameras)\(s.plateCameras)\(s.watchCameras)\(cameras.count)\(routePreviewCameras.count)\(line.count)\(line.first?.lat ?? 0)\(gates[0])"
             guard key != lastCameraKey else { return }
             lastCameraKey = key
             guard gates[0] else { replaceAnnotations(&cameraAnns, [], map); return }
-            let shown = cameras.values.filter { c in
+            var all = cameras
+            for camera in routePreviewCameras.values { all[camera.id] = camera }
+            let shown = all.values.filter { c in
                 switch c.kind {
                 case .speed: return s.speedCameras
                 case .plate: return s.plateCameras
@@ -952,11 +958,11 @@ struct VelaMapView: UIViewRepresentable {
                     // A continuous, full-geometry MapKit line is independent of the animated ribbon.
                     // The dark casing keeps it readable on both the dark basemap and bright roads.
                     if let casing = makeLine(active.polyline,
-                                             LineStyle(color: UIColor.black, width: 8, alpha: 0.42, relative: 0.82)) {
+                                             LineStyle(color: UIColor.black, width: 12, alpha: 0.58, relative: 0.9)) {
                         lockedLines.append(casing)
                     }
                     if let base = makeLine(active.polyline,
-                                           LineStyle(color: UIColor(hex: 0x45DDF2), width: 5.5, alpha: 0.94, relative: 0.62)) {
+                                           LineStyle(color: UIColor(hex: 0x45DDF2), width: 8, alpha: 1.0, relative: 0.82)) {
                         activeRouteLine = base.line
                         activeRouteStyle = base.style
                         lockedLines.append(base)
@@ -1202,6 +1208,38 @@ struct VelaMapView: UIViewRepresentable {
                 }
                 // The map may have moved on while this was loading.
                 if lines != nil, let map { self.loadRail(map) }
+            }
+        }
+
+        /** Fetch cameras along the selected preview route, not only inside the current map viewport. */
+        func loadRouteCameras(_ map: MKMapView) {
+            let settings = model.settings
+            guard let route = model.nav?.route ?? model.directions?.route,
+                  route.polyline.count >= 2 else {
+                routeCameraRequestKey = ""
+                routePreviewCameras = [:]
+                return
+            }
+            guard settings.speedCameras || settings.plateCameras else {
+                routeCameraRequestKey = "\(route.id)-off"
+                routePreviewCameras = [:]
+                renderCameras(map)
+                return
+            }
+            let key = "\(route.id)-\(settings.speedCameras)-\(settings.plateCameras)"
+            guard key != routeCameraRequestKey, routeCameraFetch == nil else { return }
+            routeCameraRequestKey = key
+            let line = route.polyline
+            let speed = settings.speedCameras, plate = settings.plateCameras
+            routeCameraFetch = Task { [weak self, weak map] in
+                let found = await Overpass.alongRoute(line, speed: speed, plate: plate, limits: false)
+                guard let self else { return }
+                self.routeCameraFetch = nil
+                guard self.routeCameraRequestKey == key else { return }
+                self.routePreviewCameras = Dictionary((found?.cameras ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+                guard let map else { return }
+                self.lastCameraKey = ""
+                self.renderCameras(map)
             }
         }
 
@@ -1484,7 +1522,7 @@ struct VelaMapView: UIViewRepresentable {
             }
             if let tiles = overlay as? MKTileOverlay {
                 let r = MKTileOverlayRenderer(tileOverlay: tiles)
-                r.alpha = tiles is DWDRadarOverlay ? 0.75 : (dark ? 0.22 : 0.32)
+                r.alpha = tiles is DWDRadarOverlay ? 0.42 : (dark ? 0.22 : 0.32)
                 return r
             }
             return MKOverlayRenderer(overlay: overlay)
