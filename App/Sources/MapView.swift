@@ -413,8 +413,6 @@ struct VelaMapView: UIViewRepresentable {
         /// made the stroke vanish and start again. Alternatives still live in `lockedLines`.
         private var lockedRouteId = ""
         private var lockedLines: [StyledLine] = []
-        private var activeRouteLine: MKPolyline?
-        private var activeRouteStyle: LineStyle?
         private var ribbon: RouteRibbon?
         private var waveLink: CADisplayLink?
         private var wavePump: WavePump?
@@ -568,10 +566,7 @@ struct VelaMapView: UIViewRepresentable {
             let activeRibbonMissing = ribbon.map { active in
                 !map.overlays.contains { ObjectIdentifier($0 as AnyObject) == ObjectIdentifier(active) }
             } ?? false
-            let activeLineMissing = activeRouteLine.map { active in
-                !map.overlays.contains { ObjectIdentifier($0 as AnyObject) == ObjectIdentifier(active) }
-            } ?? false
-            if overlaysDirty || activeRibbonMissing || activeLineMissing { syncOverlays(map) }
+            if overlaysDirty || activeRibbonMissing { syncOverlays(map) }
             ensureWave()
         }
 
@@ -601,17 +596,8 @@ struct VelaMapView: UIViewRepresentable {
                 ordered.append(item.line)
             }
             for item in routeLines {
-                // In route preview the full cyan MKPolyline sits above the custom ribbon,
-                // so a ribbon redraw can never mask or break the route line.
-                if model.nav == nil, let activeRouteLine,
-                   ObjectIdentifier(item.line) == ObjectIdentifier(activeRouteLine) { continue }
                 styles[ObjectIdentifier(item.line)] = item.style
                 ordered.append(item.line)
-            }
-            if model.nav == nil, let activeRouteLine, let activeRouteStyle {
-                // Keep a native fallback underneath the animated custom ribbon, never above it.
-                styles[ObjectIdentifier(activeRouteLine)] = activeRouteStyle
-                ordered.append(activeRouteLine)
             }
             if let ribbon { ordered.append(ribbon) }
             for item in arrowLines {
@@ -963,36 +949,17 @@ struct VelaMapView: UIViewRepresentable {
             if geomId != lockedRouteId {
                 lockedRouteId = geomId
                 lockedLines = []
-                activeRouteLine = nil
-                activeRouteStyle = nil
                 func bake(_ pts: [LatLng], _ style: LineStyle) {
                     let dense = Geo.densify(pts, step: 40)
                     if let l = makeLine(dense, style) { lockedLines.append(l) }
                 }
-                // Other routes stay put. The driven line is the ribbon, not a polyline rebuilt as you move.
+                // Each alternative is a single, restrained grey stroke.
                 let pool = alts + (main.map { [$0] } ?? [])
                 let best = pool.map(\.durationSeconds).min() ?? 0
                 func quicker(_ r: Route) -> Bool { r.durationSeconds <= best + 45 }
                 for r in alts {
                     let paint = UIColor(hex: 0x8793A1).withAlphaComponent(quicker(r) ? 0.72 : 0.42)
-                    bake(r.polyline, LineStyle(color: UIColor.black, width: 6.5, alpha: 0.22, relative: 0.78))
-                    bake(r.polyline, LineStyle(color: paint, width: 3.8, alpha: 0.9, relative: 0.48))
-                }
-                // A native full-length MKPolyline remains underneath the animated ribbon.
-                // This is a persistent fallback if the custom overlay is re-created during a view transition.
-                if trip == nil, let active = main, active.polyline.count >= 2 {
-                    // A continuous, full-geometry MapKit line is independent of the animated ribbon.
-                    // The dark casing keeps it readable on both the dark basemap and bright roads.
-                    if let casing = makeLine(active.polyline,
-                                             LineStyle(color: UIColor.black, width: 8.5, alpha: 0.52, relative: 0.86)) {
-                        lockedLines.append(casing)
-                    }
-                    if let base = makeLine(active.polyline,
-                                           LineStyle(color: UIColor(hex: 0x45DDF2), width: 4.8, alpha: 0.92, relative: 0.78)) {
-                        activeRouteLine = base.line
-                        activeRouteStyle = base.style
-                        lockedLines.append(base)
-                    }
+                    bake(r.polyline, LineStyle(color: paint, width: 3.4, alpha: 0.9, relative: 0.48))
                 }
                 if let t = trip {
                     let legs = t.legs.filter { $0.path.count >= 2 }
@@ -1019,13 +986,11 @@ struct VelaMapView: UIViewRepresentable {
             guard main != nil || trip != nil || !alts.isEmpty else {
                 if ribbon != nil || !routeLines.isEmpty || !arrowLines.isEmpty {
                     ribbon = nil
-                    activeRouteStyle = nil
                     routeLines = []
                     arrowLines = []
                     overlaysDirty = true
                 }
                 lockedLines = []
-                activeRouteLine = nil
                 lastBubbleKey = ""
                 replaceAnnotations(&bubbleAnns, [], map)
                 replaceAnnotations(&headAnns, [], map)
