@@ -131,7 +131,7 @@ struct ContentView: View {
                             Spacer()
                         }
                         .padding(.horizontal, 12)
-                        .padding(.top, 8)
+                        .padding(.top, 58)
                     } else {
                         HStack(alignment: .top) {
                             if showWeatherBall { WeatherBall { showWeather = true } }
