@@ -21,6 +21,7 @@ actor OfflineOSMRouter {
     private var adjacency: [Int64: [Edge]] = [:]
     private var nodeByID: [Int64: Node] = [:]
     private var spatialGrid: [String: [Int64]] = [:]
+    private var graphMaxSpeedMps: [Int: Double] = [:]
     private var tileGraphs: [String: Graph] = [:]
     private var tileLastUsed: [String: Date] = [:]
     private var loadingTiles = Set<String>()
@@ -157,6 +158,10 @@ actor OfflineOSMRouter {
         }
         adjacency.removeAll(keepingCapacity: true)
         for edge in edges.values { adjacency[edge.from, default: []].append(edge) }
+        graphMaxSpeedMps = Dictionary(uniqueKeysWithValues: TravelMode.allCases.map { mode in
+            let fastest = edges.values.map { ($0.maxSpeed ?? defaultSpeed($0.highway, mode: mode)) / 3.6 }.max() ?? 1
+            return (mode.rawValue, max(0.5, fastest))
+        })
         graph = nodes.isEmpty ? nil : Graph(nodes: Array(nodes.values), edges: Array(edges.values),
                                             south: south, west: west, north: north, east: east)
     }
@@ -207,7 +212,7 @@ actor OfflineOSMRouter {
             guard allowedWay(tags, mode: mode), way.refs.count >= 2 else { continue }
             let highway = tags["highway"] ?? "road"
             let name = tags["name"] ?? tags["ref"]
-            let speed = maxSpeed(tags["maxspeed"])
+            let speed = maxSpeed(tags["maxspeed"], highway: highway)
             let rawOneWay = (tags["oneway"] ?? "").lowercased()
             let oneWay = ["yes", "1", "true", "-1"].contains(rawOneWay)
             let reverseOnly = rawOneWay == "-1"
@@ -230,7 +235,11 @@ actor OfflineOSMRouter {
 
     private static func allowedWay(_ tags: [String: String], mode: TravelMode) -> Bool {
         let h = tags["highway"] ?? ""
-        if mode == .drive && ["footway", "path", "steps", "cycleway", "pedestrian"].contains(h) { return false }
+        if mode == .drive {
+            if ["footway", "path", "steps", "cycleway", "pedestrian", "track"].contains(h) { return false }
+            if ["driveway", "parking_aisle"].contains(tags["service"] ?? "") { return false }
+            if ["no", "private"].contains(tags["motor_vehicle"] ?? "") { return false }
+        }
         if ["construction", "proposed", "abandoned", "razed", "raceway"].contains(h) { return false }
         if tags["access"] == "no" || tags["access"] == "private" { return false }
         return ["motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link",
@@ -238,8 +247,10 @@ actor OfflineOSMRouter {
                 "residential", "living_street", "service", "road", "track", "cycleway",
                 "path", "footway", "pedestrian", "steps", "bridleway"].contains(h)
     }
-    private static func maxSpeed(_ raw: String?) -> Double? {
-        guard let raw, let n = raw.split(separator: " ").first.flatMap({ Double($0) }), n > 0, n < 200 else { return nil }
+    private static func maxSpeed(_ raw: String?, highway: String) -> Double? {
+        guard let raw else { return nil }
+        if raw.lowercased() == "none", highway == "motorway" { return 130 }
+        guard let n = raw.split(separator: " ").first.flatMap({ Double($0) }), n > 0, n < 200 else { return nil }
         return raw.contains("mph") ? n * 1.60934 : n
     }
     private static func distance(_ a: Node, _ b: Node) -> Double {
@@ -307,7 +318,7 @@ actor OfflineOSMRouter {
                 let next = current.cost + seconds
                 if next < (costs[edge.to] ?? .greatestFiniteMagnitude) {
                     costs[edge.to] = next; previous[edge.to] = (current.id, edge)
-                    let heuristic = Self.distance(node, target) / (mode == .drive ? 33 : mode == .bike ? 7 : 2)
+                    let heuristic = Self.distance(node, target) / max(0.5, graphMaxSpeedMps[mode.rawValue] ?? 1)
                     open.push(Item(id: edge.to, cost: next + heuristic))
                 }
             }
