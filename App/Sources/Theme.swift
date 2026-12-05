@@ -16,8 +16,12 @@ enum Vela {
     static let navBand = Color(hex: 0x1A0708)
     static let open = Color(hex: 0x16A34A)
     static let openDark = Color(hex: 0x4ADE80)
-    static let closed = Color(hex: 0x7F1D1D)
-    static let closedDark = Color(hex: 0x991B1B)
+    /// Dark red reserved for filled closed-state alerts and pills.
+    static let closedFill = Color(hex: 0x7F1D1D)
+    /// High-contrast closed-state text on both dark and light surfaces.
+    static func closedText(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(hex: 0xFF8A8D) : Color(hex: 0xB91C1C)
+    }
     static let star = Color(hex: 0xF9AB00)
     static let camera = Color(hex: 0xFF8A00)
     static let police = Color(hex: 0x2F7BFF)
@@ -216,10 +220,10 @@ enum Fmt {
 }
 
 func statusColor(_ p: Place, _ scheme: ColorScheme) -> Color {
-    if p.permanentlyClosed { return scheme == .dark ? Vela.closedDark : Vela.closed }
+    if p.permanentlyClosed { return Vela.closedText(scheme) }
     switch p.openNow {
     case true?: return scheme == .dark ? Vela.openDark : Vela.open
-    case false?: return scheme == .dark ? Vela.closedDark : Vela.closed
+    case false?: return Vela.closedText(scheme)
     default: return .secondary
     }
 }
@@ -231,11 +235,21 @@ struct StatusText: View {
 
     var body: some View {
         if place.permanentlyClosed {
-            Text("Zamknięte na stałe").foregroundColor(statusColor(place, scheme))
+            Label("Zamknięte na stałe", systemImage: "xmark.octagon.fill")
+                .foregroundColor(Vela.closedText(scheme))
         } else if let s = place.statusText {
             let parts = s.components(separatedBy: " · ")
-            (Text(parts[0]).foregroundColor(statusColor(place, scheme))
-                + Text(parts.count > 1 ? " · " + parts.dropFirst().joined(separator: " · ") : "").foregroundColor(.secondary))
+            HStack(spacing: 4) {
+                if place.openNow == false {
+                    Image(systemName: "xmark.octagon.fill")
+                        .foregroundColor(Vela.closedText(scheme))
+                }
+                (Text(parts[0]).foregroundColor(statusColor(place, scheme))
+                    + Text(parts.count > 1 ? " · " + parts.dropFirst().joined(separator: " · ") : "").foregroundColor(.secondary))
+            }
+        } else if place.openNow == false {
+            Label("Zamknięte", systemImage: "xmark.octagon.fill")
+                .foregroundColor(Vela.closedText(scheme))
         }
     }
 }

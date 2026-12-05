@@ -325,6 +325,7 @@ private extension SavedView {
 /** Next departures at a stop from Transitous, refreshed every 30 seconds while it's open. */
 struct DepartureBoard: View {
     let place: Place
+    @Environment(\.colorScheme) private var scheme
     @State private var board: (stop: String, departures: [Transitous.Departure])?
     @State private var loaded = false
 
@@ -342,7 +343,7 @@ struct DepartureBoard: View {
                                 .foregroundColor(d.delayMinutes != nil ? Vela.open : .primary)
                             if let late = d.delayMinutes, late != 0 {
                                 Text(late > 0 ? "\(late) min late" : "\(-late) min early").font(.caption2)
-                                    .foregroundColor(late > 0 ? Vela.closed : Vela.open)
+                                    .foregroundColor(late > 0 ? Vela.closedText(scheme) : Vela.open)
                             }
                         }
                     }

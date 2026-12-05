@@ -624,7 +624,7 @@ struct SpeedBadge: View {
                 }
                 .padding(.top, 6).padding(.bottom, 8)
                 .frame(width: 72)
-                .background(Capsule().fill(over ? Vela.closed : Color.clear))
+                .background(Capsule().fill(over ? Vela.closedFill : Color.clear))
                 .glass(Capsule())
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(v) \(metric ? "kilometres" : "miles") an hour" + (over ? ", over the limit" : ""))
@@ -695,7 +695,7 @@ struct EndTripCard: View {
                     Text("Zakończ").font(.system(size: 15, weight: .bold))
                         .frame(maxWidth: .infinity).frame(height: 40)
                         .foregroundColor(.white)
-                        .background(Capsule().fill(Vela.closed))
+                        .background(Capsule().fill(Vela.closedFill))
                 }
             }
             .buttonStyle(.plain)
@@ -722,7 +722,7 @@ struct TripBar: View {
             Button(action: onEnd) {
                 Image(systemName: "xmark")
                     .font(.system(size: 16, weight: .heavy))
-                    .foregroundColor(scheme == .dark ? Color(hex: 0xFCA5A5) : Vela.closed)
+                    .foregroundColor(scheme == .dark ? Vela.closedText(scheme))
                     .frame(width: 44, height: 44)
                     .background(Circle().fill(scheme == .dark ? Color(hex: 0x3B1820) : Color(hex: 0xFEE2E2)))
             }
@@ -881,7 +881,7 @@ struct CameraCard: View {
         .foregroundColor(.white)
         .padding(.horizontal, 14).padding(.vertical, 12)
         .frame(maxWidth: 340, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(over ? Vela.closed : Color(hex: 0x1A2744).opacity(0.92)))
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(over ? Vela.closedFill : Color(hex: 0x1A2744).opacity(0.92)))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color.white.opacity(pulse ? 0.7 : 0.12), lineWidth: 1))
         .scaleEffect(pulse ? 1.04 : 1)
         .animation(KiteMotion.easeOut, value: over)
@@ -1566,7 +1566,7 @@ struct AverageCheckCard: View {
         }
         .foregroundColor(over ? .white : .primary)
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 18).fill(over ? Vela.closed : Vela.sheet(scheme))
+        .background(RoundedRectangle(cornerRadius: 18).fill(over ? Vela.closedFill : Vela.sheet(scheme))
             .shadow(color: .black.opacity(0.25), radius: 4, y: 2))
         .accessibilityElement(children: .combine)
     }
