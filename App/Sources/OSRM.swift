@@ -487,6 +487,11 @@ public enum Directions {
                               avoidHighways: Bool = false, avoidTolls: Bool = false,
                               useGoogle: Bool = true, via: [LatLng] = [], heading: Double? = nil,
                               alternatives: Bool = false) async -> Result {
+        // Use the locally cached OSM road graph first. Its first use downloads a small corridor;
+        // route searches in that area then run entirely on the iPhone.
+        if let local = await OfflineOSMRouter.shared.route(from: a, to: b, mode: mode) {
+            return Result(routes: [local])
+        }
         // On foot and by bike the line has to stay on paths, not on a car road Google prefers.
         if (mode == .bike || mode == .walk), heading == nil {
             let trails = await TrailRouter.routes(from: a, to: b, mode: mode, via: via)

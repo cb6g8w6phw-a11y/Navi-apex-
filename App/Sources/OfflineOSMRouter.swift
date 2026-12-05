@@ -1,0 +1,286 @@
+import Foundation
+
+/// Local OpenStreetMap graph router. A small road-network corridor is downloaded once,
+/// stored on-device, then route searches run locally without a routing service.
+actor OfflineOSMRouter {
+    static let shared = OfflineOSMRouter()
+
+    fileprivate struct Node: Codable, Hashable { var id: Int64; var lat: Double; var lon: Double }
+    fileprivate struct WayDraft { var id: Int64; var refs: [Int64] = []; var tags: [String: String] = [:] }
+    private struct Edge: Codable {
+        var from: Int64; var to: Int64; var meters: Double; var name: String?
+        var highway: String; var maxSpeed: Double?; var oneWay: Bool; var reverseOnly: Bool; var reversed: Bool
+        var bicycleBothWays: Bool
+    }
+    private struct Graph: Codable {
+        var nodes: [Node]; var edges: [Edge]
+        var south: Double; var west: Double; var north: Double; var east: Double
+    }
+    private var graph: Graph?
+    private var adjacency: [Int64: [Edge]] = [:]
+    private var nodeByID: [Int64: Node] = [:]
+    private var loading = false
+    private let session: URLSession = {
+        let c = URLSessionConfiguration.ephemeral
+        c.timeoutIntervalForRequest = 24
+        c.timeoutIntervalForResource = 35
+        c.httpAdditionalHeaders = ["User-Agent": "Navapp-iOS/0.9 offline-router"]
+        return URLSession(configuration: c)
+    }()
+
+    func route(from start: LatLng, to end: LatLng, mode: TravelMode) async -> Route? {
+        guard start.distance(to: end) < 38_000 else { return nil }
+        if !contains(start) || !contains(end) { await downloadCorridor(from: start, to: end) }
+        guard contains(start), contains(end), !nodeByID.isEmpty else { return nil }
+        return makeRoute(from: start, to: end, mode: mode)
+    }
+
+    private func contains(_ p: LatLng) -> Bool {
+        guard let g = graph else { return false }
+        return p.lat >= g.south && p.lat <= g.north && p.lng >= g.west && p.lng <= g.east
+    }
+
+    private func downloadCorridor(from a: LatLng, to b: LatLng) async {
+        guard !loading else { return }
+        let south = min(a.lat, b.lat) - 0.035
+        let north = max(a.lat, b.lat) + 0.035
+        let midLat = (a.lat + b.lat) / 2
+        let padLon = 0.045 / max(0.35, cos(midLat * .pi / 180))
+        let west = min(a.lng, b.lng) - padLon
+        let east = max(a.lng, b.lng) + padLon
+        guard north - south <= 0.32, east - west <= 0.42 else { return }
+        let key = "osm-\(Int(south * 1000))_\(Int(west * 1000))_\(Int(north * 1000))_\(Int(east * 1000))"
+        if let cached = readCache(key), cached.nodes.count > 20 { install(cached); return }
+        loading = true
+        defer { loading = false }
+        let box = String(format: "%.5f,%.5f,%.5f,%.5f", south, west, north, east)
+        let query = "[out:xml][timeout:25];(way[\"highway\"](\(box)););(._;>;);out body;"
+        guard let encoded = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
+              let url = URL(string: "https://overpass-api.de/api/interpreter?data=\(encoded)") else { return }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 30
+        guard let (data, response) = try? await session.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let parsed = Self.parse(data, bounds: (south, west, north, east)),
+              parsed.nodes.count > 20, parsed.edges.count > 20 else { return }
+        writeCache(parsed, key: key)
+        install(parsed)
+    }
+
+    private func install(_ value: Graph) {
+        graph = value
+        nodeByID = Dictionary(value.nodes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        adjacency.removeAll(keepingCapacity: true)
+        for edge in value.edges { adjacency[edge.from, default: []].append(edge) }
+    }
+
+    private func cacheURL(_ key: String) -> URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            .map { $0.appendingPathComponent("OfflineMaps", isDirectory: true).appendingPathComponent(key + ".plist") }
+    }
+    private func readCache(_ key: String) -> Graph? {
+        guard let url = cacheURL(key), let data = try? Data(contentsOf: url) else { return nil }
+        return try? PropertyListDecoder().decode(Graph.self, from: data)
+    }
+    private func writeCache(_ value: Graph, key: String) {
+        guard let url = cacheURL(key) else { return }
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try PropertyListEncoder().encode(value).write(to: url, options: .atomic)
+        } catch { }
+    }
+
+    private static func parse(_ data: Data, bounds: (Double, Double, Double, Double)) -> Graph? {
+        let reader = OSMXMLReader(data: data)
+        guard reader.read() else { return nil }
+        let nodes = reader.nodes.values.filter {
+            $0.lat >= bounds.0 - 0.01 && $0.lat <= bounds.2 + 0.01 &&
+            $0.lon >= bounds.1 - 0.01 && $0.lon <= bounds.3 + 0.01
+        }
+        let nodeMap = Dictionary(nodes.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        var edges: [Edge] = []
+        for way in reader.ways {
+            let tags = way.tags
+            guard allowedWay(tags), way.refs.count >= 2 else { continue }
+            let highway = tags["highway"] ?? "road"
+            let name = tags["name"] ?? tags["ref"]
+            let speed = maxSpeed(tags["maxspeed"])
+            let rawOneWay = (tags["oneway"] ?? "").lowercased()
+            let oneWay = ["yes", "1", "true", "-1"].contains(rawOneWay)
+            let reverseOnly = rawOneWay == "-1"
+            let bicycleBothWays = tags["oneway:bicycle"] == "no" || tags["cycleway"] == "opposite" ||
+                tags["cycleway:left"] == "opposite" || tags["cycleway:right"] == "opposite"
+            for i in 0..<(way.refs.count - 1) {
+                let x = way.refs[i], y = way.refs[i + 1]
+                guard let n1 = nodeMap[x], let n2 = nodeMap[y] else { continue }
+                let length = distance(n1, n2)
+                guard length > 0.8, length < 2_500 else { continue }
+                edges.append(Edge(from: x, to: y, meters: length, name: name, highway: highway, maxSpeed: speed,
+                                  oneWay: oneWay, reverseOnly: reverseOnly, reversed: false, bicycleBothWays: bicycleBothWays))
+                edges.append(Edge(from: y, to: x, meters: length, name: name, highway: highway, maxSpeed: speed,
+                                  oneWay: oneWay, reverseOnly: reverseOnly, reversed: true, bicycleBothWays: bicycleBothWays))
+            }
+        }
+        return Graph(nodes: nodes, edges: edges, south: bounds.0, west: bounds.1, north: bounds.2, east: bounds.3)
+    }
+
+    private static func allowedWay(_ tags: [String: String]) -> Bool {
+        let h = tags["highway"] ?? ""
+        if ["construction", "proposed", "abandoned", "razed", "raceway"].contains(h) { return false }
+        if tags["access"] == "no" || tags["access"] == "private" { return false }
+        return ["motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link",
+                "secondary", "secondary_link", "tertiary", "tertiary_link", "unclassified",
+                "residential", "living_street", "service", "road", "track", "cycleway",
+                "path", "footway", "pedestrian", "steps", "bridleway"].contains(h)
+    }
+    private static func maxSpeed(_ raw: String?) -> Double? {
+        guard let raw, let n = raw.split(separator: " ").first.flatMap({ Double($0) }), n > 0, n < 200 else { return nil }
+        return raw.contains("mph") ? n * 1.60934 : n
+    }
+    private static func distance(_ a: Node, _ b: Node) -> Double {
+        let lat = (a.lat + b.lat) * .pi / 360
+        return hypot((b.lon - a.lon) * 111_320 * cos(lat), (b.lat - a.lat) * 110_540)
+    }
+    private func nearest(_ p: LatLng) -> Node? {
+        let origin = Node(id: 0, lat: p.lat, lon: p.lng)
+        return nodeByID.values.min { Self.distance(origin, $0) < Self.distance(origin, $1) }
+            .flatMap { Self.distance(origin, $0) < 180 ? $0 : nil }
+    }
+
+    private struct Item { var id: Int64; var cost: Double }
+    private struct Heap {
+        var values: [Item] = []
+        mutating func push(_ x: Item) {
+            values.append(x); var i = values.count - 1
+            while i > 0 { let p = (i - 1) / 2; if values[p].cost <= values[i].cost { break }; values.swapAt(p, i); i = p }
+        }
+        mutating func pop() -> Item? {
+            guard !values.isEmpty else { return nil }
+            if values.count == 1 { return values.removeLast() }
+            let first = values[0]; values[0] = values.removeLast(); var i = 0
+            while true {
+                let l = i * 2 + 1, r = l + 1
+                guard l < values.count else { break }
+                let c = r < values.count && values[r].cost < values[l].cost ? r : l
+                if values[i].cost <= values[c].cost { break }; values.swapAt(i, c); i = c
+            }
+            return first
+        }
+    }
+
+    private func makeRoute(from start: LatLng, to end: LatLng, mode: TravelMode) -> Route? {
+        guard let source = nearest(start), let target = nearest(end) else { return nil }
+        var open = Heap(); open.push(Item(id: source.id, cost: 0))
+        var costs: [Int64: Double] = [source.id: 0]
+        var previous: [Int64: (Int64, Edge)] = [:]
+        var visited = Set<Int64>()
+        while let current = open.pop() {
+            if current.id == target.id { break }
+            if !visited.insert(current.id).inserted { continue }
+            for edge in adjacency[current.id] ?? [] {
+                guard let node = nodeByID[edge.to], permitted(edge, mode: mode) else { continue }
+                let speed = edge.maxSpeed ?? defaultSpeed(edge.highway, mode: mode)
+                var seconds = edge.meters / max(1, speed / 3.6)
+                if mode == .bike && ["primary", "secondary", "trunk"].contains(edge.highway) { seconds *= 1.45 }
+                if mode == .walk && edge.highway == "steps" { seconds *= 1.25 }
+                let next = current.cost + seconds
+                if next < (costs[edge.to] ?? .greatestFiniteMagnitude) {
+                    costs[edge.to] = next; previous[edge.to] = (current.id, edge)
+                    let heuristic = Self.distance(node, target) / (mode == .drive ? 33 : mode == .bike ? 7 : 2)
+                    open.push(Item(id: edge.to, cost: next + heuristic))
+                }
+            }
+        }
+        guard let duration = costs[target.id] else { return nil }
+        var chain = [target], used: [Edge] = [], cursor = target.id
+        while cursor != source.id {
+            guard let step = previous[cursor], let node = nodeByID[step.0] else { return nil }
+            used.append(step.1); chain.append(node); cursor = step.0
+            if chain.count > 100_000 { return nil }
+        }
+        chain.reverse(); used.reverse()
+        guard chain.count >= 2 else { return nil }
+        let rawLine = [start] + chain.map { LatLng($0.lat, $0.lon) } + [end]
+        var line: [LatLng] = []
+        for point in rawLine where line.last.map({ $0.distance(to: point) > 1 }) ?? true { line.append(point) }
+        guard line.count >= 2 else { return nil }
+        let cumulative = Geo.cumulative(line), total = cumulative.last ?? 0
+        var steps = [Maneuver(type: .depart, instruction: "Rozpocznij trasę", location: line[0], alongMeters: 0, distanceMeters: 0)]
+        if chain.count > 2 {
+            for i in 1..<(chain.count - 1) {
+                let a = LatLng(chain[i - 1].lat, chain[i - 1].lon)
+                let b = LatLng(chain[i].lat, chain[i].lon)
+                let c = LatLng(chain[i + 1].lat, chain[i + 1].lon)
+                let delta = (Geo.bearing(b, c) - Geo.bearing(a, b) + 540).truncatingRemainder(dividingBy: 360) - 180
+                if abs(delta) < 38 { continue }
+                let type: ManeuverType = delta > 0 ? .turnRight : .turnLeft
+                let along = Geo.project(b, on: line, cumulative: cumulative).along
+                let name = used.indices.contains(i) ? used[i].name : nil
+                let phrase = type == .turnRight ? "Skręć w prawo" : "Skręć w lewo"
+                steps.append(Maneuver(type: type, instruction: phrase + (name.map { " na \($0)" } ?? ""),
+                                      location: b, alongMeters: along, distanceMeters: 0, road: name))
+            }
+        }
+        steps.append(Maneuver(type: .arrive, instruction: "Jesteś na miejscu", location: line[line.count - 1],
+                              alongMeters: total, distanceMeters: 0))
+        steps.sort { $0.alongMeters < $1.alongMeters }
+        for i in 0..<(steps.count - 1) { steps[i].distanceMeters = max(0, steps[i + 1].alongMeters - steps[i].alongMeters) }
+        return Route(mode: mode, polyline: line, distanceMeters: total, typicalSeconds: duration,
+                     trafficSeconds: nil, summary: used.compactMap(\.name).first, maneuvers: steps, source: "offline-osm")
+    }
+
+    private func permitted(_ e: Edge, mode: TravelMode) -> Bool {
+        if mode == .drive && ["cycleway", "footway", "pedestrian", "steps", "path", "bridleway"].contains(e.highway) { return false }
+        if mode == .bike && ["motorway", "motorway_link", "steps"].contains(e.highway) { return false }
+        if mode == .walk && ["motorway", "motorway_link"].contains(e.highway) { return false }
+        if e.oneWay && !(mode == .walk) && !(mode == .bike && e.bicycleBothWays) {
+            if e.reverseOnly != e.reversed { return false }
+        }
+        return true
+    }
+    private func defaultSpeed(_ h: String, mode: TravelMode) -> Double {
+        switch mode {
+        case .drive:
+            switch h { case "motorway": return 100; case "trunk": return 80; case "primary": return 65
+            case "secondary": return 55; case "tertiary": return 45; case "living_street": return 10
+            case "service": return 20; default: return 35 }
+        case .bike: return ["cycleway", "path"].contains(h) ? 17 : 15
+        case .walk: return 4.5
+        }
+    }
+}
+
+private final class OSMXMLReader: NSObject, XMLParserDelegate {
+    private(set) var nodes: [Int64: OfflineOSMRouter.Node] = [:]
+    private(set) var ways: [OfflineOSMRouter.WayDraft] = []
+    private var currentWay: OfflineOSMRouter.WayDraft?
+    private var currentNode: OfflineOSMRouter.Node?
+    private let data: Data
+    init(data: Data) { self.data = data; super.init() }
+    func read() -> Bool {
+        let parser = XMLParser(data: data); parser.delegate = self
+        parser.shouldResolveExternalEntities = false
+        return parser.parse()
+    }
+    func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?,
+                qualifiedName qName: String?, attributes attributeDict: [String: String] = [:]) {
+        switch elementName {
+        case "node":
+            if let id = Int64(attributeDict["id"] ?? ""), let lat = Double(attributeDict["lat"] ?? ""),
+               let lon = Double(attributeDict["lon"] ?? "") {
+                currentNode = OfflineOSMRouter.Node(id: id, lat: lat, lon: lon)
+            }
+        case "way":
+            if let id = Int64(attributeDict["id"] ?? "") { currentWay = OfflineOSMRouter.WayDraft(id: id) }
+        case "nd":
+            if let ref = Int64(attributeDict["ref"] ?? "") { currentWay?.refs.append(ref) }
+        case "tag":
+            if let key = attributeDict["k"], let value = attributeDict["v"] { currentWay?.tags[key] = value }
+        default: break
+        }
+    }
+    func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
+        if elementName == "node", let node = currentNode { nodes[node.id] = node; currentNode = nil }
+        if elementName == "way", let way = currentWay { ways.append(way); currentWay = nil }
+    }
+}
