@@ -77,20 +77,16 @@ final class RouteRibbonRenderer: MKOverlayRenderer {
         let total = ribbon.total
         guard total > 1 else { return }
 
-        // Slim cyan route with a dark casing; the driven section fades to slate grey.
+        // One slim route stroke only: no casing, backing band or wide glow.
         let routeCyan = UIColor(hex: 0x45DDF2)
         let progress = ribbon.live ? min(max(ribbon.traveled, 0), total) : 0
-        stroke(ribbon, 0, total, UIColor(hex: 0x062B3A), 8.0, 0.88, zoomScale, context)
         if ribbon.live && progress > 1 {
-            stroke(ribbon, 0, progress, UIColor(hex: 0x64748B), 4.0, 0.86, zoomScale, context)
+            stroke(ribbon, 0, progress, UIColor(hex: 0x64748B), 3.4, 0.92, zoomScale, context)
         }
         let remainingStart = ribbon.live ? progress : 0
         let remaining = max(0, total - remainingStart)
         if remaining > 1 {
-            context.saveGState()
-            context.setShadow(offset: .zero, blur: 3.0 / zoomScale, color: routeCyan.withAlphaComponent(0.32).cgColor)
-            stroke(ribbon, remainingStart, total, routeCyan, 5.0, 1.0, zoomScale, context)
-            context.restoreGState()
+            stroke(ribbon, remainingStart, total, routeCyan, 3.4, 1.0, zoomScale, context)
         }
 
         // Traffic colours remain local to the affected road sections.
@@ -100,7 +96,7 @@ final class RouteRibbonRenderer: MKOverlayRenderer {
             let end = min(total, start + step)
             let middle = (start + end) * 0.5
             let color = trafficColor(at: middle, spans: ribbon.spans, base: routeCyan)
-            stroke(ribbon, max(remainingStart, start - 3), min(total, end + 3), color, 4.3, 1, zoomScale, context)
+            stroke(ribbon, max(remainingStart, start - 3), min(total, end + 3), color, 3.4, 1, zoomScale, context)
             start = end
         }
 
@@ -116,7 +112,7 @@ final class RouteRibbonRenderer: MKOverlayRenderer {
                 let position = (Double(index) + 0.5) / Double(slices)
                 let glow = 1 - abs(position - 0.5) * 2
                 let color = mix(routeCyan, UIColor.white, CGFloat(0.16 + glow * 0.72))
-                stroke(ribbon, a, b, color, 3.2, 0.92, zoomScale, context)
+                stroke(ribbon, a, b, color, 2.2, 0.92, zoomScale, context)
             }
         }
 
