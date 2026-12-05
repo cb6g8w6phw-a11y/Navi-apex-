@@ -3,7 +3,7 @@ name: Kite
 options:
   bundleIdPrefix: app.vela
   deploymentTarget:
-    iOS: "16.1"
+    iOS: "18.0"
 targets:
   Kite:
     type: application
