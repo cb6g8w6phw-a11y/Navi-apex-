@@ -174,16 +174,21 @@ struct WeatherBall: View {
     var body: some View {
         if let r = weather.reading {
             Button(action: action) {
-                VStack(spacing: 0) {
+                HStack(spacing: 6) {
                     Image(systemName: WeatherNow.symbol(r))
                         .symbolRenderingMode(.multicolor)
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.system(size: 14, weight: .semibold))
                     Text("\(Int(r.temperature.rounded()))°")
                         .font(.system(size: 12, weight: .bold))
                         .monospacedDigit()
+                    Text(WeatherNow.condition(r, wind: weather.detail?.wind))
+                        .font(.system(size: 11, weight: .semibold))
+                        .lineLimit(1)
                 }
-                .frame(width: 46, height: 46)
-                .glassButton(Circle())
+                .fixedSize(horizontal: true, vertical: false)
+                .padding(.horizontal, 10)
+                .frame(height: 34)
+                .glassButton(Capsule(style: .continuous))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Weather")
