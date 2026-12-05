@@ -320,6 +320,7 @@ struct BrowseOverlay: View {
     @ObservedObject private var settings = AppSettings.shared
     @StateObject private var voice = VoiceSearch()
     @FocusState private var searchFocused: Bool
+    @Namespace private var searchMotion
     @Environment(\.colorScheme) private var scheme
     @Environment(\.sidePanel) private var panel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
