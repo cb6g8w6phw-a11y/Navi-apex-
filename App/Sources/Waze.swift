@@ -291,6 +291,9 @@ public enum Waze {
         var found: [String: WazeAlert] = [:]
         var answered = false
         for piece in Overpass.pieces(line, meters: 15_000) {
+            // A route card can disappear or be retried while a long route is still being checked.
+            // Stop between boxes instead of continuing stale requests in the background.
+            if Task.isCancelled { return answered ? Array(found.values) : nil }
             let pad = 0.004
             let s = piece.map(\.lat).min()! - pad, n = piece.map(\.lat).max()! + pad
             let w = piece.map(\.lng).min()! - pad, e = piece.map(\.lng).max()! + pad
