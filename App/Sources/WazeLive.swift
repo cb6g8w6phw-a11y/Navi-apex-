@@ -149,6 +149,7 @@ public actor WazeLive {
             handshaken = s.id
         }
         for b in boxes {
+            try Task.checkCancellation()
             // Shrunk to three quarters, as the app does for its viewport.
             let cx = (b.w + b.e) / 2, cy = (b.s + b.n) / 2
             let hx = (b.e - b.w) / 2 * 0.75, hy = (b.n - b.s) / 2 * 0.75
