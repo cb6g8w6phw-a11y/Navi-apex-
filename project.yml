@@ -20,7 +20,7 @@ targets:
       properties:
         CFBundleDisplayName: Navapp
         CFBundleName: Navapp
-        CFBundleShortVersionString: "0.7.7"
+        CFBundleShortVersionString: "0.7.8"
         CFBundleVersion: "1"
         UILaunchScreen: {}
         NSSupportsLiveActivities: true
@@ -61,7 +61,7 @@ targets:
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        MARKETING_VERSION: "0.7.7"
+        MARKETING_VERSION: "0.7.8"
         CURRENT_PROJECT_VERSION: "1"
   ApexWidgets:
     type: app-extension
@@ -74,7 +74,7 @@ targets:
       properties:
         CFBundleDisplayName: Navapp
         CFBundleName: Navapp
-        CFBundleShortVersionString: "0.7.7"
+        CFBundleShortVersionString: "0.7.8"
         CFBundleVersion: "1"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
@@ -84,5 +84,5 @@ targets:
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
         SKIP_INSTALL: "YES"
-        MARKETING_VERSION: "0.7.7"
+        MARKETING_VERSION: "0.7.8"
         CURRENT_PROJECT_VERSION: "1"
