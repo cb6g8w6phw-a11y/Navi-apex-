@@ -21,7 +21,7 @@ enum SheetDetent: Equatable {
 }
 
 enum SortMode: String, CaseIterable, Identifiable {
-    case relevance = "Relevance", distance = "Distance", rating = "Rating"
+    case relevance = "Trafność", distance = "Odległość", rating = "Ocena"
     var id: String { rawValue }
 }
 
@@ -35,27 +35,27 @@ struct Category: Identifiable, Hashable {
     static var all: [Category] { Fmt.yards ? british : american }
 
     static let british = [
-        Category(label: "Restaurants", icon: "fork.knife", query: "restaurants"),
-        Category(label: "Coffee", icon: "cup.and.saucer.fill", query: "coffee"),
-        Category(label: "Petrol", icon: "fuelpump.fill", query: "petrol station"),
-        Category(label: "Supermarkets", icon: "cart.fill", query: "supermarket"),
-        Category(label: "Pubs", icon: "mug.fill", query: "pub"),
-        Category(label: "Hotels", icon: "bed.double.fill", query: "hotels"),
+        Category(label: "Restauracje", icon: "fork.knife", query: "restaurants"),
+        Category(label: "Kawa", icon: "cup.and.saucer.fill", query: "coffee"),
+        Category(label: "Stacje paliw", icon: "fuelpump.fill", query: "petrol station"),
+        Category(label: "Supermarkety", icon: "cart.fill", query: "supermarket"),
+        Category(label: "Puby", icon: "mug.fill", query: "pub"),
+        Category(label: "Hotele", icon: "bed.double.fill", query: "hotels"),
         Category(label: "Parking", icon: "parkingsign", query: "car park"),
-        Category(label: "EV charging", icon: "bolt.car.fill", query: "ev charging station"),
-        Category(label: "Chemists", icon: "cross.case.fill", query: "pharmacy"),
-        Category(label: "Cash machines", icon: "banknote.fill", query: "atm"),
+        Category(label: "Ładowanie aut elektrycznych", icon: "bolt.car.fill", query: "ev charging station"),
+        Category(label: "Apteki", icon: "cross.case.fill", query: "pharmacy"),
+        Category(label: "Bankomaty", icon: "banknote.fill", query: "atm"),
     ]
 
     static let american = [
-        Category(label: "Restaurants", icon: "fork.knife", query: "restaurants"),
-        Category(label: "Coffee", icon: "cup.and.saucer.fill", query: "coffee"),
-        Category(label: "Gas", icon: "fuelpump.fill", query: "gas stations"),
-        Category(label: "Groceries", icon: "cart.fill", query: "grocery stores"),
-        Category(label: "Hotels", icon: "bed.double.fill", query: "hotels"),
+        Category(label: "Restauracje", icon: "fork.knife", query: "restaurants"),
+        Category(label: "Kawa", icon: "cup.and.saucer.fill", query: "coffee"),
+        Category(label: "Stacje paliw", icon: "fuelpump.fill", query: "gas stations"),
+        Category(label: "Sklepy spożywcze", icon: "cart.fill", query: "grocery stores"),
+        Category(label: "Hotele", icon: "bed.double.fill", query: "hotels"),
         Category(label: "Parking", icon: "parkingsign", query: "parking"),
-        Category(label: "Pharmacies", icon: "cross.case.fill", query: "pharmacy"),
-        Category(label: "ATMs", icon: "banknote.fill", query: "atm"),
+        Category(label: "Apteki", icon: "cross.case.fill", query: "pharmacy"),
+        Category(label: "Bankomaty", icon: "banknote.fill", query: "atm"),
     ]
 }
 
@@ -241,7 +241,7 @@ final class AppModel: ObservableObject {
             resultsTitle = title ?? q
             results = r.places
             if r.places.isEmpty {
-                notice = Connectivity.explain("No results for \"\(q)\" here. Try another word, or move the map.")
+                notice = Connectivity.explain("Nie znaleziono wyników dla „\(q)”. Spróbuj innego hasła lub przesuń mapę.")
             } else if r.googleError != nil && useGoogle {
                 notice = "Google didn't answer, so these results are from OpenStreetMap."
             }
@@ -299,7 +299,7 @@ final class AppModel: ObservableObject {
         results = []
         notice = nil
         searching = true
-        query = "Opening link…"
+        query = "Otwieram link…"
         searchTask = Task {
             let target = await MapLinks.resolve(text)
             guard !Task.isCancelled else { return }
@@ -310,7 +310,7 @@ final class AppModel: ObservableObject {
                 resolve(Place(id: "link:\(point.lat),\(point.lng)", name: name, location: point, source: "osm"))
             case let .spot(point, nil)?:
                 query = ""
-                dropPin(at: point, name: "Shared location")
+                dropPin(at: point, name: "Udostępniona lokalizacja")
             case let .search(q, near)?:
                 if let near, let map {
                     map.setCenter(CLLocationCoordinate2D(latitude: near.lat, longitude: near.lng), zoomLevel: 14, animated: false)
@@ -318,7 +318,7 @@ final class AppModel: ObservableObject {
                 search(q)
             case nil:
                 query = ""
-                notice = Connectivity.explain("Couldn't find a location in that link.")
+                notice = Connectivity.explain("Nie udało się znaleźć lokalizacji w tym linku.")
             }
         }
     }
@@ -410,7 +410,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    static let locationOffText = "Location is off for Navapp. Turn it on in Settings to get directions from where you are."
+    static let locationOffText = "Lokalizacja Navapp jest wyłączona. Włącz ją w Ustawieniach, aby wyznaczyć trasę z bieżącego miejsca."
 
     // MARK: My places
 
@@ -426,7 +426,7 @@ final class AppModel: ObservableObject {
         case .car: target = settings.parking
         }
         guard let target else {
-            if kind == .car { notice = "No parking spot saved yet. Tap P on the map when you park." }
+            if kind == .car { notice = "Nie zapisano miejsca parkowania. Dotknij P na mapie, gdy zaparkujesz." }
             else { picking = kind == .home ? .home : .work }
             return
         }
@@ -442,18 +442,18 @@ final class AppModel: ObservableObject {
 
     func setHome(_ p: Place?) {
         settings.home = p.map { var h = $0; h.distanceMeters = nil; return h }
-        if p != nil { notice = "Saved as your home." }
+        if p != nil { notice = "Zapisano adres domu." }
     }
 
     func setWork(_ p: Place?) {
         settings.work = p.map { var w = $0; w.distanceMeters = nil; return w }
-        if p != nil { notice = "Saved as your work." }
+        if p != nil { notice = "Zapisano adres pracy." }
     }
 
     /** Remember where the car is: here, now, with the street name when one is found. */
     func saveParking() {
         guard let me = userLatLng else {
-            notice = location.denied ? "Location is off for Navapp. Turn it on in Settings to save where you parked." : "Still finding your location. Try again in a moment."
+            notice = location.denied ? "Lokalizacja Navapp jest wyłączona. Włącz ją w Ustawieniach, aby zapisać miejsce parkowania." : "Nadal ustalam Twoją lokalizację. Spróbuj ponownie za chwilę."
             return
         }
         var p = Place(id: "parking:\(Int(Date().timeIntervalSince1970))", name: "Zaparkowane auto", location: me, source: "osm")
@@ -669,7 +669,7 @@ final class AppModel: ObservableObject {
         guard let d = directions else { return }
         guard let me = d.origin?.location ?? userLatLng else {
             // Say so on the trip card itself, not just in passing.
-            let why = location.denied ? Self.locationOffText : "Waiting for your location…"
+            let why = location.denied ? Self.locationOffText : "Czekam na lokalizację…"
             for m in TravelMode.allCases { directions?.errors[m] = why }
             directions?.tripsError = why
             directions?.trips = []
@@ -704,7 +704,7 @@ final class AppModel: ObservableObject {
                 directions?.routes[m] = ranked
                 if m == .drive { directions?.stickerNote = stickerLine(from: from, to: to, line: r.routes.first?.polyline ?? []) }
                 if r.routes.isEmpty {
-                    directions?.errors[m] = Connectivity.explain(r.error == "No route found." ? "No route found." : "Couldn't get a route just now. Try again in a moment.")
+                    directions?.errors[m] = Connectivity.explain(r.error == "No route found." ? "Nie znaleziono trasy." : "Nie udało się teraz pobrać trasy. Spróbuj ponownie za chwilę.")
                 }
                 if m == directions?.mode {
                     frameRoute()
@@ -751,17 +751,17 @@ final class AppModel: ObservableObject {
                 let trips = try await Transitous.plan(from: from, to: to, time: time, arriveBy: arriveBy)
                 guard directions?.destination.id == destId, transitRequest == req else { return }
                 directions?.trips = trips
-                if trips.isEmpty { directions?.tripsError = "No transit trips found here." }
+                if trips.isEmpty { directions?.tripsError = "Nie znaleziono połączeń komunikacji publicznej." }
             } catch {
                 guard directions?.destination.id == destId, transitRequest == req else { return }
                 directions?.trips = []
-                directions?.tripsError = Connectivity.explain("Couldn't reach the transit planner.")
+                directions?.tripsError = Connectivity.explain("Nie udało się połączyć z planerem komunikacji publicznej.")
             }
             if directions?.transit == true { frameRoute() }
         }
     }
 
-    /// Time-of-day traffic for "I'll leave at" and "I have to be there at". The roads stay as they are.
+    /// Time-of-day traffic for "Wyjadę o" and "Muszę dotrzeć o". The roads stay as they are.
     func setDrivePlan(kind: Int, at date: Date) {
         directions?.planKind = kind
         directions?.planWhen = date
