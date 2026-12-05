@@ -285,10 +285,10 @@ enum PlaceLocalization {
             ("temporarily closed", "Tymczasowo zamknięte"),
             ("closed", "Zamknięte"),
             ("open 24 hours", "Czynne całą dobę"),
-            ("open", "Otwarte"),
             ("opens", "Otwiera się o"),
-            ("closes", "Zamyka się o"),
             ("opening", "Wkrótce otwarte"),
+            ("open", "Otwarte"),
+            ("closes", "Zamyka się o"),
             ("closing", "Wkrótce zamknięte")
         ]
         for (prefix, polish) in mappings where lower.hasPrefix(prefix) {
