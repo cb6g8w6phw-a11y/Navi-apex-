@@ -39,18 +39,31 @@ public final class RouteTracker {
      */
     public func update(_ fix: LatLng, accuracy: Double = 10, heading: Double? = nil) -> Progress {
         let line = route.polyline
-        // Look near the last match first (cheap, and avoids jumping to a parallel leg of the route),
-        // then the whole line if nothing near fits.
-        var best = nearest(fix, from: max(0, segment - 3), to: min(line.count - 2, segment + 40))
-        if best.dist > 60 {
+        // Search a much wider forward corridor: dense route geometry can contain hundreds
+        // of points in a short distance, so a fixed 40-point window can lag behind after a turn.
+        let local = nearest(fix, from: max(0, segment - 8), to: min(line.count - 2, segment + 140))
+        var best = local
+
+        // A nearby parallel street can keep the local match deceptively close even after
+        // the driver has turned away. Compare the whole route when distance or course says
+        // the local match is implausible, and prefer a similarly close segment facing the
+        // actual direction of travel.
+        let localHeadingError = heading.map { angleDifference($0, Geo.bearing(line[local.seg], line[local.seg + 1])) } ?? 0
+        if local.dist > 28 || localHeadingError > 55 {
             let all = nearest(fix, from: 0, to: line.count - 2)
-            if all.dist < best.dist - 15 { best = all }
+            let allHeadingError = heading.map { angleDifference($0, Geo.bearing(line[all.seg], line[all.seg + 1])) } ?? 0
+            if all.dist < local.dist - 8 ||
+                (all.dist < max(45, local.dist + 18) && allHeadingError + 25 < localHeadingError) {
+                best = all
+            }
         }
         segment = best.seg
         let along = cum[best.seg] + best.t * (cum[best.seg + 1] - cum[best.seg])
         let snapped = LatLng(line[best.seg].lat + (line[best.seg + 1].lat - line[best.seg].lat) * best.t,
                              line[best.seg].lng + (line[best.seg + 1].lng - line[best.seg].lng) * best.t)
-        let limit = max(40, min(accuracy, 60) + 25)
+        // Keep the corridor tight enough to notice a missed turn, while allowing normal
+        // urban GPS drift. The previous 65–85 m threshold delayed rerouting on parallel roads.
+        let limit = max(18, min(accuracy, 35) + 12)
         // Well clear of the route counts double, so a wrong turn is noticed in a couple of seconds.
         offCount = best.dist > limit * 2 ? offCount + 2 : (best.dist > limit ? offCount + 1 : 0)
         let routeBearing = Geo.bearing(line[best.seg], line[best.seg + 1])
@@ -82,6 +95,10 @@ public final class RouteTracker {
             // Only on the road to it: passing close by on a parallel street isn't arriving.
             arrived: remaining < 25 && best.dist < limit
         )
+    }
+
+    private func angleDifference(_ a: Double, _ b: Double) -> Double {
+        abs((a - b + 540).truncatingRemainder(dividingBy: 360) - 180)
     }
 
     private func nearest(_ p: LatLng, from: Int, to: Int) -> (seg: Int, t: Double, dist: Double) {
