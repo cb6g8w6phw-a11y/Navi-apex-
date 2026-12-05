@@ -1415,7 +1415,7 @@ final class Navigator: ObservableObject {
         Task {
             let r = await Directions.routes(from: from, to: to, mode: mode, avoidHighways: hw, avoidTolls: tolls,
                                             useGoogle: !AppSettings.shared.noGoogle, via: self.stops.map(\.location),
-                                            heading: heading)
+                                            heading: heading, alternatives: true)
             let routes = RouteMind.preferEasyRoutes(ClosureBoard.prefer(r.routes, mode: mode))
             guard !self.stopped, req == self.rerouteRequest else { return }
             self.rerouting = false
