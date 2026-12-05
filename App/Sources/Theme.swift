@@ -54,7 +54,11 @@ enum Vela {
 /** Kite's type: rounded, and never smaller than a size that reads from a phone holder. */
 struct KiteType: ViewModifier {
     func body(content: Content) -> some View {
-        content.fontDesign(.rounded).dynamicTypeSize(.xLarge...)
+        if #available(iOS 16.1, *) {
+            content.fontDesign(.rounded).dynamicTypeSize(.xLarge...)
+        } else {
+            content.dynamicTypeSize(.xLarge...)
+        }
     }
 }
 
