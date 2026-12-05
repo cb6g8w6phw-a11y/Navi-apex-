@@ -317,7 +317,7 @@ struct PlacePicker: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
 
-    private var title: String { kind == .home ? "Home" : "Work" }
+    private var title: String { kind == .home ? "Dom" : "Praca" }
     private var current: Place? { kind == .home ? settings.home : settings.work }
 
     var body: some View {
@@ -337,16 +337,16 @@ struct PlacePicker: View {
                         }
                         .disabled(model.userLatLng == nil || locating)
                     } footer: {
-                        Text(model.location.denied ? "Location is off for Apex, so type the address instead."
-                             : "Or type the address or postcode above.")
+                        Text(model.location.denied ? "Lokalizacja jest wyłączona. Wpisz adres ręcznie."
+                             : "Możesz też wpisać adres lub kod pocztowy.")
                     }
                     if let p = current {
-                        Section("Now set to") {
+                        Section("Obecnie ustawiono") {
                             row(p)
                             Button(role: .destructive) {
                                 if kind == .home { model.setHome(nil) } else { model.setWork(nil) }
                                 dismiss()
-                            } label: { Label("Remove \(title.lowercased())", systemImage: "trash") }
+                            } label: { Label("Usuń: \(title.lowercased())", systemImage: "trash") }
                         }
                     }
                 } else if !found.isEmpty {
@@ -354,17 +354,17 @@ struct PlacePicker: View {
                 } else if searching {
                     HStack(spacing: 10) { ProgressView(); Text("Szukam…").foregroundColor(.secondary) }
                 } else {
-                    Text(Connectivity.explain("Nothing found yet. Keep typing, or try the postcode."))
+                    Text(Connectivity.explain("Nic jeszcze nie znaleziono. Wpisz więcej szczegółów lub kod pocztowy."))
                         .foregroundColor(.secondary)
                 }
             }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Address or postcode")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Adres lub kod pocztowy")
             .onChange(of: query) { q in lookUp(q, full: false) }
             .onSubmit(of: .search) { lookUp(query, full: true) }
             .kiteList()
-            .navigationTitle("Set \(title.lowercased())")
+            .navigationTitle("Ustaw: \(title.lowercased())")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Anuluj") { dismiss() } } }
         }
     }
 
