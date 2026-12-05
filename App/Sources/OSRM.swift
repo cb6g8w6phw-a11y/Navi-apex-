@@ -490,7 +490,7 @@ public enum Directions {
         // Offline routing is used immediately only when there is no connection.
         // When online, Google / OSRM / Valhalla always get first chance.
         if !Connectivity.shared.online,
-           let local = await OfflineOSMRouter.shared.route(from: a, to: b, mode: mode) {
+           let local = await OfflineOSMRouter.shared.route(from: a, to: b, mode: mode, via: via, avoidHighways: avoidHighways, avoidTolls: avoidTolls) {
             return Result(routes: [local])
         }
         // On foot and by bike the line has to stay on paths, not on a car road Google prefers.
@@ -573,7 +573,7 @@ public enum Directions {
             err = error.localizedDescription
         }
         // Last resort: use the local OSM graph only after every online router failed.
-        if let local = await OfflineOSMRouter.shared.route(from: a, to: b, mode: mode) {
+        if let local = await OfflineOSMRouter.shared.route(from: a, to: b, mode: mode, via: via, avoidHighways: avoidHighways, avoidTolls: avoidTolls) {
             return Result(routes: [local])
         }
         return Result(routes: [], error: err ?? "Nie znaleziono trasy.")
