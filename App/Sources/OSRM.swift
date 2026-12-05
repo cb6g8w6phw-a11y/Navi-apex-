@@ -527,6 +527,11 @@ public enum Directions {
                 g = alternatives ? ahead : Array(ahead.prefix(1))
             }
             if !g.isEmpty {
+                // Start warming the route corridor as soon as the online geometry is known.
+                // This runs independently while turn-by-turn steps are being enriched below.
+                if let line = g.first?.polyline {
+                    Task { await OfflineOSMRouter.shared.prefetchAlong(route: line, mode: mode) }
+                }
                 // One at a time: the FOSSGIS server turns away bursts.
                 // Rerouting at speed, a slow open router (weak signal, a busy server) mustn't hold
                 // the new route back: after a few seconds Google's own steps are driven instead.
@@ -570,9 +575,6 @@ public enum Directions {
                     if (49.8...61).contains(a.lat), (-11...2).contains(a.lng) {
                         for j in g[i].maneuvers.indices { g[i].maneuvers[j].instruction = British.words(g[i].maneuvers[j].instruction) }
                     }
-                }
-                if let line = g.first?.polyline {
-                    Task { await OfflineOSMRouter.shared.prefetchAlong(route: line, mode: mode) }
                 }
                 return Result(routes: g)
             }
