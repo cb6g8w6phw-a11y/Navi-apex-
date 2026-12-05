@@ -608,11 +608,12 @@ struct VelaMapView: UIViewRepresentable {
                 styles[ObjectIdentifier(item.line)] = item.style
                 ordered.append(item.line)
             }
-            if let ribbon { ordered.append(ribbon) }
             if model.nav == nil, let activeRouteLine, let activeRouteStyle {
+                // Keep a native fallback underneath the animated custom ribbon, never above it.
                 styles[ObjectIdentifier(activeRouteLine)] = activeRouteStyle
                 ordered.append(activeRouteLine)
             }
+            if let ribbon { ordered.append(ribbon) }
             for item in arrowLines {
                 styles[ObjectIdentifier(item.line)] = item.style
                 ordered.append(item.line)
@@ -987,7 +988,7 @@ struct VelaMapView: UIViewRepresentable {
                         lockedLines.append(casing)
                     }
                     if let base = makeLine(active.polyline,
-                                           LineStyle(color: UIColor(hex: 0xFFD166), width: 5.2, alpha: 1.0, relative: 0.78)) {
+                                           LineStyle(color: UIColor(hex: 0x45DDF2), width: 4.8, alpha: 0.92, relative: 0.78)) {
                         activeRouteLine = base.line
                         activeRouteStyle = base.style
                         lockedLines.append(base)
@@ -1118,7 +1119,7 @@ struct VelaMapView: UIViewRepresentable {
 
         /// Walks a light band along jams. The route overlay itself stays the same object.
         private func ensureWave() {
-            let want = model.nav != nil && ribbon?.spans.isEmpty == false
+            let want = ribbon != nil && (model.nav != nil || model.directions?.route != nil)
             if want {
                 if waveLink == nil {
                     let pump = WavePump()
@@ -1509,7 +1510,7 @@ struct VelaMapView: UIViewRepresentable {
             if let line = overlay as? MKPolyline {
                 // A missing style entry must never make an active MKPolyline invisible.
                 let st = lineStyles[ObjectIdentifier(line)] ??
-                    LineStyle(color: UIColor(hex: 0xFFD166), width: 5.2, alpha: 1, relative: 0.78)
+                    LineStyle(color: UIColor(hex: 0x45DDF2), width: 4.8, alpha: 0.92, relative: 0.78)
                 if let colors = st.gradient {
                     let r = RoadGradientRenderer(polyline: line)
                     r.setColors(colors, locations: [0, 1])
