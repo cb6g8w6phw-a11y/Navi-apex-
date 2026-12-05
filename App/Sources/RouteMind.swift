@@ -304,8 +304,6 @@ enum RouteMind {
     @MainActor
     static func haptic(_ style: UIImpactFeedbackGenerator.FeedbackStyle) {
         guard MindSettings.shared.haptics else { return }
-        let generator = UIImpactFeedbackGenerator(style: style)
-        generator.prepare()
-        generator.impactOccurred()
+        Haptics.impact(style: style)
     }
 }

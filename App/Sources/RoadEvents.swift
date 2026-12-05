@@ -446,7 +446,7 @@ struct RoadAheadCard: View {
                 RoadSign(kind: e.kind, size: 36)
                     .scaleEffect(shown ? 1 : 0.2)
                     .rotationEffect(.degrees(shown ? 0 : -25))
-                    .animation(.interpolatingSpring(stiffness: 160, damping: 7).delay(0.08), value: shown)
+                    .animation(KiteMotion.bounce.delay(0.08), value: shown)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(headline)
                         .font(.system(size: 20, weight: .heavy, design: .rounded))
@@ -478,7 +478,7 @@ struct RoadAheadCard: View {
                         Capsule().fill(Color.white).frame(width: g.size.width * progress)
                     }
                 }
-                .animation(.linear(duration: 0.4), value: progress)
+                .animation(KiteMotion.easeOut, value: progress)
             if let offer {
                 let minutes = Int((abs(offer.extraSeconds) / 60).rounded())
                 let cost = offer.extraSeconds >= 60 ? "+\(minutes) min" : offer.extraSeconds <= -60 ? "−\(minutes) min" : "same time"

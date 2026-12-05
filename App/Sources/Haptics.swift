@@ -14,31 +14,59 @@ enum Haptics {
             }
         }
     }
+
+    /// The app-wide master switch and intensity are checked by every feedback path.
     static var level: Level {
-        get {
-            let settings = AppSettings.shared
-            return settings.hapticsEnabled ? settings.hapticLevel : .off
-        }
-        set { AppSettings.shared.hapticLevel = newValue }
+        let settings = AppSettings.shared
+        return settings.hapticsEnabled ? settings.hapticLevel : .off
     }
+
     static func tap() { play(.light) }
     static func light() { play(.light) }
-    static func select() {
-        guard level != .off else { return }
-        UISelectionFeedbackGenerator().selectionChanged()
-    }
     static func success() { play(.medium) }
     static func warning() { play(.medium) }
-    static func play(_ min: Level) {
-        let l = level
-        guard l != .off else { return }
-        let order: [Level] = [.off, .light, .medium, .strong]
-        guard let a = order.firstIndex(of: l), let b = order.firstIndex(of: min), a >= b else { return }
-        switch l {
+
+    /// Selection feedback remains a selection tick, with a strength-dependent impact layered
+    /// only for the two stronger settings (UIKit's selection generator has no intensity API).
+    static func select() {
+        let current = level
+        guard current != .off else { return }
+        let selection = UISelectionFeedbackGenerator()
+        selection.prepare()
+        selection.selectionChanged()
+        switch current {
+        case .off, .light: break
+        case .medium: impact(style: .light)
+        case .strong: impact(style: .medium)
+        }
+    }
+
+    /// Used by sensor/turn feedback that has a meaningful UIKit impact style of its own.
+    static func impact(style: UIImpactFeedbackGenerator.FeedbackStyle) {
+        let current = level
+        guard current != .off else { return }
+        let intensity: CGFloat
+        switch current {
         case .off: return
-        case .light: UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        case .medium: UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        case .strong: UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+        case .light: intensity = 0.35
+        case .medium: intensity = 0.65
+        case .strong: intensity = 1.0
+        }
+        let generator = UIImpactFeedbackGenerator(style: style)
+        generator.prepare()
+        generator.impactOccurred(intensity: intensity)
+    }
+
+    static func play(_ minimum: Level) {
+        let current = level
+        let order: [Level] = [.off, .light, .medium, .strong]
+        guard let actual = order.firstIndex(of: current),
+              let required = order.firstIndex(of: minimum), actual >= required else { return }
+        switch current {
+        case .off: return
+        case .light: impact(style: .light)
+        case .medium: impact(style: .medium)
+        case .strong: impact(style: .heavy)
         }
     }
 }

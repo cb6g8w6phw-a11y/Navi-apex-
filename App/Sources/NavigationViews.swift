@@ -182,7 +182,7 @@ struct NavigationOverlay: View {
                     if tripAside, !nav.arrived, !confirmEnd {
                         TripSide(nav: nav, onEnd: {
                             if nav.arrived { model.endNavigation() } else {
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { confirmEnd = true }
+                                withAnimation(KiteMotion.current) { confirmEnd = true }
                             }
                         })
                         .matchedGeometryEffect(id: "trip", in: tripMorph)
@@ -208,14 +208,14 @@ struct NavigationOverlay: View {
             // Arriving answers the question: the trip bar's Done takes over.
             if confirmEnd, !nav.arrived {
                 EndTripCard(destination: nav.destination.name,
-                            onKeep: { withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { confirmEnd = false } },
+                            onKeep: { withAnimation(KiteMotion.current) { confirmEnd = false } },
                             onEnd: { model.endNavigation() })
                     .inSidePanel(panel)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if !tripAside {
                 TripBar(nav: nav, onEnd: {
                     if nav.arrived { model.endNavigation() } else {
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { confirmEnd = true }
+                        withAnimation(KiteMotion.current) { confirmEnd = true }
                     }
                 }, onSteps: { showSteps = true })
                 .matchedGeometryEffect(id: "trip", in: tripMorph)
@@ -610,7 +610,7 @@ struct SpeedBadge: View {
                     .glass(Circle())
             }
         }
-        .animation(.easeOut(duration: 0.25), value: over)
+        .animation(KiteMotion.easeOut, value: over)
     }
 }
 
@@ -844,13 +844,13 @@ struct CameraCard: View {
         .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(over ? Vela.closed : Color(hex: 0x1A2744).opacity(0.92)))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color.white.opacity(pulse ? 0.7 : 0.12), lineWidth: 1))
         .scaleEffect(pulse ? 1.04 : 1)
-        .animation(.easeOut(duration: 0.3), value: over)
+        .animation(KiteMotion.easeOut, value: over)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .task(id: alert.startMeters) {
             // Two quick pulses when it first shows, so it catches the eye.
             for _ in 0..<2 {
-                withAnimation(.easeOut(duration: 0.25)) { pulse = true }
+                withAnimation(KiteMotion.easeOut) { pulse = true }
                 try? await Task.sleep(nanoseconds: 300_000_000)
                 withAnimation(.easeIn(duration: 0.3)) { pulse = false }
                 try? await Task.sleep(nanoseconds: 300_000_000)
@@ -1126,7 +1126,7 @@ struct RouteWazeSummary: View {
         VStack(alignment: .leading, spacing: 7) {
             Button {
                 guard reports?.isEmpty == false else { return }
-                withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() }
+                withAnimation(KiteMotion.easeInOut) { expanded.toggle() }
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: reports == nil ? "arrow.triangle.2.circlepath" : (visibleReports.isEmpty ? "checkmark.shield.fill" : "exclamationmark.triangle.fill"))
@@ -1365,7 +1365,7 @@ struct RouteWazeSummary: View {
     }
 
     private func open(_ report: RouteReport) {
-        UISelectionFeedbackGenerator().selectionChanged()
+        Haptics.select()
         model.frame([report.location], bottomFraction: 0.32, top: 150)
         if let alert = report.alert {
             model.roadInfo = nil

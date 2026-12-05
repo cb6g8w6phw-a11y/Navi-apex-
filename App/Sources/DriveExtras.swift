@@ -239,7 +239,7 @@ struct MusicPlayerOverlay: View {
     }
 
     private func shut() {
-        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { shown = false }
+        withAnimation(KiteMotion.current) { shown = false }
     }
 }
 
@@ -546,7 +546,7 @@ struct CalibrateSheet: View {
         .onChange(of: grade == .high) { high in
             if high, !cheered {
                 cheered = true
-                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                Haptics.success()
             }
         }
     }

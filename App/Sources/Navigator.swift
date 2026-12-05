@@ -739,7 +739,7 @@ final class Navigator: ObservableObject {
         let ahead = next.along - p.alongMeters
         wazeAhead = WazeAhead(alert: next.alert, meters: ahead, startMeters: max(ahead, 1))
         wazeWarned += 1
-        UINotificationFeedbackGenerator().notificationOccurred(.warning)
+        Haptics.warning()
         if s.wazeVoice {
             chime()
             // "Police reported ahead, in 400 yards."
@@ -788,7 +788,7 @@ final class Navigator: ObservableObject {
             self.aircraftNear = nearest.map { (aircraft: $0.0, meters: $0.1) }
             if let a = nearest?.0, !self.spokenAircraft.contains(a.id) {
                 self.spokenAircraft.insert(a.id)
-                UINotificationFeedbackGenerator().notificationOccurred(.warning)
+                Haptics.warning()
                 self.chime()
                 self.speak("\(a.title) w pobliżu.")
             }
@@ -1067,7 +1067,7 @@ final class Navigator: ObservableObject {
                 let length = max(next.end - next.start, next.event.lengthMeters ?? 0)
                 roadAhead = RoadAhead(event: next.event, meters: meters, startMeters: max(meters, 1), length: length,
                                       left: here >= next.start ? max(next.end - here, 0) : nil)
-                UINotificationFeedbackGenerator().notificationOccurred(.warning)
+                Haptics.warning()
                 chime()
                 var words = "\(roadWords(next.event)) przed tobą"
                 if meters > 80 { words += ", za \(Fmt.spokenDistance(meters))" }

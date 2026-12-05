@@ -408,6 +408,7 @@ struct VelaMapView: UIViewRepresentable {
         private var lockedRouteId = ""
         private var lockedLines: [StyledLine] = []
         private var activeRouteLine: MKPolyline?
+        private var activeRouteStyle: LineStyle?
         private var ribbon: RouteRibbon?
         private var waveLink: CADisplayLink?
         private var wavePump: WavePump?
@@ -571,10 +572,18 @@ struct VelaMapView: UIViewRepresentable {
                 ordered.append(item.line)
             }
             for item in routeLines {
+                // In route preview the full cyan MKPolyline sits above the custom ribbon,
+                // so a ribbon redraw can never mask or break the route line.
+                if model.nav == nil, let activeRouteLine,
+                   ObjectIdentifier(item.line) == ObjectIdentifier(activeRouteLine) { continue }
                 styles[ObjectIdentifier(item.line)] = item.style
                 ordered.append(item.line)
             }
             if let ribbon { ordered.append(ribbon) }
+            if model.nav == nil, let activeRouteLine, let activeRouteStyle {
+                styles[ObjectIdentifier(activeRouteLine)] = activeRouteStyle
+                ordered.append(activeRouteLine)
+            }
             for item in arrowLines {
                 styles[ObjectIdentifier(item.line)] = item.style
                 ordered.append(item.line)
@@ -923,6 +932,7 @@ struct VelaMapView: UIViewRepresentable {
                 lockedRouteId = geomId
                 lockedLines = []
                 activeRouteLine = nil
+                activeRouteStyle = nil
                 func bake(_ pts: [LatLng], _ style: LineStyle) {
                     let dense = Geo.densify(pts, step: 40)
                     if let l = makeLine(dense, style) { lockedLines.append(l) }
@@ -938,11 +948,19 @@ struct VelaMapView: UIViewRepresentable {
                 }
                 // A native full-length MKPolyline remains underneath the animated ribbon.
                 // This is a persistent fallback if the custom overlay is re-created during a view transition.
-                if trip == nil, let active = main,
-                   let base = makeLine(active.polyline,
-                                       LineStyle(color: UIColor(hex: 0x45DDF2), width: 8, alpha: 1, relative: 0.78)) {
-                    activeRouteLine = base.line
-                    lockedLines.append(base)
+                if trip == nil, let active = main, active.polyline.count >= 2 {
+                    // A continuous, full-geometry MapKit line is independent of the animated ribbon.
+                    // The dark casing keeps it readable on both the dark basemap and bright roads.
+                    if let casing = makeLine(active.polyline,
+                                             LineStyle(color: UIColor.black, width: 15, alpha: 0.62, relative: 1.35)) {
+                        lockedLines.append(casing)
+                    }
+                    if let base = makeLine(active.polyline,
+                                           LineStyle(color: UIColor(hex: 0x45DDF2), width: 10, alpha: 1, relative: 1.15)) {
+                        activeRouteLine = base.line
+                        activeRouteStyle = base.style
+                        lockedLines.append(base)
+                    }
                 }
                 if let t = trip {
                     let legs = t.legs.filter { $0.path.count >= 2 }
@@ -969,6 +987,7 @@ struct VelaMapView: UIViewRepresentable {
             guard main != nil || trip != nil || !alts.isEmpty else {
                 if ribbon != nil || !routeLines.isEmpty || !arrowLines.isEmpty {
                     ribbon = nil
+                    activeRouteStyle = nil
                     routeLines = []
                     arrowLines = []
                     overlaysDirty = true
@@ -1074,13 +1093,14 @@ struct VelaMapView: UIViewRepresentable {
                     let pump = WavePump()
                     pump.tick = { [weak self] in
                         guard let self, let ribbon = self.ribbon, let map = self.model.map else { return }
-                        ribbon.phase += 0.012
+                        ribbon.phase += KiteMotion.waveStep
                         if ribbon.phase > 1 { ribbon.phase -= 1 }
                         (map.renderer(for: ribbon) as? RouteRibbonRenderer)?.setNeedsDisplay()
                     }
                     wavePump = pump
                     let link = CADisplayLink(target: pump, selector: #selector(WavePump.fire))
-                    link.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: 15, preferred: 12)
+                    let fps = KiteMotion.waveFrameRate
+                    link.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: fps, preferred: fps)
                     link.add(to: .main, forMode: .common)
                     waveLink = link
                 }
@@ -1293,7 +1313,7 @@ struct VelaMapView: UIViewRepresentable {
                     let live = model.nav?.liveAlerts ?? []
                     let ids = Set(wazeAlerts.map(\.id))
                     guard let alert = (wazeAlerts + live.filter { !ids.contains($0.id) }).first(where: { $0.id == a.id }) else { return }
-                    UISelectionFeedbackGenerator().selectionChanged()
+                    Haptics.select()
                     model.roadInfo = nil
                     model.reportDirectionMatch = (model.nav?.route ?? model.directions?.route).flatMap {
                         RouteDirection.matches(heading: alert.heading, at: alert.location, on: $0.polyline)
@@ -1310,7 +1330,7 @@ struct VelaMapView: UIViewRepresentable {
                     var details: [String] = []
                     if let operatorName = camera.operatorName, !operatorName.isEmpty { details.append("Operator: \(operatorName)") }
                     if let limit = camera.maxspeedKmh { details.append("Limit: \(Int(limit.rounded())) km/h") }
-                    UISelectionFeedbackGenerator().selectionChanged()
+                    Haptics.select()
                     model.roadInfo = nil
                     model.reportDirectionMatch = nil
                     model.wazeInfo = WazeAlert(id: a.id, kind: .police, subtype: subtype, location: camera.location,
@@ -1318,18 +1338,18 @@ struct VelaMapView: UIViewRepresentable {
                 case .fuel:
                     let fuel = FuelPrices.shared
                     guard let station = (fuel.stations + fuel.ahead).first(where: { $0.id == a.id }) else { return }
-                    UISelectionFeedbackGenerator().selectionChanged()
+                    Haptics.select()
                     model.fuelInfo = station
                 case .roadEvent:
                     if let mine = ClosureBoard.shared.event(id: a.id) {
-                        UISelectionFeedbackGenerator().selectionChanged()
+                        Haptics.select()
                         model.wazeInfo = nil
                         model.reportDirectionMatch = nil
                         model.roadInfo = mine
                         return
                     }
                     guard let event = RoadEvents.shared.events.first(where: { $0.id == a.id }) else { return }
-                    UISelectionFeedbackGenerator().selectionChanged()
+                    Haptics.select()
                     model.wazeInfo = nil
                     let activeRoute = model.nav?.route ?? model.directions?.route
                     if let route = activeRoute, event.line.count >= 2 {
@@ -1357,7 +1377,7 @@ struct VelaMapView: UIViewRepresentable {
 
         private func emptyTap(at pt: CGPoint, _ map: MKMapView) {
             if model.wazeInfo != nil || model.roadInfo != nil {
-                withAnimation(.easeOut(duration: 0.18)) {
+                withAnimation(KiteMotion.easeOut) {
                     model.wazeInfo = nil
                     model.roadInfo = nil
                     model.reportDirectionMatch = nil
@@ -1395,7 +1415,7 @@ struct VelaMapView: UIViewRepresentable {
             pinDroppedAt = Date()
             let c = map.convert(g.location(in: map), toCoordinateFrom: map)
             guard model.nav == nil, model.directions == nil else { return }
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            Haptics.impact(style: .medium)
             model.dropPin(at: LatLng(c.latitude, c.longitude))
         }
 

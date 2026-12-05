@@ -55,7 +55,7 @@ final class VoiceSearch: ObservableObject {
         }
         heard = ""
         listening = true
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        Haptics.tap()
         task = recognizer.recognitionTask(with: request!) { [weak self] result, error in
             Task { @MainActor in
                 guard let self, self.listening else { return }
@@ -115,7 +115,7 @@ struct ListeningCard: View {
                 Circle().fill(Vela.routeBlue).frame(width: 60, height: 60)
                 Image(systemName: "mic.fill").font(.system(size: 26, weight: .semibold)).foregroundColor(.white)
             }
-            .onAppear { withAnimation(.easeInOut(duration: 0.8).repeatForever()) { pulse = true } }
+            .onAppear { withAnimation(KiteMotion.pulse.repeatForever()) { pulse = true } }
             Text(voice.heard.isEmpty ? "Listening…" : voice.heard)
                 .font(.title3.weight(.medium)).multilineTextAlignment(.center)
             Button("Cancel") { voice.stop() }.font(.subheadline.weight(.semibold))

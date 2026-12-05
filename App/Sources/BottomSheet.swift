@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /** The spring the sheet settles with. */
-private let sheetSnap = Animation.spring(response: 0.32, dampingFraction: 0.85)
+private var sheetSnap: Animation { KiteMotion.current }
 
 /**
  * Vela's draggable bottom sheet: peek, half and full heights. Drag it from anywhere: below full
@@ -112,7 +112,7 @@ struct BottomSheet<Header: View, Content: View>: View {
         // Below full height it floats just off the screen's edges, the way iOS 26 sheets do.
         .padding(.horizontal, floating ? 8 : 0)
         .padding(.bottom, floating ? 8 : 0)
-        .animation(.spring(response: 0.32, dampingFraction: 0.85), value: floating)
+        .animation(KiteMotion.current, value: floating)
     }
 
     private var floating: Bool { detent != .full }
@@ -142,7 +142,7 @@ extension BottomSheet {
         let best = options.min { a, b in
             abs(height(a) - end) < abs(height(b) - end)
         } ?? .half
-        if best != detent { UISelectionFeedbackGenerator().selectionChanged() }
+        if best != detent { Haptics.select() }
         withAnimation(sheetSnap) { detent = best }
     }
 }

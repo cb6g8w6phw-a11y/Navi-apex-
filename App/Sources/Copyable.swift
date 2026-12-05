@@ -29,17 +29,17 @@ struct CopyOnHold: ViewModifier {
                 )
                 .contentShape(Rectangle())
                 .onLongPressGesture(minimumDuration: 0.4) {
-                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    Haptics.impact(style: .medium)
                     copied = false
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.65)) { showing = true }
+                    withAnimation(KiteMotion.bounce) { showing = true }
                     later(4) { showing = false }
                 }
                 .overlay(alignment: below ? .bottomLeading : .topLeading) {
                     if showing {
                         Button {
                             UIPasteboard.general.string = text
-                            UINotificationFeedbackGenerator().notificationOccurred(.success)
-                            withAnimation(.easeOut(duration: 0.15)) { copied = true }
+                            Haptics.success()
+                            withAnimation(KiteMotion.easeOut) { copied = true }
                             later(1.1) { showing = false }
                         } label: {
                             Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
@@ -58,7 +58,7 @@ struct CopyOnHold: ViewModifier {
                 .task {
                     guard Self.demoText == text else { return }
                     try? await Task.sleep(nanoseconds: 3_000_000_000)
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.65)) { showing = true }
+                    withAnimation(KiteMotion.bounce) { showing = true }
                 }
         } else {
             content

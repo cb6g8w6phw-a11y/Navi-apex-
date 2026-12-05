@@ -113,7 +113,7 @@ struct ContentView: View {
                     Spacer()
                 }
                 .inSidePanel(panel)
-                .animation(.easeOut(duration: 0.2), value: columnMode)
+                .animation(KiteMotion.easeOut, value: columnMode)
             }
             if let st = model.fuelInfo, model.tab == .map, model.nav == nil {
                 VStack {
@@ -190,9 +190,9 @@ struct ContentView: View {
                 model.reportDirectionMatch = nil
             }
         }
-        .animation(.easeOut(duration: 0.25), value: model.wazeInfo?.id)
-        .animation(.easeOut(duration: 0.25), value: model.roadInfo?.id)
-        .animation(.easeOut(duration: 0.2), value: model.tab)
+        .animation(KiteMotion.easeOut, value: model.wazeInfo?.id)
+        .animation(KiteMotion.easeOut, value: model.roadInfo?.id)
+        .animation(KiteMotion.easeOut, value: model.tab)
         .kiteType()
         .transaction { transaction in
             if transaction.animation != nil { transaction.animation = KiteMotion.current }
@@ -472,7 +472,7 @@ struct BrowseOverlay: View {
 
                 VStack(spacing: 12) {
                     if hasSheet && !searchFocused {
-                        SearchBar(model: model, voice: voice, focused: $searchFocused)
+                        SearchBar(model: model, voice: voice, focused: $searchFocused, trailingInset: hasSheet ? 72 : 0)
                     }
                     if let n = model.notice, !searchFocused {
                         NoticeBanner(text: n) { model.notice = nil }
@@ -483,13 +483,13 @@ struct BrowseOverlay: View {
                 .padding(.top, 6)
                 .inSidePanel(panel)
             }
-            .animation(.spring(response: 0.3, dampingFraction: 0.85), value: hasSheet)
-            .animation(.easeOut(duration: 0.2), value: idle)
+            .animation(KiteMotion.current, value: hasSheet)
+            .animation(KiteMotion.easeOut, value: idle)
         }
         .onChange(of: searchFocused) { focused in
             model.searchActive = focused
             if focused {
-                withAnimation(.easeOut(duration: 0.18)) {
+                withAnimation(KiteMotion.easeOut) {
                     model.wazeInfo = nil
                     model.roadInfo = nil
                     model.reportDirectionMatch = nil
@@ -499,7 +499,7 @@ struct BrowseOverlay: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
             let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect) ?? .zero
             let h = max(0, UIScreen.main.bounds.height - end.origin.y)
-            withAnimation(.easeOut(duration: 0.25)) { keyboard = h }
+            withAnimation(KiteMotion.easeOut) { keyboard = h }
         }
         .onDisappear { model.searchActive = false }
         .task {
@@ -537,6 +537,7 @@ struct SearchBar: View {
     @ObservedObject var model: AppModel
     @ObservedObject var voice: VoiceSearch
     var focused: FocusState<Bool>.Binding
+    var trailingInset: CGFloat = 0
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -599,7 +600,9 @@ struct SearchBar: View {
         .padding(.trailing, 8)
         .frame(height: 44)
         .glass(Capsule())
-        .padding(.horizontal, 16)
+        .padding(.leading, 16)
+        .padding(.trailing, 16 + trailingInset)
+        .frame(maxWidth: .infinity)
     }
 }
 

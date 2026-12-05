@@ -1011,9 +1011,9 @@ final class AppModel: ObservableObject {
             self.frame(route.polyline, bottomFraction: 0.28, top: 200)
             self.mapTick += 1
             if scene == .haptic {
-                UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+                Haptics.impact(style: .rigid)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
-                    UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+                    Haptics.impact(style: .heavy)
                 }
             }
             if scene == .pump {

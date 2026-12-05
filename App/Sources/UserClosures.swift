@@ -160,7 +160,7 @@ struct ClosureReportSheet: View {
     private func choice(_ title: String, icon: String, mode: TravelMode, at: LatLng) -> some View {
         Button {
             ClosureBoard.shared.add(at: at, mode: mode)
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            Haptics.success()
         } label: {
             VStack(spacing: 8) {
                 Image(systemName: icon).font(.system(size: 26, weight: .bold))

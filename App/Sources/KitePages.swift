@@ -76,9 +76,9 @@ struct KiteDock: View {
 
     private func pick(_ tab: AppTab) {
         guard tab != model.tab else { return }
-        UISelectionFeedbackGenerator().selectionChanged()
+        Haptics.select()
         if model.tab == .settings { model.reloadRoutes() }
-        withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) { model.tab = tab }
+        withAnimation(KiteMotion.current) { model.tab = tab }
     }
 
     /** The item sinks a little under the finger before the pane travels. */
