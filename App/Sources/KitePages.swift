@@ -78,7 +78,9 @@ struct KiteDock: View {
         guard tab != model.tab else { return }
         Haptics.select()
         if model.tab == .settings { model.reloadRoutes() }
-        let animation: Animation = reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.42, dampingFraction: 0.86)
+        let order: [AppTab] = [.map, .saved, .settings]
+        model.tabForward = (order.firstIndex(of: tab) ?? 0) > (order.firstIndex(of: model.tab) ?? 0)
+        let animation = reduceMotion ? Animation.easeInOut(duration: 0.15) : NavMotionEngine.animation(for: .drawer)
         withAnimation(animation) { model.tab = tab }
     }
 
@@ -143,11 +145,11 @@ struct SavedPage: View {
                     VStack(alignment: .leading, spacing: 18) {
                         Text("Zapisane").font(.system(size: 36, weight: .heavy)).padding(.horizontal, 4)
                         HStack(spacing: 12) {
-                            mineTile("house.fill", Vela.routeBlue, "Home", settings.home)
-                            mineTile("briefcase.fill", Color(hex: 0x8B5CF6), "Work", settings.work)
+                            mineTile("house.fill", Vela.accent, "Dom", settings.home)
+                            mineTile("briefcase.fill", Color(hex: 0x8B5CF6), "Praca", settings.work)
                         }
                         if let car = settings.parking {
-                            row(car, icon: "parkingsign", color: Vela.routeBlue, editable: false)
+                            row(car, icon: "parkingsign", color: Vela.accent, editable: false)
                                 .glassCard()
                         }
                         if settings.saved.isEmpty {
@@ -177,13 +179,13 @@ struct SavedPage: View {
                 }
             }
         }
-        .alert("Rename", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-            TextField("Name", text: $newName)
-            Button("Save") {
+        .alert("Zmień nazwę", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Nazwa", text: $newName)
+            Button("Zapisz") {
                 if let p = renaming { settings.renameSaved(p.id, to: newName) }
                 renaming = nil
             }
-            Button("Cancel", role: .cancel) { renaming = nil }
+            Button("Anuluj", role: .cancel) { renaming = nil }
         }
     }
 
@@ -194,7 +196,7 @@ struct SavedPage: View {
     private func mineTile(_ icon: String, _ color: Color, _ title: String, _ place: Place?) -> some View {
         Button {
             if let p = place { go(p) } else {
-                model.picking = title == "Home" ? .home : .work
+                model.picking = title == "Dom" ? .home : .work
             }
         } label: {
             VStack(alignment: .leading) {
@@ -203,7 +205,7 @@ struct SavedPage: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(title).font(.system(size: 21, weight: .bold))
                     Spacer()
-                    Text(place.flatMap(distance) ?? (place == nil ? "Set" : "")).font(.system(size: 16, weight: .medium))
+                    Text(place.flatMap(distance) ?? (place == nil ? "Ustaw" : "")).font(.system(size: 16, weight: .medium))
                         .foregroundColor(Vela.muted(scheme))
                 }
             }
@@ -216,10 +218,10 @@ struct SavedPage: View {
         .foregroundColor(.primary)
         .contextMenu {
             if place != nil {
-                Button { model.picking = title == "Home" ? .home : .work } label: { Label("Change \(title.lowercased())", systemImage: "pencil") }
+                Button { model.picking = title == "Dom" ? .home : .work } label: { Label("Zmień \(title.lowercased())", systemImage: "pencil") }
             }
         }
-        .accessibilityLabel(place == nil ? "\(title), not set" : "Go \(title)")
+        .accessibilityLabel(place == nil ? "\(title), nie ustawiono" : "Jedź do: \(title)")
     }
 
     private func row(_ p: Place, icon: String, color: Color, editable: Bool) -> some View {
@@ -253,28 +255,32 @@ struct SavedPage: View {
                     )
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Go to \(p.name)")
+            .accessibilityLabel("Prowadź do: \(p.name)")
         }
         .foregroundColor(.primary)
         .padding(.leading, 14).padding(.trailing, 12)
         .frame(minHeight: 88)
         .contextMenu {
             if editable {
-                Button { newName = p.name; renaming = p } label: { Label("Rename", systemImage: "pencil") }
+                Button { newName = p.name; renaming = p } label: { Label("Zmień nazwę", systemImage: "pencil") }
                 Button(role: .destructive) { settings.saved.removeAll { $0.id == p.id } } label: {
-                    Label("Remove", systemImage: "trash")
+                    Label("Usuń", systemImage: "trash")
                 }
             }
         }
     }
 
     private func go(_ p: Place) {
-        model.tab = .map
+        Haptics.select()
+        model.tabForward = false
+        withAnimation(NavMotionEngine.animation(for: .drawer)) { model.tab = .map }
         model.openDirections(to: p)
     }
 
     private func show(_ p: Place) {
-        model.tab = .map
+        Haptics.select()
+        model.tabForward = false
+        withAnimation(NavMotionEngine.animation(for: .drawer)) { model.tab = .map }
         model.select(p)
     }
 }

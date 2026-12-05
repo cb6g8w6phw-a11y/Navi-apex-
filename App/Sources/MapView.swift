@@ -973,9 +973,9 @@ struct VelaMapView: UIViewRepresentable {
                 let best = pool.map(\.durationSeconds).min() ?? 0
                 func quicker(_ r: Route) -> Bool { r.durationSeconds <= best + 45 }
                 for r in alts {
-                    let paint = quicker(r) ? UIColor(hex: 0x67E8F9) : UIColor(hex: 0xF87171)
-                    bake(r.polyline, LineStyle(color: UIColor.black, width: 8, alpha: 0.28, relative: 0.85))
-                    bake(r.polyline, LineStyle(color: paint, width: 5, alpha: 0.9, relative: 0.5))
+                    let paint = UIColor(hex: 0x8793A1).withAlphaComponent(quicker(r) ? 0.72 : 0.42)
+                    bake(r.polyline, LineStyle(color: UIColor.black, width: 6.5, alpha: 0.22, relative: 0.78))
+                    bake(r.polyline, LineStyle(color: paint, width: 3.8, alpha: 0.9, relative: 0.48))
                 }
                 // A native full-length MKPolyline remains underneath the animated ribbon.
                 // This is a persistent fallback if the custom overlay is re-created during a view transition.
@@ -983,11 +983,11 @@ struct VelaMapView: UIViewRepresentable {
                     // A continuous, full-geometry MapKit line is independent of the animated ribbon.
                     // The dark casing keeps it readable on both the dark basemap and bright roads.
                     if let casing = makeLine(active.polyline,
-                                             LineStyle(color: UIColor.black, width: 12, alpha: 0.58, relative: 0.9)) {
+                                             LineStyle(color: UIColor.black, width: 8.5, alpha: 0.52, relative: 0.86)) {
                         lockedLines.append(casing)
                     }
                     if let base = makeLine(active.polyline,
-                                           LineStyle(color: UIColor(hex: 0x45DDF2), width: 8, alpha: 1.0, relative: 0.82)) {
+                                           LineStyle(color: UIColor(hex: 0xFFD166), width: 5.2, alpha: 1.0, relative: 0.78)) {
                         activeRouteLine = base.line
                         activeRouteStyle = base.style
                         lockedLines.append(base)
@@ -1509,7 +1509,7 @@ struct VelaMapView: UIViewRepresentable {
             if let line = overlay as? MKPolyline {
                 // A missing style entry must never make an active MKPolyline invisible.
                 let st = lineStyles[ObjectIdentifier(line)] ??
-                    LineStyle(color: UIColor(hex: 0x45DDF2), width: 8, alpha: 1, relative: 0.78)
+                    LineStyle(color: UIColor(hex: 0xFFD166), width: 5.2, alpha: 1, relative: 0.78)
                 if let colors = st.gradient {
                     let r = RoadGradientRenderer(polyline: line)
                     r.setColors(colors, locations: [0, 1])

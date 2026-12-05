@@ -32,7 +32,7 @@ struct ContentView: View {
         model.tab == .map && model.nav == nil && model.directions == nil && model.selected == nil && model.results.isEmpty
     }
     private var showFuelChip: Bool {
-        plainMap && settings.fuelOn && model.fuelBest != nil && model.fuelInfo == nil && model.roadInfo == nil
+        plainMap && settings.defaultMode == .drive && settings.fuelOn && model.fuelBest != nil && model.fuelInfo == nil && model.roadInfo == nil
             && (settings.fuelOnReserve || fuelPeek)
     }
     private var showWeatherBall: Bool { plainMap && settings.weatherOn }
@@ -40,21 +40,20 @@ struct ContentView: View {
     private var columnMode: Bool { model.searchActive || model.topBannerShowing }
     /** Room kept on the left of those cards while the column is there. */
     private var stripPad: CGFloat {
-        plainMap && (settings.weatherOn || (settings.fuelOn && model.fuelBest != nil)) ? 58 : 0
+        plainMap && (settings.weatherOn || (settings.defaultMode == .drive && settings.fuelOn && model.fuelBest != nil)) ? 58 : 0
     }
 
     private var dark: Bool { settings.colorScheme.map { $0 == .dark } ?? (systemScheme == .dark) }
     private func tabOrder(_ tab: AppTab) -> Int {
         switch tab { case .map: return 0; case .saved: return 1; case .settings: return 2 }
     }
-    private var tabSpring: Animation { .spring(response: 0.42, dampingFraction: 0.86) }
+    private var tabSpring: Animation { NavMotionEngine.animation(for: .drawer) }
     private var tabTransition: AnyTransition {
         guard !reduceMotion else { return .opacity.animation(.easeInOut(duration: 0.15)) }
         let edge: Edge = model.tabForward ? .trailing : .leading
         let outgoingX = model.tabForward ? -screen.width * 0.25 : screen.width * 0.25
         return .asymmetric(
-            insertion: .move(edge: edge).combined(with: .scale(scale: 0.96)).combined(with: .opacity)
-                .animation(tabSpring),
+            insertion: .move(edge: edge).combined(with: .opacity).animation(tabSpring),
             removal: .offset(x: outgoingX).combined(with: .opacity).animation(tabSpring)
         )
     }
@@ -132,7 +131,7 @@ struct ContentView: View {
                             Spacer()
                         }
                         .padding(.horizontal, 12)
-                        .padding(.top, 58)
+                        .padding(.top, 8)
                     } else {
                         HStack(alignment: .top) {
                             if showWeatherBall { WeatherBall { showWeather = true } }
@@ -182,7 +181,7 @@ struct ContentView: View {
                 }
                 .inSidePanel(panel)
             }
-            if model.nav == nil && model.directions == nil {
+            if model.nav == nil && model.directions == nil && !model.searchActive {
                 GeometryReader { geo in
                     KiteDock(model: model, bottomInset: geo.safeAreaInsets.bottom, pane: dockMotion)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -434,7 +433,7 @@ struct BrowseOverlay: View {
                         }
                     }
                     // With a side panel the search box isn't above them: they go to the top right.
-                    .padding(.top, panel > 0 ? 8 : idle ? 48 : 12)
+                    .padding(.top, 8)
                     Spacer()
                     // During navigation, NavigationOverlay owns the single recenter control.
                     // Do not stack a second map-location button underneath it.
@@ -509,7 +508,7 @@ struct BrowseOverlay: View {
                                     HStack(spacing: 8) {
                                         ModeMapSwitch(settings: settings)
                                         Spacer(minLength: 2)
-                                        if settings.fuelOn, let best = model.fuelBest, model.fuelInfo == nil, model.roadInfo == nil {
+                                        if settings.defaultMode == .drive, settings.fuelOn, let best = model.fuelBest, model.fuelInfo == nil, model.roadInfo == nil {
                                             if settings.fuelOnReserve || fuelPeek {
                                                 FuelChip(station: best, meters: model.userLatLng.map { $0.distance(to: best.location) }) {
                                                     withAnimation(KiteMotion.current) { model.fuelInfo = best }
@@ -535,7 +534,7 @@ struct BrowseOverlay: View {
                                     .offset(y: hasSheet ? -(geo.size.height - 50) : 0)
                                     .animation(reduceMotion ? nil : NavMotionEngine.animation(for: .drawer), value: hasSheet)
                             }
-                            .padding(.bottom, searchFocused || voice.listening ? 8 : dockTop + 10)
+                            .padding(.bottom, searchFocused || voice.listening ? max(8, geo.safeAreaInsets.bottom + 8) : dockTop + 10)
                         }
                         .ignoresSafeArea(edges: searchFocused ? [] : .bottom)
                         .inSidePanel(panel)

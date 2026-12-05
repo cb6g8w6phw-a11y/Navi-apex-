@@ -79,15 +79,15 @@ final class RouteRibbonRenderer: MKOverlayRenderer {
         // Slim route: the passed section is muted, the remaining section stays vivid.
         let routeGold = UIColor(hex: 0xFFD166)
         let progress = ribbon.live ? min(max(ribbon.traveled, 0), total) : 0
-        stroke(ribbon, 0, total, UIColor(hex: 0x493A16), 13.5, 0.96, zoomScale, context)
+        stroke(ribbon, 0, total, UIColor(hex: 0x493A16), 8.2, 0.92, zoomScale, context)
         if ribbon.live && progress > 1 {
-            stroke(ribbon, 0, progress, UIColor(hex: 0x64748B), 5.4, 0.78, zoomScale, context)
+            stroke(ribbon, 0, progress, UIColor(hex: 0x64748B), 4.2, 0.88, zoomScale, context)
         }
         let remainingStart = ribbon.live ? progress : 0
         if total > remainingStart + 1 {
             context.saveGState()
             context.setShadow(offset: .zero, blur: 3.2 / zoomScale, color: routeGold.withAlphaComponent(0.24).cgColor)
-            stroke(ribbon, remainingStart, total, routeGold, 8.2, 1.0, zoomScale, context)
+            stroke(ribbon, remainingStart, total, routeGold, 5.4, 1.0, zoomScale, context)
             context.restoreGState()
         }
 
@@ -98,7 +98,7 @@ final class RouteRibbonRenderer: MKOverlayRenderer {
             let end = min(total, start + step)
             let middle = (start + end) * 0.5
             let color = trafficColor(at: middle, spans: ribbon.spans, base: routeGold)
-            stroke(ribbon, max(remainingStart, start - 3), min(total, end + 3), color, 7.2, 1, zoomScale, context)
+            stroke(ribbon, max(remainingStart, start - 3), min(total, end + 3), color, 4.6, 1, zoomScale, context)
             start = end
         }
 
