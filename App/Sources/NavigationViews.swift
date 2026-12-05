@@ -393,7 +393,8 @@ private struct BikeElevationProfile: View {
                 .transition(.move(edge: .top).combined(with: .opacity))
         }
         if let w = nav.wazeAhead {
-            TopPing(icon: "exclamationmark.triangle.fill", tint: Color(uiColor: MapIcons.wazeColor(w.alert.kind)),
+            TopPing(icon: w.alert.subtype == "HAZARD_ON_ROAD_LANE_CLOSED" ? "road.lanes" : "exclamationmark.triangle.fill",
+                    tint: Color(uiColor: MapIcons.wazeColor(w.alert.kind)),
                     title: "\(w.alert.plTitle) za \(Fmt.distance(w.meters))", detail: "")
                 .onTapGesture { withAnimation { nav.dismissWaze() } }
                 .transition(.move(edge: .top).combined(with: .opacity))

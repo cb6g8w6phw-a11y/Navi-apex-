@@ -290,7 +290,7 @@ struct WeatherMiniBadge: View {
                     .layoutPriority(-1)
             }
             .padding(.horizontal, 9)
-            .frame(maxWidth: 184, alignment: .trailing)
+            .fixedSize(horizontal: true, vertical: false)
             .frame(height: 38)
             .background(Capsule().fill(Color(hex: 0x111B27).opacity(0.96)))
             .overlay(Capsule().stroke(Color.white.opacity(0.10), lineWidth: 1))

@@ -55,6 +55,7 @@ enum MapIcons {
             case "road-closure": img = noEntrySign()
             case "road-warning": img = warningSign()
             case "waze-car-shoulder": img = carShoulderBadge()
+            case "waze-lane-closed": img = laneClosedBadge()
             case "pin-stop": img = dot("smallcircle.filled.circle", UIColor(hex: 0x5F6368))
             case "mine-home": img = dot("house.fill", UIColor(hex: 0x1A73E8))
             case "mine-work": img = dot("briefcase.fill", UIColor(hex: 0x8D6E63))
@@ -171,6 +172,7 @@ enum MapIcons {
             if subtype.contains("MONITORING") || subtype.contains("CCTV") { return "cam-watch" }
             return "cam-speed"
         }
+        if subtype == "HAZARD_ON_ROAD_LANE_CLOSED" { return "waze-lane-closed" }
         if subtype.contains("CAR_STOPPED") { return "waze-car-shoulder" }
         return "waze-\(alert.kind.rawValue)"
     }
@@ -190,6 +192,25 @@ enum MapIcons {
     }
 
     /** Waze report badges, in Waze's own colors: blue police, red crashes, amber hazards… */
+    /** A closed lane: lane markings crossed by a closure bar, not a generic warning triangle. */
+    private static func laneClosedBadge() -> UIImage {
+        badge(UIColor(hex: 0xD93025)) { _ in
+            let road = UIBezierPath()
+            road.move(to: CGPoint(x: 14, y: 10)); road.addLine(to: CGPoint(x: 14, y: 36))
+            road.move(to: CGPoint(x: 32, y: 10)); road.addLine(to: CGPoint(x: 32, y: 36))
+            road.lineWidth = 3
+            road.lineCapStyle = .round
+            UIColor.white.withAlphaComponent(0.95).setStroke()
+            road.stroke()
+            let barrier = UIBezierPath()
+            barrier.move(to: CGPoint(x: 10, y: 23)); barrier.addLine(to: CGPoint(x: 36, y: 23))
+            barrier.lineWidth = 5
+            barrier.lineCapStyle = .round
+            UIColor.white.setStroke()
+            barrier.stroke()
+        }
+    }
+
     static func waze(_ k: WazeAlert.Kind) -> UIImage {
         switch k {
         case .closure: return noEntrySign()
