@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /** Turn-by-turn: the green instruction banner, map buttons, and the ETA bar. */
 struct NavigationOverlay: View {
@@ -6,6 +7,7 @@ struct NavigationOverlay: View {
     @ObservedObject var nav: Navigator
     @State private var showSteps = false
     @State private var showAlong = false
+    @State private var showClosure = false
     @State private var confirmEnd = false
     @State private var showPlayer = false
      @State private var tripAside = false
@@ -236,7 +238,10 @@ struct NavigationOverlay: View {
                     .transition(.opacity.combined(with: .scale(scale: 0.94)))
             }
         }
-         .sheet(isPresented: $showAlong) {
+         .sheet(isPresented: $showClosure) {
+            ClosureReportSheet(at: model.userLatLng) { showClosure = false }.kiteType()
+        }
+        .sheet(isPresented: $showAlong) {
             AlongRouteSheet(nav: nav).kiteType()
         }
         .sheet(isPresented: $showSteps) {
