@@ -119,6 +119,8 @@ final class Navigator: ObservableObject {
     /** Steps already given a "Continue for 7 miles". */
     private var toldContinue: Set<Int> = []
     private var lastReroute = Date.distantPast
+    private var offRouteFixCount = 0
+    private var lastOffRouteFixTimestamp: TimeInterval = 0
     /** Counts reroutes, so only the newest answer is used (adding a stop while one is loading). */
     private var rerouteRequest = 0
     /** Set once the trip is ended, so a late answer never talks or moves anything. */
@@ -373,8 +375,20 @@ final class Navigator: ObservableObject {
         // Starting in a car park or a driveway, off the road the route begins on: that's not a
         // wrong turn, so no "Rerouting" every few seconds until the car has reached the route once
         // (or has clearly gone another way). A coast through a tunnel stays on the line.
-        if p.offsetMeters < 40 { joinedRoute = true }
-        if label == nil, p.offRoute && !rerouting && (joinedRoute || p.offsetMeters > 400) && Date().timeIntervalSince(lastReroute) > 3 {
+        let fixTimestamp = loc.timestamp.timeIntervalSince1970
+        if p.offsetMeters < 40 {
+            joinedRoute = true
+            offRouteFixCount = 0
+        } else if label == nil, fixTimestamp > lastOffRouteFixTimestamp + 0.1 {
+            offRouteFixCount += 1
+        } else if label != nil {
+            offRouteFixCount = 0
+        }
+        lastOffRouteFixTimestamp = max(lastOffRouteFixTimestamp, fixTimestamp)
+        if label == nil, p.offsetMeters > 40, offRouteFixCount >= 3, p.offRoute,
+           !rerouting, (joinedRoute || p.offsetMeters > 400),
+           Date().timeIntervalSince(lastReroute) > 3 {
+            offRouteFixCount = 0
             reroute(from: loc)
             return
         }
@@ -1393,6 +1407,7 @@ final class Navigator: ObservableObject {
 
     private func reroute(from loc: CLLocation, quiet: Bool = false) {
         rerouting = true
+        offRouteFixCount = 0
         lastReroute = Date()
         if !Connectivity.shared.online {
             // Without signal there's no new route to get: say so once, not every few seconds.
