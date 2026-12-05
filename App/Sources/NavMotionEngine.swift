@@ -99,10 +99,10 @@ struct NavActiveGlow: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .shadow(color: color.opacity(active ? 0.22 : 0), radius: active ? 12 : 0, y: 0)
+            .shadow(color: Vela.accent.opacity(active ? 0.16 : 0), radius: active ? 12 : 0, y: 0)
             .overlay {
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .stroke(color.opacity(active ? 0.22 : 0), lineWidth: 0.8)
+                    .stroke(active ? LinearGradient(colors: [Vela.accent.opacity(0.24), Color.white.opacity(0.07), Vela.accent.opacity(0.10)], startPoint: .topLeading, endPoint: .bottomTrailing) : LinearGradient(colors: [Color.clear, Color.clear], startPoint: .top, endPoint: .bottom), lineWidth: 0.8)
                     .allowsHitTesting(false)
             }
             .animation(reduceMotion ? nil : NavMotionEngine.animation(for: .chip), value: active)
