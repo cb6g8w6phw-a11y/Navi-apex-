@@ -51,10 +51,10 @@ struct ContentView: View {
     private var tabTransition: AnyTransition {
         guard !reduceMotion else { return .opacity.animation(.easeInOut(duration: 0.15)) }
         let edge: Edge = model.tabForward ? .trailing : .leading
-        let outgoingX = model.tabForward ? -screen.width * 0.25 : screen.width * 0.25
+        let removalEdge: Edge = model.tabForward ? .leading : .trailing
         return .asymmetric(
-            insertion: .move(edge: edge).combined(with: .opacity).animation(tabSpring),
-            removal: .offset(x: outgoingX).combined(with: .opacity).animation(tabSpring)
+            insertion: .move(edge: edge).animation(tabSpring),
+            removal: .move(edge: removalEdge).animation(tabSpring)
         )
     }
     private func selectTab(_ tab: AppTab) {
@@ -138,7 +138,7 @@ struct ContentView: View {
                             Spacer()
                         }
                         .padding(.horizontal, 16)
-                        .padding(.top, 58)
+                        .padding(.top, 8)
                     }
                     Spacer()
                 }
