@@ -39,7 +39,7 @@ actor OfflineOSMRouter {
                avoidHighways: Bool = false, avoidTolls: Bool = false) async -> Route? {
         let points = [start] + via + [end]
         guard points.count >= 2,
-              zip(points, points.dropFirst()).allSatisfy({ $0.distance(to: $1) < 38_000 }) else { return nil }
+              zip(points, points.dropFirst()).allSatisfy { pair in pair.0.distance(to: pair.1) < 38_000 } else { return nil }
         guard await loadTiles(covering: points, mode: mode), !nodeByID.isEmpty else { return nil }
 
         var line: [LatLng] = []
@@ -239,7 +239,7 @@ actor OfflineOSMRouter {
         if mode == .drive {
             if ["footway", "path", "steps", "cycleway", "pedestrian", "track"].contains(h) { return false }
             if ["driveway", "parking_aisle"].contains(tags["service"] ?? "") { return false }
-            if ["no", "private"].contains(tags["motor_vehicle"] ?? "") { return false }
+            if ["no", "private"].contains((tags["motor_vehicle"] ?? "").lowercased()) { return false }
         }
         if ["construction", "proposed", "abandoned", "razed", "raceway"].contains(h) { return false }
         if tags["access"] == "no" || tags["access"] == "private" { return false }
