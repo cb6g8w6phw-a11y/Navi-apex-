@@ -22,8 +22,9 @@ enum Vela {
     static let camera = Color(hex: 0xFF8A00)
     static let police = Color(hex: 0x2F7BFF)
 
+    /// Filled controls use a deeper red in dark mode so white labels meet WCAG AA.
     static func accentColor(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? accent : Color(hex: 0xE5262B)
+        scheme == .dark ? accentSoft : Color(hex: 0xE5262B)
     }
     static func onAccent(_ scheme: ColorScheme) -> Color { .white }
     static func accentText(_ scheme: ColorScheme) -> Color { scheme == .dark ? accent : accentSoft }
