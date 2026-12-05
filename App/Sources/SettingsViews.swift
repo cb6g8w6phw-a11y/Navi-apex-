@@ -299,7 +299,7 @@ struct SettingsView: View {
                 }
                 Toggle(isOn: $mind.avoidHardJunctions) { SettingLabel("Unikaj trudnych skrzyżowań", detail: "Preferuje łatwiejszy wariant także po ponownym przeliczeniu trasy.", icon: "arrow.triangle.turn.up.right.circle.fill", color: 0x0F766E) }
                 Toggle(isOn: $mind.trueTime) { SettingLabel("Prawdziwy czas objazdu", detail: "Pokazuje objazd tylko wtedy, gdy dostępne są aktualne czasy obu tras.", icon: "clock.fill", color: 0x2563EB) }
-                Toggle(isOn: $mind.deadReckoning) { SettingLabel("Czujniki w tunelu", detail: "Gdy GPS zniknie, pozycja jedzie z czujników po osi drogi.", icon: "location.slash.fill", color: 0x0F766E) }
+                Toggle(isOn: $mind.deadReckoning) { SettingLabel("Wspomaganie GPS czujnikami", detail: "Żyroskop i akcelerometr podtrzymują pozycję między pomiarami GPS i podczas krótkiej utraty sygnału — w aucie i na rowerze.", icon: "location.slash.fill", color: 0x0F766E) }
                 Toggle(isOn: $mind.greenWave) { SettingLabel("Światła na trasie", detail: "Pokazuje rzeczywiste lokalizacje sygnalizacji. Fazy zielonej i czerwonej nie są udostępniane.", icon: "lightbulb.fill", color: 0x16A34A) }
                 Toggle(isOn: $mind.haptics) { SettingLabel("Wibracja przed skrętem", icon: "iphone.radiowaves.left.and.right", color: 0x7C3AED) }
                 Toggle(isOn: $mind.borderAssist) { SettingLabel("Granica DE–PL", detail: "Pokazuje przejście na trasie; korek tylko ze świeżych zgłoszeń Waze, bez zgadywania czasu kolejki.", icon: "flag.fill", color: 0xDC2626) }

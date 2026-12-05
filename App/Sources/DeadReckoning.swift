@@ -112,10 +112,17 @@ final class DeadReckoning {
                 speed = gps.speed
                 lastGpsSpeed = gps.speed
             }
-            let r = max(4, acc)
-            let gain = min(0.85, 400 / (r * r))
-            lat += gain * (gps.coordinate.latitude - lat)
-            lng += gain * (gps.coordinate.longitude - lng)
+            // A good GPS fix is authoritative: do not keep blending in a stale
+            // sensor prediction, otherwise the blue dot visibly trails behind turns.
+            if acc <= 15 {
+                lat = gps.coordinate.latitude
+                lng = gps.coordinate.longitude
+            } else {
+                let r = max(15, acc)
+                let gain = min(0.78, max(0.30, 180 / (r * r)))
+                lat += gain * (gps.coordinate.latitude - lat)
+                lng += gain * (gps.coordinate.longitude - lng)
+            }
             lastGps = now
         }
         return makeFix(at: now, weight: weakGps ? 0 : 0.7)
@@ -131,18 +138,27 @@ final class DeadReckoning {
         if let lockYaw, let lockCourse {
             heading = wrap(lockCourse + wrapSigned(yaw - lockYaw))
         }
-        let stale = lastGps.map { now.timeIntervalSince($0) > 1.1 } ?? true
+        let stale = lastGps.map { now.timeIntervalSince($0) > 1.0 } ?? true
         let coast = pressureTunnel || weakGps || stale
-        if coast, let forward {
+
+        // Motion sensors are a bridge between GPS measurements, not a second
+        // position source while GPS is healthy. Integrating continuously here
+        // accumulated drift and made the fused dot lag behind real turns.
+        guard coast else { return }
+
+        // Use gyro attitude for turn rate. Accelerometer corrections are bounded
+        // because phone mounting and road vibration can otherwise create false speed.
+        if let forward, lastGps.map({ now.timeIntervalSince($0) < 8 }) == true {
             let h = horizontal(dm)
-            let a = (h.x * forward.x + h.y * forward.y + h.z * forward.z) * 9.81
-            speed = min(70, max(0, speed + a * dt))
+            let rawA = (h.x * forward.x + h.y * forward.y + h.z * forward.z) * 9.81
+            let a = min(1.5, max(-1.5, rawA))
+            speed = min(55, max(0, speed + a * dt))
         }
         let rad = heading * .pi / 180
         lat += speed * cos(rad) * dt / 110_540
         lng += speed * sin(rad) * dt / (111_320 * max(0.2, cos(lat * .pi / 180)))
-        if coast { snapToRoute() }
-        guard coast, lastEmit.map({ now.timeIntervalSince($0) >= 0.1 }) ?? true else { return }
+        snapToRoute()
+        guard lastEmit.map({ now.timeIntervalSince($0) >= 0.1 }) ?? true else { return }
         lastEmit = now
         onCoast?(makeFix(at: now, weight: 0))
     }

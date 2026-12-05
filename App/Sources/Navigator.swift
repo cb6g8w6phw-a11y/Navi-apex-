@@ -278,7 +278,7 @@ final class Navigator: ObservableObject {
         guard !couch else { return }
         guard !arrived else { return }
         let loc: CLLocation
-        if route.mode == .drive, MindSettings.shared.deadReckoning {
+        if (route.mode == .drive || route.mode == .bike), MindSettings.shared.deadReckoning {
             reckoning.onCoast = { [weak self] fix in
                 self?.consume(fix.location, label: fix.label)
             }
