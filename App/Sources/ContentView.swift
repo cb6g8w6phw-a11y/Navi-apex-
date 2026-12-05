@@ -13,6 +13,7 @@ struct ContentView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var dockMotion
     @State private var screen: CGSize = .zero
+    @State private var pageBackdropVisible = false
     /** The side panel's width on a big screen held sideways (the open iPhone Duo), 0 on a phone. */
     private var panel: CGFloat { SidePanel.width(for: screen, h: hClass, v: vClass) }
 
@@ -59,19 +60,32 @@ struct ContentView: View {
     }
     private func selectTab(_ tab: AppTab) {
         guard tab != model.tab else { return }
+        let leavingSettings = model.tab == .settings
         model.tabForward = tabOrder(tab) > tabOrder(model.tab)
-        withAnimation(tabSpring) { model.tab = tab }
+        Haptics.select()
+        if leavingSettings { model.reloadRoutes() }
+        if tab != .map { pageBackdropVisible = true }
+        let animation = reduceMotion ? Animation.easeInOut(duration: 0.15) : tabSpring
+        withAnimation(animation, completionCriteria: .logicallyComplete) {
+            model.tab = tab
+        } completion: {
+            if tab == .map { pageBackdropVisible = false }
+        }
     }
 
     var body: some View {
         ZStack {
             VelaMapView(model: model, settings: settings, dark: dark)
                 .ignoresSafeArea()
+            // Stationary opaque cover prevents the moving page from exposing the live map.
+            if pageBackdropVisible {
+                PageBackdrop()
+                    .zIndex(1)
+                    .accessibilityHidden(true)
+            }
             // Keep BrowseOverlay mounted so MapKit and search state survive tab changes.
             BrowseOverlay(model: model)
                 .opacity(model.tab == .map && model.nav == nil && model.directions == nil ? 1 : 0)
-                .offset(x: reduceMotion || model.tab == .map ? 0 : -screen.width * 0.25)
-                .scaleEffect(reduceMotion || model.tab == .map ? 1 : 0.96)
                 .allowsHitTesting(model.tab == .map && model.nav == nil && model.directions == nil)
                 .animation(reduceMotion ? .easeInOut(duration: 0.15) : tabSpring, value: model.tab)
                 .zIndex(model.tab == .map ? 2 : 0)
@@ -84,7 +98,7 @@ struct ContentView: View {
                 } else if model.directions != nil {
                     DirectionsOverlay(model: model).inSidePanel(panel)
                 } else if model.tab == .saved {
-                    SavedPage(model: model).sidePage(panel)
+                    SavedPage(model: model, onSelectTab: selectTab).sidePage(panel)
                         .transition(tabTransition).zIndex(3)
                 } else if model.tab == .settings {
                     SettingsPage(model: model).sidePage(panel)
@@ -181,9 +195,10 @@ struct ContentView: View {
                 }
                 .inSidePanel(panel)
             }
-            if model.nav == nil && model.directions == nil && !model.searchActive {
+            if model.nav == nil && model.directions == nil && !model.searchActive
+                && (model.tab != .map || (model.selected == nil && model.results.isEmpty)) {
                 GeometryReader { geo in
-                    KiteDock(model: model, bottomInset: geo.safeAreaInsets.bottom, pane: dockMotion)
+                    KiteDock(model: model, bottomInset: geo.safeAreaInsets.bottom, pane: dockMotion, onSelectTab: selectTab)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                         .ignoresSafeArea(edges: .bottom)
                         .offset(y: geo.safeAreaInsets.bottom)
@@ -370,7 +385,6 @@ struct BrowseOverlay: View {
     @Environment(\.sidePanel) private var panel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showClosure = false
-    @State private var keyboard: CGFloat = 0
     @State private var fuelPeek = false
 
     private var hasSheet: Bool { model.selected != nil || !model.results.isEmpty }
@@ -403,7 +417,7 @@ struct BrowseOverlay: View {
                         Spacer()
                         VStack(spacing: 8) {
                             MapFab(icon: "square.3.layers.3d", size: 44) { model.showLayers = true }
-                                .accessibilityLabel("Map layers")
+                                .accessibilityLabel("Warstwy mapy")
                             if settings.parkingButton || settings.parking != nil {
                                 Menu {
                                     Button { model.saveParking() } label: { Label("Tu stoję", systemImage: "parkingsign") }
@@ -427,7 +441,7 @@ struct BrowseOverlay: View {
                                         .glass(Circle())
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel("Face north")
+                                .accessibilityLabel("Ustaw mapę na północ")
                                 .transition(.scale.combined(with: .opacity))
                             }
                         }
@@ -444,14 +458,14 @@ struct BrowseOverlay: View {
                                 MapFab(icon: "location.north.fill", tint: Vela.accent, size: 48, prominent: true) {
                                     model.centerOnUser()
                                 }
-                                .accessibilityLabel(model.location.denied ? "Enable location in Settings" : "Centre on me")
+                                .accessibilityLabel(model.location.denied ? "Włącz lokalizację w Ustawieniach" : "Wyśrodkuj na mojej pozycji")
                                 .contextMenu {
                                     if let u = model.userLatLng {
                                         ShareLink(item: URL(string: "https://maps.google.com/?q=\(u.lat),\(u.lng)")!) {
-                                            Label("Share my location", systemImage: "square.and.arrow.up")
+                                            Label("Udostępnij moją lokalizację", systemImage: "square.and.arrow.up")
                                         }
                                         Button { UIPasteboard.general.string = String(format: "%.6f, %.6f", u.lat, u.lng) } label: {
-                                            Label("Copy my coordinates", systemImage: "doc.on.doc")
+                                            Label("Kopiuj moje współrzędne", systemImage: "doc.on.doc")
                                         }
                                     }
                                     Button { showClosure = true } label: { Label("Zgłoś zamknięcie", systemImage: "exclamationmark.triangle.fill") }
@@ -504,7 +518,7 @@ struct BrowseOverlay: View {
                                                value: searchFocused)
                                 }
                                 if voice.listening { ListeningCard(voice: voice) }
-                                if !searchFocused && !voice.listening && !hasSheet {
+                                if !voice.listening && !hasSheet {
                                     HStack(spacing: 8) {
                                         ModeMapSwitch(settings: settings)
                                         Spacer(minLength: 2)
@@ -534,7 +548,7 @@ struct BrowseOverlay: View {
                                     .offset(y: hasSheet ? -(geo.size.height - 50) : 0)
                                     .animation(reduceMotion ? nil : NavMotionEngine.animation(for: .drawer), value: hasSheet)
                             }
-                            .padding(.bottom, searchFocused || voice.listening ? max(8, geo.safeAreaInsets.bottom + 8) : dockTop + 10)
+                            .padding(.bottom, searchFocused || voice.listening ? 8 : hasSheet ? 12 : dockTop + 10)
                         }
                         .ignoresSafeArea(edges: searchFocused ? [] : .bottom)
                         .inSidePanel(panel)
@@ -563,15 +577,6 @@ struct BrowseOverlay: View {
                     model.reportDirectionMatch = nil
                 }
             }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
-            let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect) ?? .zero
-            let h = max(0, UIScreen.main.bounds.height - end.origin.y)
-            // UIKit already animates the keyboard. Mirror its frame without a second
-            // SwiftUI animation so the search stack cannot lag behind it.
-            var transaction = Transaction()
-            transaction.disablesAnimations = true
-            withTransaction(transaction) { keyboard = h }
         }
         .onDisappear { model.searchActive = false }
         .task {
@@ -667,16 +672,16 @@ struct SearchBar: View {
                     }
                 } label: {
                     Image(systemName: "arrow.left").font(.system(size: 22, weight: .semibold))
-                        .frame(width: 44, height: 44)
+                        .frame(width: 40, height: 40)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Back")
+                .accessibilityLabel("Wstecz")
             } else {
                 Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold))
                     .foregroundColor(Vela.muted(scheme))
                     .padding(.leading, 8)
             }
-            TextField("Where to?", text: $model.query)
+            TextField("Gdzie jedziemy?", text: $model.query)
                 .font(.system(size: 16, weight: .medium))
                 .focused(focused)
                 .submitLabel(.search)
@@ -687,7 +692,7 @@ struct SearchBar: View {
                     if focused.wrappedValue { model.typed(q) }
                 }
             if model.searching {
-                ProgressView().frame(width: 48, height: 48)
+                ProgressView().frame(width: 40, height: 40)
             } else if !model.query.isEmpty || !model.results.isEmpty || model.selected != nil {
                 Button {
                     Haptics.tap()
@@ -695,11 +700,11 @@ struct SearchBar: View {
                     withAnimation(NavMotionEngine.animation(for: .drawer)) { focused.wrappedValue = false }
                 } label: {
                     Image(systemName: "xmark").font(.system(size: 19, weight: .bold))
-                        .frame(width: 48, height: 48)
+                        .frame(width: 40, height: 40)
                         .background(Circle().fill(Vela.chip(scheme)))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Clear search")
+                .accessibilityLabel("Wyczyść wyszukiwanie")
             } else {
                 Button {
                     Haptics.tap()
@@ -714,7 +719,7 @@ struct SearchBar: View {
                         .background(Circle().fill(Vela.chip(scheme)))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Search by voice")
+                .accessibilityLabel("Szukaj głosem")
             }
         }
         .foregroundColor(.primary)
@@ -769,7 +774,7 @@ struct SuggestionsPanel: View {
                         // The system Paste button reads the clipboard without iOS asking first.
                         HStack(spacing: 16) {
                             Image(systemName: "link").frame(width: 22).foregroundColor(.secondary)
-                            Text("Open a copied map link").foregroundColor(.primary)
+                            Text("Otwórz skopiowany link do mapy").foregroundColor(.primary)
                             Spacer()
                             PasteButton(payloadType: String.self) { strings in
                                 guard let text = strings.first else { return }
@@ -788,7 +793,7 @@ struct SuggestionsPanel: View {
                     Shortcuts(model: model, done: done)
                     if !settings.recentPlaces.isEmpty || !settings.recents.isEmpty {
                         HStack {
-                            Text("Recent").font(.subheadline.weight(.semibold)).foregroundColor(.secondary)
+                            Text("Ostatnie").font(.subheadline.weight(.semibold)).foregroundColor(.secondary)
                             Spacer()
                             Button("Wyczyść") { settings.recents = []; settings.recentPlaces = [] }
                                 .font(.subheadline).foregroundColor(Vela.accent)
@@ -814,7 +819,7 @@ struct SuggestionsPanel: View {
                             .buttonStyle(.plain)
                             .contextMenu {
                                 Button(role: .destructive) { settings.recentPlaces.removeAll { $0.id == p.id } } label: {
-                                    Label("Remove from recents", systemImage: "trash")
+                                    Label("Usuń z ostatnich", systemImage: "trash")
                                 }
                             }
                         }
@@ -822,13 +827,13 @@ struct SuggestionsPanel: View {
                             row(icon: "magnifyingglass", text: q) { done(); model.search(q) }
                                 .contextMenu {
                                     Button(role: .destructive) { settings.recents.removeAll { $0 == q } } label: {
-                                        Label("Remove from recents", systemImage: "trash")
+                                        Label("Usuń z ostatnich", systemImage: "trash")
                                     }
                                 }
                         }
                     }
                     // Recents first, like every maps app: most searches are for somewhere you've been.
-                    Text("Nearby").font(.subheadline.weight(.semibold)).foregroundColor(.secondary)
+                    Text("W pobliżu").font(.subheadline.weight(.semibold)).foregroundColor(.secondary)
                         .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 4)
                     ForEach(Category.all) { c in
                         row(icon: c.icon, text: c.label) { done(); model.search(c.query, title: c.label) }
