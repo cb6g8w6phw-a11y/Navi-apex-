@@ -448,7 +448,14 @@ struct BrowseOverlay: View {
                                     .frame(maxHeight: 280)
                                     .transition(reduceMotion
                                         ? .opacity
-                                        : .move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.985, anchor: .bottom)))
+                                        : .asymmetric(
+                                            insertion: .move(edge: .bottom)
+                                                .combined(with: .opacity)
+                                                .combined(with: .scale(scale: 0.965, anchor: .bottom)),
+                                            removal: .opacity.combined(with: .scale(scale: 0.985, anchor: .bottom))
+                                        ))
+                                    .animation(reduceMotion ? nil : NavMotionEngine.animation(for: .drawer),
+                                               value: searchFocused)
                                 }
                                 if voice.listening { ListeningCard(voice: voice) }
                                 if !searchFocused && !voice.listening && !hasSheet {
@@ -507,7 +514,7 @@ struct BrowseOverlay: View {
         .onChange(of: searchFocused) { focused in
             model.searchActive = focused
             if focused {
-                withAnimation(KiteMotion.easeOut) {
+                withAnimation(reduceMotion ? nil : NavMotionEngine.animation(for: .card)) {
                     model.wazeInfo = nil
                     model.roadInfo = nil
                     model.reportDirectionMatch = nil
@@ -666,6 +673,8 @@ struct SearchBar: View {
         .frame(height: 44)
         .matchedGeometryEffect(id: "navi-search-capsule", in: transitionNamespace)
         .glass(Capsule())
+        .navActiveGlow(focused.wrappedValue)
+        .animation(NavMotionEngine.animation(for: .control), value: focused.wrappedValue)
         .padding(.leading, 16)
         .padding(.trailing, 16 + trailingInset)
         .frame(maxWidth: .infinity)
@@ -779,9 +788,24 @@ struct SuggestionsPanel: View {
         }
         // Smaller and see-through: the map stays readable behind it.
         .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Vela.surface(.dark))
-                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(0.09), lineWidth: 0.8))
+            RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Vela.surface(.dark))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .stroke(
+                            LinearGradient(colors: [Vela.tealLight.opacity(0.24), Color.white.opacity(0.07), Vela.amber.opacity(0.10)],
+                                           startPoint: .topLeading, endPoint: .bottomTrailing),
+                            lineWidth: 0.9
+                        )
+                }
+                .shadow(color: Vela.teal.opacity(0.16), radius: 22, y: 8)
         )
+        .overlay(alignment: .top) {
+            Capsule().fill(LinearGradient(colors: [Vela.tealLight.opacity(0.42), .clear],
+                                          startPoint: .leading, endPoint: .trailing))
+                .frame(height: 1)
+                .padding(.horizontal, 30)
+                .allowsHitTesting(false)
+        }
         .padding(.horizontal, 12)
         .frame(maxHeight: 260)
         .task {
