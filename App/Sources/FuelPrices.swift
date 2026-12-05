@@ -228,7 +228,7 @@ final class FuelPrices {
             let n = (json["stations"] as? [[String: Any]])?.count ?? 0
             return "Klucz działa: znaleziono \(n) stacji w obszarze testowym."
         }
-        return (json["message"] as? String) ?? "The key was refused."
+        return (json["message"] as? String) ?? "Klucz został odrzucony."
     }
 }
 
