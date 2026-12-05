@@ -29,6 +29,7 @@ public final class RouteTracker {
     private var lastAlong: Double?
     private var smoothAlong: Double?
     private var lastUpdateAt: Date?
+    private var hasAcceptedFix = false
 
     public init(route: Route) {
         self.route = route
@@ -103,6 +104,8 @@ public final class RouteTracker {
             smoothAlong = accepted
         }
         let along = min(total, max(0, smoothAlong ?? accepted))
+        let hadPreviousFix = hasAcceptedFix
+        hasAcceptedFix = true
         lastAlong = along
         lastUpdateAt = timestamp
 
@@ -138,7 +141,7 @@ public final class RouteTracker {
             remainingMeters: remaining,
             remainingSeconds: total > 0 ? route.durationSeconds * remaining / total : 0,
             offRoute: offCount >= 3 || wrongWayCount >= 4,
-            arrived: remaining < 20 && along >= max(0, total - 20) && offset < limit
+            arrived: hadPreviousFix && along >= min(35, max(8, total * 0.35)) && remaining < 20 && offset < limit
         )
     }
 
