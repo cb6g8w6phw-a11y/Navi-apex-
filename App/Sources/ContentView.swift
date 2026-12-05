@@ -390,7 +390,9 @@ struct BrowseOverlay: View {
                     // With a side panel the search box isn't above them: they go to the top right.
                     .padding(.top, panel > 0 ? 10 : idle ? 64 : 16)
                     Spacer()
-                    if sheetH < full * 0.6 || panel > 0 {
+                    // During navigation, NavigationOverlay owns the single recenter control.
+                    // Do not stack a second map-location button underneath it.
+                    if model.nav == nil && (sheetH < full * 0.6 || panel > 0) {
                         HStack(alignment: .bottom) {
                             Spacer()
                             VStack(alignment: .trailing, spacing: 10) {

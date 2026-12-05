@@ -465,10 +465,15 @@ final class Navigator: ObservableObject {
         mindAt = Date()
         let here = LatLng(loc.coordinate.latitude, loc.coordinate.longitude)
         let settings = AppSettings.shared
+        // Sensor-assisted positioning is a transient internal GPS state, not a warning card.
+        // Never promote it to guidance: GPS quality can fluctuate every few seconds and would
+        // repeatedly push a large banner over the map.
+        if reckoningLabel != nil {
+            if guidance != nil { guidance = nil }
+            return
+        }
         let next: GuidanceNote?
-        if let label = reckoningLabel {
-            next = GuidanceNote(title: label, body: "Pozycja jest prowadzona z czujników i dopasowywana do przebiegu drogi.", tone: "info")
-        } else if mind.borderAssist,
+        if mind.borderAssist,
                   let border = RouteMind.borderAhead(on: route.polyline, after: p.alongMeters) {
             let queueReport = routeWaze.first {
                 $0.alert.kind == .jam && abs($0.along - border.alongMeters) < 4_000 && settings.shows($0.alert)

@@ -163,10 +163,11 @@ struct NavigationOverlay: View {
                 }
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 8) {
-                    MapFab(icon: "location.fill", tint: Vela.accentText(scheme), size: 36) {
+                    MapFab(icon: "location.north.fill", tint: Color(hex: 0x5EEAD4), size: 48) {
                         model.recenterNav()
                     }
-                    .accessibilityLabel("Centre on me")
+                    .accessibilityLabel(nav.following ? "Pozycja na środku" : "Wróć do mojej lokalizacji")
+                    .accessibilityHint("Przywraca śledzenie Twojej pozycji na mapie")
                     .contextMenu {
                         if let here = model.userLatLng {
                             Button {
@@ -190,21 +191,6 @@ struct NavigationOverlay: View {
                 }
             }
             .padding(.horizontal, 16)
-            if !nav.following {
-                Button { model.recenterNav() } label: {
-                    Label("Na środek", systemImage: "location.north.line.fill")
-                        .font(.system(size: 15, weight: .bold))
-                        .padding(.horizontal, 14).frame(height: 40)
-                        .foregroundColor(.white)
-                        .background(TripSheen(progress: tripProgress(nav), capsule: true))
-                        .shadow(color: .black.opacity(0.28), radius: 6, y: 2)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Na środek")
-                // Under the car, which drives beside the side panel when there is one.
-                .frame(maxWidth: .infinity)
-                .padding(.leading, panel)
-            }
             // Arriving answers the question: the trip bar's Done takes over.
             if confirmEnd, !nav.arrived {
                 EndTripCard(destination: nav.destination.name,
