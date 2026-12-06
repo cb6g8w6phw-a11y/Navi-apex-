@@ -44,21 +44,22 @@ final class CameraClusterAnnotationView: MKAnnotationView {
 
     override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
         super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
-        frame = CGRect(x: 0, y: 0, width: 31, height: 31)
-        bounds = CGRect(x: 0, y: 0, width: 31, height: 31)
+        // Compact count bubble for dense fixed-camera groups when the map is zoomed out.
+        frame = CGRect(x: 0, y: 0, width: 25, height: 25)
+        bounds = CGRect(x: 0, y: 0, width: 25, height: 25)
         backgroundColor = UIColor(hex: 0x12313B)
-        layer.cornerRadius = 15.5
-        layer.borderWidth = 1.4
+        layer.cornerRadius = 12.5
+        layer.borderWidth = 1.1
         layer.borderColor = UIColor(hex: 0x45DDF2).cgColor
         layer.shadowColor = UIColor.black.cgColor
-        layer.shadowOpacity = 0.24
-        layer.shadowRadius = 4
+        layer.shadowOpacity = 0.18
+        layer.shadowRadius = 3
         layer.shadowOffset = CGSize(width: 0, height: 1)
         countLabel.frame = bounds
         countLabel.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         countLabel.textAlignment = .center
         countLabel.textColor = .white
-        countLabel.font = .systemFont(ofSize: 10, weight: .bold)
+        countLabel.font = .systemFont(ofSize: 9, weight: .bold)
         addSubview(countLabel)
         canShowCallout = false
         collisionMode = .circle
