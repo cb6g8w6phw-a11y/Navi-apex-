@@ -103,7 +103,7 @@ private struct RouteQuickInfo: View {
     }
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 8) {
+        VStack(alignment: .trailing, spacing: 5) {
             if route.mode == .drive {
                 HStack(spacing: 5) {
                     Image(systemName: "fuelpump.fill").foregroundColor(Color(hex: 0x80DCCB))
@@ -134,7 +134,6 @@ private struct RouteQuickInfo: View {
             }
             if settings.weatherOn {
                 WeatherMiniBadge()
-                    .padding(.top, 3)
                     .frame(maxWidth: 184, alignment: .trailing)
             }
         }
@@ -571,7 +570,9 @@ struct RouteChips: View {
                             .foregroundColor(selected ? Color(hex: 0x80DCCB) : Color(hex: 0xAAB8C7))
                             .frame(width: 23)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(selected ? "Wybrana trasa" : (route.summary.map { "Przez \($0)" } ?? "Alternatywna trasa"))
+                            Text(selected ? "Wybrana trasa" : (route.summary.map {
+                                "Przez \($0.replacingOccurrences(of: " and ", with: " i ", options: .caseInsensitive))"
+                            } ?? "Alternatywna trasa"))
                                 .font(.system(size: 12, weight: .bold))
                                 .foregroundColor(Color(hex: 0xF0F4F8))
                                 .lineLimit(1)
