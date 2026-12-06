@@ -45,11 +45,11 @@ final class CameraClusterAnnotationView: MKAnnotationView {
     override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
         super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
         // Compact count bubble for dense fixed-camera groups when the map is zoomed out.
-        frame = CGRect(x: 0, y: 0, width: 25, height: 25)
-        bounds = CGRect(x: 0, y: 0, width: 25, height: 25)
+        frame = CGRect(x: 0, y: 0, width: 28, height: 28)
+        bounds = CGRect(x: 0, y: 0, width: 28, height: 28)
         backgroundColor = UIColor(hex: 0x12313B)
-        layer.cornerRadius = 12.5
-        layer.borderWidth = 1.1
+        layer.cornerRadius = 14
+        layer.borderWidth = 1.4
         layer.borderColor = UIColor(hex: 0x45DDF2).cgColor
         layer.shadowColor = UIColor.black.cgColor
         layer.shadowOpacity = 0.18
@@ -59,7 +59,7 @@ final class CameraClusterAnnotationView: MKAnnotationView {
         countLabel.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         countLabel.textAlignment = .center
         countLabel.textColor = .white
-        countLabel.font = .systemFont(ofSize: 9, weight: .bold)
+        countLabel.font = .systemFont(ofSize: 10, weight: .bold)
         addSubview(countLabel)
         canShowCallout = false
         collisionMode = .circle
@@ -89,7 +89,7 @@ final class KiteAnnotationView: MKAnnotationView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    func configure(_ a: KiteAnnotation, dark: Bool) {
+    func configure(_ a: KiteAnnotation, dark: Bool, zoomLevel: Double) {
         layer.transform = CATransform3DIdentity
         transform = .identity
         isEnabled = a.tappable
@@ -130,8 +130,7 @@ final class KiteAnnotationView: MKAnnotationView {
         default: zPriority = MKAnnotationViewZPriority(rawValue: 200)
         }
         if a.layer == .result { displayPriority = MKFeatureDisplayPriority(rawValue: Float(max(1, 999 - a.rank))) }
-        if (a.layer == .roadEvent || a.layer == .fuel) && a.big { transform = CGAffineTransform(scaleX: 1.25, y: 1.25) }
-
+        applyZoomScale(zoomLevel)
         setPulse(nil)
         if a.layer == .roadEvent, a.big {
             let ring: UIColor = a.icon == "road-closure" ? UIColor(hex: 0xD32F2F) : UIColor(hex: 0xFFB300)
@@ -159,6 +158,27 @@ final class KiteAnnotationView: MKAnnotationView {
             }
             label.isHidden = false
         }
+    }
+
+    /** Keep road markers legible at every map zoom without rebuilding their images. */
+    func applyZoomScale(_ zoomLevel: Double) {
+        guard let a = annotation as? KiteAnnotation else { return }
+        let base = CGFloat(min(1.34, max(0.88, 0.90 + (zoomLevel - 10) * 0.055)))
+        let scale: CGFloat
+        switch a.layer {
+        case .camera:
+            scale = base
+        case .waze where a.icon.hasPrefix("cam-"):
+            scale = base
+        case .waze where a.big:
+            scale = min(1.22, max(0.94, 0.96 + (zoomLevel - 10) * 0.032))
+        case .signal, .roadEvent:
+            scale = base
+        default:
+            scale = 1
+        }
+        let emphasis: CGFloat = ((a.layer == .roadEvent || a.layer == .fuel) && a.big) ? 1.12 : 1
+        transform = CGAffineTransform(scaleX: scale * emphasis, y: scale * emphasis)
     }
 
     /** A sign that appears: it pops up with a bounce, and the ones on your route send out a ring. */
@@ -386,11 +406,11 @@ struct VelaMapView: UIViewRepresentable {
         c.dark = dark
         model.map = map
         // Reports found by the background sweep show on the heat map straight away.
-        WazeHistory.shared.onChange = { [weak c, weak map] in if let c, let map { c.render(map) } }
-        RoadEvents.shared.onChange = { [weak c, weak map] in if let c, let map { c.render(map) } }
-        ClosureBoard.shared.onChange = { [weak c, weak map] in if let c, let map { c.render(map) } }
-        FuelPrices.shared.onChange = { [weak c, weak map] in if let c, let map { c.render(map) } }
-        CityAtlas.shared.onChange = { [weak c, weak map] in if let c, let map { c.render(map) } }
+        WazeHistory.shared.onChange = { [weak c, weak map] in if let c, let map { c.refreshDataLayers(map) } }
+        RoadEvents.shared.onChange = { [weak c, weak map] in if let c, let map { c.refreshDataLayers(map) } }
+        ClosureBoard.shared.onChange = { [weak c, weak map] in if let c, let map { c.refreshDataLayers(map) } }
+        FuelPrices.shared.onChange = { [weak c, weak map] in if let c, let map { c.refreshDataLayers(map) } }
+        CityAtlas.shared.onChange = { [weak c, weak map] in if let c, let map { c.refreshDataLayers(map) } }
         CityAtlas.shared.warm()
         // On a first launch, location is asked for after the welcome, not on top of it.
         if (settings.welcomed && !settings.needsWazeChoice) || DemoScript.active { model.location.start() }
@@ -435,6 +455,9 @@ struct VelaMapView: UIViewRepresentable {
         private var lastUserClosureKey = ""
         private var lastFuelKey = ""
         private var lastConfigKey = ""
+        private var lastNavLayerRefreshAt = Date.distantPast
+        private var lastNavViewportLoadAt = Date.distantPast
+        private var lastIconZoomBucket = -1
         fileprivate var lastUpdateKey: Int?
 
         /** Which zoom-gated layers were showing, so zooming across a limit redraws them. */
@@ -528,7 +551,7 @@ struct VelaMapView: UIViewRepresentable {
             lastResultsKey = ""; lastRouteKey = ""; lastMineKey = ""; lastCameraKey = ""; lastSignalsKey = ""; lastWazeKey = ""; lastRoadKey = ""; lastUserClosureKey = ""; lastFuelKey = ""
             lockedRouteId = ""
             for a in map.annotations {
-                if let ka = a as? KiteAnnotation, let v = map.view(for: ka) as? KiteAnnotationView { v.configure(ka, dark: dark) }
+                if let ka = a as? KiteAnnotation, let v = map.view(for: ka) as? KiteAnnotationView { v.configure(ka, dark: dark, zoomLevel: map.zoomLevel) }
             }
             rebuildRail()
         }
@@ -616,6 +639,28 @@ struct VelaMapView: UIViewRepresentable {
             } ?? false
             if overlaysDirty || activeRibbonMissing { syncOverlays(map) }
             ensureWave()
+        }
+
+        /** During a drive, update only viewport-dependent layers and never more than once per 5 seconds. */
+        func refreshDataLayers(_ map: MKMapView) {
+            guard model.nav != nil else {
+                render(map)
+                return
+            }
+            guard Date().timeIntervalSince(lastNavLayerRefreshAt) >= 5 else { return }
+            lastNavLayerRefreshAt = Date()
+            renderWaze(map)
+            renderRoadEvents(map)
+            renderUserClosures(map)
+            renderFuel(map)
+            let atlas = CityAtlas.shared
+            if atlas.revision != atlasRev {
+                atlasRev = atlas.revision
+                cityOverlay = atlas.cityDrawing
+                zoneOverlay = atlas.zoneDrawing
+                overlaysDirty = true
+            }
+            if overlaysDirty { syncOverlays(map) }
         }
 
         private func replaceAnnotations(_ old: inout [KiteAnnotation], _ new: [KiteAnnotation], _ map: MKMapView) {
@@ -1126,6 +1171,17 @@ struct VelaMapView: UIViewRepresentable {
             replaceAnnotations(&bubbleAnns, bubbles, map)
         }
 
+        private func refreshVisibleIconScale(_ map: MKMapView) {
+            let bucket = Int(map.zoomLevel.rounded())
+            guard bucket != lastIconZoomBucket else { return }
+            lastIconZoomBucket = bucket
+            for item in map.annotations(in: map.visibleMapRect) {
+                guard let annotation = item.base as? KiteAnnotation,
+                      let view = map.view(for: annotation) as? KiteAnnotationView else { continue }
+                view.applyZoomScale(map.zoomLevel)
+            }
+        }
+
         /// Walks a light band along jams. The route overlay itself stays the same object.
         private func ensureWave() {
             let want = ribbon != nil && (model.nav != nil || model.directions?.route != nil)
@@ -1138,17 +1194,27 @@ struct VelaMapView: UIViewRepresentable {
                             ribbon.live = true
                             ribbon.traveled = min(max(nav.progress?.alongMeters ?? ribbon.traveled, 0), ribbon.total)
                         }
-                        ribbon.phase += KiteMotion.waveStep
+                        let configuredFPS = KiteMotion.waveFrameRate
+                        let actualFPS = self.model.nav == nil ? configuredFPS : min(12, configuredFPS)
+                        ribbon.phase += KiteMotion.waveStep * CGFloat(configuredFPS / max(actualFPS, 1))
                         if ribbon.phase > 1 { ribbon.phase -= 1 }
                         (map.renderer(for: ribbon) as? RouteRibbonRenderer)?.setNeedsDisplay()
                     }
                     wavePump = pump
                     let link = CADisplayLink(target: pump, selector: #selector(WavePump.fire))
-                    let fps = KiteMotion.waveFrameRate
+                    let configuredFPS = KiteMotion.waveFrameRate
+                    // During live navigation, drawing the long route every display frame competes
+                    // with GPS and MapKit. Keep the same animation speed at a lighter 12 fps.
+                    let fps = self.model.nav == nil ? configuredFPS : min(12, configuredFPS)
                     link.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: fps, preferred: fps)
                     link.add(to: .main, forMode: .common)
                     waveLink = link
                 }
+                // The ribbon can already be animating in route preview when navigation starts.
+                // Re-apply the rate on every state transition, not only when creating the link.
+                let configuredFPS = KiteMotion.waveFrameRate
+                let fps = model.nav == nil ? configuredFPS : min(12, configuredFPS)
+                waveLink?.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: fps, preferred: fps)
             } else {
                 waveLink?.invalidate()
                 waveLink = nil
@@ -1539,7 +1605,7 @@ struct VelaMapView: UIViewRepresentable {
             let v = (map.dequeueReusableAnnotationView(withIdentifier: id) as? KiteAnnotationView)
                 ?? KiteAnnotationView(annotation: a, reuseIdentifier: id)
             v.annotation = a
-            v.configure(a, dark: dark)
+            v.configure(a, dark: dark, zoomLevel: map.zoomLevel)
             v.applyRotation(in: map)
             // Signs pop up the first time they show: with a bounce while you drive, softly otherwise.
             if a.layer == .roadEvent || a.layer == .waze || a.layer == .camera {
@@ -1629,14 +1695,27 @@ struct VelaMapView: UIViewRepresentable {
         }
 
         func mapView(_ map: MKMapView, regionDidChangeAnimated animated: Bool) {
-            // Reconcile viewport-dependent layers once the gesture/camera animation settles.
-            // updateUIView deliberately avoids doing this work for every pinch/pan frame.
+            noteHeading(map)
+            refreshVisibleIconScale(map)
+
+            if model.nav != nil {
+                // MapKit reports camera-follow changes repeatedly while driving. Avoid sorting
+                // road events, rebuilding heat overlays and querying viewport layers on every one.
+                refreshDataLayers(map)
+                guard Date().timeIntervalSince(lastNavViewportLoadAt) >= 12 else { return }
+                lastNavViewportLoadAt = Date()
+                loadWaze(map)
+                loadRoadEvents(map)
+                loadFuel(map)
+                return
+            }
+
+            // Outside navigation, reconcile the viewport after the user's gesture settles.
             render(map)
             loadCameras(map)
             loadWaze(map)
             loadRoadEvents(map)
             loadFuel(map)
-            noteHeading(map)
             CityAtlas.shared.consider(map)
         }
 
