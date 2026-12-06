@@ -44,21 +44,22 @@ final class CameraClusterAnnotationView: MKAnnotationView {
 
     override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
         super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
-        frame = CGRect(x: 0, y: 0, width: 31, height: 31)
-        bounds = CGRect(x: 0, y: 0, width: 31, height: 31)
+        // Compact count bubble for dense fixed-camera groups when the map is zoomed out.
+        frame = CGRect(x: 0, y: 0, width: 25, height: 25)
+        bounds = CGRect(x: 0, y: 0, width: 25, height: 25)
         backgroundColor = UIColor(hex: 0x12313B)
-        layer.cornerRadius = 15.5
-        layer.borderWidth = 1.4
+        layer.cornerRadius = 12.5
+        layer.borderWidth = 1.1
         layer.borderColor = UIColor(hex: 0x45DDF2).cgColor
         layer.shadowColor = UIColor.black.cgColor
-        layer.shadowOpacity = 0.24
-        layer.shadowRadius = 4
+        layer.shadowOpacity = 0.18
+        layer.shadowRadius = 3
         layer.shadowOffset = CGSize(width: 0, height: 1)
         countLabel.frame = bounds
         countLabel.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         countLabel.textAlignment = .center
         countLabel.textColor = .white
-        countLabel.font = .systemFont(ofSize: 10, weight: .bold)
+        countLabel.font = .systemFont(ofSize: 9, weight: .bold)
         addSubview(countLabel)
         canShowCallout = false
         collisionMode = .circle
@@ -70,7 +71,7 @@ final class CameraClusterAnnotationView: MKAnnotationView {
     func configure(_ cluster: MKClusterAnnotation) {
         let count = cluster.memberAnnotations.count
         countLabel.text = count > 99 ? "99+" : "\(count)"
-        accessibilityLabel = "\(count) fotoradarów"
+        accessibilityLabel = "\(count) kamer drogowych"
     }
 }
 
@@ -94,8 +95,11 @@ final class KiteAnnotationView: MKAnnotationView {
         isEnabled = a.tappable
         label.isHidden = true
         alpha = CGFloat(a.opacity)
-        clusteringIdentifier = a.layer == .camera ? "fixed-road-cameras" : nil
-        collisionMode = a.layer == .camera ? .circle : .none
+        // OSM fixed cameras and Waze fixed-camera reports share a cluster;
+        // mobile police reports stay separate and keep their own icon.
+        let isFixedCamera = a.layer == .camera || (a.layer == .waze && a.icon.hasPrefix("cam-"))
+        clusteringIdentifier = isFixedCamera ? "fixed-road-cameras" : nil
+        collisionMode = isFixedCamera ? .circle : .none
 
         if a.layer == .bubble {
             image = Self.pill(a.label, selected: a.routeSelected)
@@ -764,7 +768,8 @@ struct VelaMapView: UIViewRepresentable {
             let anns: [KiteAnnotation] = shown.map { a in
                 let m = KiteAnnotation(layer: .waze, id: a.id, coordinate: coord(a.location))
                 m.icon = MapIcons.wazeIconName(a)
-                m.big = a.kind == .police
+                // Static camera reports are not mobile police and should not pulse like patrols.
+                m.big = a.kind == .police && !m.icon.hasPrefix("cam-")
                 m.opacity = max(0.55, 1 - Date().timeIntervalSince(a.reportedAt) / 14_400)
                 return m
             }

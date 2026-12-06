@@ -135,6 +135,8 @@ private struct RouteQuickInfo: View {
             if settings.weatherOn {
                 WeatherMiniBadge()
                     .frame(maxWidth: 184, alignment: .trailing)
+                    // Give the weather badge a little more air only when the fuel-range warning is shown.
+                    .padding(.top, route.mode == .drive && fuelEstimate.warning != nil ? 3 : 0)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -569,10 +571,13 @@ struct RouteChips: View {
                             .font(.system(size: 17, weight: .semibold))
                             .foregroundColor(selected ? Color(hex: 0x80DCCB) : Color(hex: 0xAAB8C7))
                             .frame(width: 23)
+                        let polishSummary = route.summary?.replacingOccurrences(
+                            of: #"\s+and\s+"#,
+                            with: " i ",
+                            options: [.regularExpression, .caseInsensitive]
+                        ).trimmingCharacters(in: .whitespacesAndNewlines)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(selected ? "Wybrana trasa" : (route.summary.map {
-                                "Przez \($0.replacingOccurrences(of: " and ", with: " i ", options: .caseInsensitive))"
-                            } ?? "Alternatywna trasa"))
+                            Text(selected ? "Wybrana trasa" : (polishSummary.map { "Przez \($0)" } ?? "Alternatywna trasa"))
                                 .font(.system(size: 12, weight: .bold))
                                 .foregroundColor(Color(hex: 0xF0F4F8))
                                 .lineLimit(1)

@@ -95,18 +95,18 @@ enum MapIcons {
 
     /// Compact fixed-camera marker: no white outer frame, just a small camera glyph.
     private static func compactCamera(_ color: UIColor) -> UIImage {
-        let size = CGSize(width: 17, height: 17)
+        let size = CGSize(width: 15, height: 15)
         return UIGraphicsImageRenderer(size: size).image { _ in
-            let disc = CGRect(origin: .zero, size: size).insetBy(dx: 0.6, dy: 0.6)
+            let disc = CGRect(origin: .zero, size: size).insetBy(dx: 0.45, dy: 0.45)
             color.setFill()
             UIBezierPath(ovalIn: disc).fill()
 
-            // Small white CCTV body and lens; deliberately no heavy white rim.
+            // Compact CCTV glyph with no thick white outer frame.
             UIColor.white.setFill()
-            UIBezierPath(roundedRect: CGRect(x: 3.2, y: 5.7, width: 10.6, height: 7.3), cornerRadius: 1.8).fill()
-            UIBezierPath(roundedRect: CGRect(x: 6.1, y: 4.1, width: 4.6, height: 2.5), cornerRadius: 0.8).fill()
+            UIBezierPath(roundedRect: CGRect(x: 2.8, y: 5.0, width: 9.4, height: 6.3), cornerRadius: 1.5).fill()
+            UIBezierPath(roundedRect: CGRect(x: 5.35, y: 3.65, width: 4.2, height: 2.1), cornerRadius: 0.7).fill()
             color.setFill()
-            UIBezierPath(ovalIn: CGRect(x: 7.0, y: 7.2, width: 3.8, height: 3.8)).fill()
+            UIBezierPath(ovalIn: CGRect(x: 6.25, y: 6.45, width: 3.1, height: 3.1)).fill()
         }
     }
 
@@ -162,7 +162,16 @@ enum MapIcons {
         // Fixed camera records have their own map badge and matching detail-card icon.
         // Waze police reports keep the same police badge in Settings, on the map and in cards.
         let subtype = alert.subtype.uppercased()
-        if alert.id.hasPrefix("camera:") {
+        // Fixed-camera alerts (including the detail card created from an OSM camera pin)
+        // must never fall back to the blue police shield.
+        if alert.id.hasPrefix("camera:")
+            || subtype.contains("SPEED_CAMERA")
+            || subtype.contains("AVERAGE_SPEED_CAMERA")
+            || subtype.contains("PLATE_READER")
+            || subtype.contains("ROAD_MONITORING")
+            || subtype.contains("POLICE_CAMERA")
+            || subtype.contains("FIXED_SPEED_CAMERA")
+            || subtype.contains("CCTV") {
             if subtype.contains("PLATE") { return "cam-plate" }
             if subtype.contains("MONITORING") || subtype.contains("CCTV") { return "cam-watch" }
             return "cam-speed"
