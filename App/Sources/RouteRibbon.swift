@@ -75,8 +75,13 @@ final class RouteRibbon: NSObject, MKOverlay {
         let i = upperIndex(for: meters)
         let a = cum[i - 1], b = cum[i]
         let f = b > a + 0.01 ? (min(max(0, meters), total) - a) / (b - a) : 0
-        let p = line[i - 1], q = line[i]
-        return LatLng(lat: p.lat + (q.lat - p.lat) * f, lng: p.lng + (q.lng - p.lng) * f)
+        let p = line[i - 1]
+        let q = line[i]
+        let latitudeDelta: Double = q.lat - p.lat
+        let longitudeDelta: Double = q.lng - p.lng
+        let latitude: Double = p.lat + latitudeDelta * f
+        let longitude: Double = p.lng + longitudeDelta * f
+        return LatLng(latitude, longitude)
     }
 
     /// Vertex range covering meters a...b, including both ends, found without rescanning the route.
