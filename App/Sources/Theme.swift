@@ -12,7 +12,7 @@ enum Vela {
     static let accentDark = Color(hex: 0x0F3A5C)
     static let amber = Color(hex: 0xFFBD59)
     static let routeBlue = Color(hex: 0x2F7BFF)
-    static let routeLine = Color(hex: 0x45DDF2)
+    static let routeLine = Color(hex: 0xFFD166)
     static let navGreen = Color(hex: 0x0F3A5C)
     static let navBand = Color(hex: 0x07121C)
     static let open = Color(hex: 0x16A34A)

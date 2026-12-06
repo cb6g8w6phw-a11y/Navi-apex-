@@ -101,7 +101,7 @@ struct SettingsView: View {
                     carHero
                     settingsGroup {
                         menuRow("Głos i jazda", detail: "Polski lektor i tryb podróży",
-                                icon: "speaker.wave.2.fill", color: 0xB3161B, grouped: true) { drivingPage }
+                                icon: "speaker.wave.2.fill", color: 0x4FB3FF, grouped: true) { drivingPage }
                         groupLine
                         menuRow("Trasy", detail: "Objazd, tunel, granica",
                                 icon: "signpost.right.fill", color: 0x0891B2, grouped: true) { routesPage }
@@ -126,7 +126,7 @@ struct SettingsView: View {
                                 icon: "house.fill", color: 0x16A34A, grouped: true) { placesPage }
                         groupLine
                         menuRow("Historia jazd", detail: "Kilometry, czas i trasy do powtórzenia",
-                                icon: "clock.arrow.circlepath", color: 0xB3161B, grouped: true) {
+                                icon: "clock.arrow.circlepath", color: 0x4FB3FF, grouped: true) {
                             TripHistoryPage { rideAgain?($0, $1) }
                         }
                         groupLine
@@ -275,12 +275,12 @@ struct SettingsView: View {
     private var drivingPage: some View {
         Form {
             Section {
-                Toggle(isOn: $settings.voice) { SettingLabel("Prowadzenie głosem", detail: "Lektor czyta manewry w wybranym języku.", icon: "speaker.wave.2.fill", color: 0xB3161B) }
+                Toggle(isOn: $settings.voice) { SettingLabel("Prowadzenie głosem", detail: "Lektor czyta manewry w wybranym języku.", icon: "speaker.wave.2.fill", color: 0x4FB3FF) }
                 Picker(selection: $settings.language) {
                     Text("Polski").tag("pl")
                     Text("Deutsch").tag("de")
                     Text("English").tag("en")
-                } label: { SettingLabel("Język jazdy", detail: "Głos i komunikaty na trasie.", icon: "character.bubble.fill", color: 0xB3161B) }
+                } label: { SettingLabel("Język jazdy", detail: "Głos i komunikaty na trasie.", icon: "character.bubble.fill", color: 0x4FB3FF) }
                 Picker(selection: $settings.defaultMode) {
                     ForEach(TravelMode.allCases) { Text($0.label).tag($0) }
                 } label: { SettingLabel("Domyślny tryb podróży", icon: "car.fill", color: 0x2563EB) }
@@ -307,7 +307,7 @@ struct SettingsView: View {
                     SettingLabel("Prawdziwy czas objazdu", detail: "Objazd pojawi się dopiero po porównaniu aktualnego czasu obecnej trasy i alternatywy.", icon: "clock.fill", color: 0x2563EB)
                 }
                 Toggle(isOn: $mind.deadReckoning) {
-                    SettingLabel("Czujniki w tunelu", detail: "Żyroskop i akcelerometr wspierają GPS w aucie i na rowerze, gdy sygnał słabnie.", icon: "location.slash.fill", color: 0xB3161B)
+                    SettingLabel("Czujniki w tunelu", detail: "Żyroskop i akcelerometr wspierają GPS w aucie i na rowerze, gdy sygnał słabnie.", icon: "location.slash.fill", color: 0x4FB3FF)
                 }
                 Toggle(isOn: $mind.borderAssist) {
                     SettingLabel("Granica DE–PL", detail: "Wykrywa przejście tylko wtedy, gdy przebieg trasy prowadzi blisko zmapowanego przejazdu granicznego.", icon: "flag.fill", color: 0xDC2626)
@@ -320,7 +320,7 @@ struct SettingsView: View {
                 calibrationStepper("GPS słaby od", value: $mind.gpsTrust, range: 25...150, step: 5, suffix: " m",
                                    icon: "location.fill", color: 0x0891B2)
                 calibrationStepper("Korekta kierunku", value: $mind.headingTrim, range: -30...30, step: 1, suffix: "°",
-                                   icon: "location.north.line.fill", color: 0xB3161B)
+                                   icon: "location.north.line.fill", color: 0x4FB3FF)
                 Button {
                     withAnimation(KiteMotion.bounce) { calibrate?() }
                 } label: {

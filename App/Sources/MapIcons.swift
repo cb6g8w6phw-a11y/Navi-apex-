@@ -79,7 +79,7 @@ enum MapIcons {
             p.close()
             p.lineJoinStyle = .round
             ctx.cgContext.setShadow(offset: CGSize(width: 0, height: 2), blur: 3, color: UIColor.black.withAlphaComponent(0.4).cgColor)
-            UIColor(hex: 0xB3161B).setStroke()
+            UIColor(hex: 0x4FB3FF).setStroke()
             p.lineWidth = 7
             p.stroke()
             ctx.cgContext.setShadow(offset: .zero, blur: 0, color: nil)
@@ -363,7 +363,7 @@ enum MapIcons {
         return UIGraphicsImageRenderer(size: size).image { _ in
             UIColor.white.setFill()
             UIBezierPath(ovalIn: CGRect(origin: .zero, size: size).insetBy(dx: 1, dy: 1)).fill()
-            UIColor(hex: 0xFF3B3F).setStroke()
+            UIColor(hex: 0x8FD3FF).setStroke()
             let ring = UIBezierPath(ovalIn: CGRect(origin: .zero, size: size).insetBy(dx: 4, dy: 4))
             ring.lineWidth = 4
             ring.stroke()
@@ -383,7 +383,7 @@ enum MapIcons {
             let disc = UIBezierPath(ovalIn: CGRect(x: 6, y: 6, width: 64, height: 64))
             (dark ? UIColor(hex: 0x0F172A, alpha: 0.6) : UIColor(white: 1, alpha: 0.75)).setFill()
             disc.fill()
-            UIColor(hex: 0xFF3B3F, alpha: 0.75).setStroke()
+            UIColor(hex: 0x8FD3FF, alpha: 0.75).setStroke()
             disc.lineWidth = 2.5
             disc.stroke()
             let tip = CGPoint(x: 38, y: 13), left = CGPoint(x: 18, y: 60), right = CGPoint(x: 58, y: 60), notch = CGPoint(x: 38, y: 50)
@@ -398,11 +398,11 @@ enum MapIcons {
             g.saveGState()
             outline.addClip()
             let space = CGColorSpaceCreateDeviceRGB()
-            if let grad = CGGradient(colorsSpace: space, colors: [UIColor(hex: 0xFF8A8D).cgColor, UIColor(hex: 0xB3161B).cgColor] as CFArray, locations: [0, 1]) {
+            if let grad = CGGradient(colorsSpace: space, colors: [UIColor(hex: 0xBFE6FF).cgColor, UIColor(hex: 0x4FB3FF).cgColor] as CFArray, locations: [0, 1]) {
                 g.drawLinearGradient(grad, start: tip, end: CGPoint(x: 52, y: 60), options: [])
             }
             // The right half a shade darker.
-            UIColor(hex: 0x7A1418, alpha: 0.3).setFill()
+            UIColor(hex: 0x0F3A5C, alpha: 0.3).setFill()
             let shade = UIBezierPath()
             shade.move(to: tip); shade.addLine(to: right); shade.addLine(to: notch); shade.close()
             shade.fill()

@@ -64,7 +64,7 @@ struct NavigationOverlay: View {
                         .minimumScaleFactor(0.7)
                     Spacer(minLength: 8)
                     Button { model.endNavigation() } label: {
-                        Label("Zamknij", systemImage: "xmark")
+                        Label(L.t("Zamknij", "Schließen", "Close"), systemImage: "xmark")
                             .font(.system(size: 16, weight: .bold))
                             .padding(.horizontal, 14)
                             .frame(height: 40)
@@ -72,7 +72,7 @@ struct NavigationOverlay: View {
                             .background(Capsule().fill(Color(hex: 0xDC2626)))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Zamknij symulację")
+                    .accessibilityLabel(L.t("Zamknij symulację", "Simulation schließen", "Close simulation"))
                 }
                 .padding(.horizontal, 4)
             }
@@ -166,16 +166,16 @@ struct NavigationOverlay: View {
                     MapFab(icon: "location.north.fill", tint: Vela.accent, size: 48) {
                         model.recenterNav()
                     }
-                    .accessibilityLabel(nav.following ? "Pozycja na środku" : "Wróć do mojej lokalizacji")
-                    .accessibilityHint("Przywraca śledzenie Twojej pozycji na mapie")
+                    .accessibilityLabel(nav.following ? L.t("Pozycja na środku", "Position zentriert", "Position centered") : L.t("Wróć do mojej lokalizacji", "Zu meinem Standort zurückkehren", "Return to my location"))
+                    .accessibilityHint(L.t("Przywraca śledzenie Twojej pozycji na mapie", "Stellt die Standortverfolgung auf der Karte wieder her", "Restores location tracking on the map"))
                     .contextMenu {
                         if let here = model.userLatLng {
                             Button {
                                 UIPasteboard.general.string = String(format: "%.6f, %.6f", here.lat, here.lng)
-                            } label: { Label("Kopiuj współrzędne", systemImage: "doc.on.doc") }
+                            } label: { Label(L.t("Kopiuj współrzędne", "Koordinaten kopieren", "Copy coordinates"), systemImage: "doc.on.doc") }
                         }
                         Button { showClosure = true } label: {
-                            Label("Zgłoś zamknięcie", systemImage: "exclamationmark.triangle.fill")
+                            Label(L.t("Zgłoś zamknięcie", "Sperrung melden", "Report a closure"), systemImage: "exclamationmark.triangle.fill")
                         }
                     }
                     MapFab(icon: nav.muted ? "speaker.slash.fill" : "speaker.wave.2.fill", size: 36) { nav.muted.toggle() }
@@ -481,16 +481,16 @@ struct InstructionBanner: View {
                     HStack(alignment: .center, spacing: 8) {
                         Image(systemName: "road.lanes")
                             .foregroundColor(Vela.accent)
-                        Text(nav.currentRoad ?? "Trasa")
+                        Text(nav.currentRoad ?? L.t("Trasa", "Route", "Route"))
                             .lineLimit(1)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if let next = nav.thenManeuver {
-                            Text("Potem: " + next.instruction)
+                            Text(L.t("Potem: ", "Danach: ", "Then: ") + next.instruction)
                                 .lineLimit(2)
                                 .multilineTextAlignment(.trailing)
                                 .frame(maxWidth: 150, alignment: .trailing)
                         } else {
-                            Text("Szczegóły trasy")
+                            Text(L.t("Szczegóły trasy", "Routendetails", "Route details"))
                                 .lineLimit(1)
                                 .foregroundColor(.secondary)
                         }
@@ -512,7 +512,7 @@ struct InstructionBanner: View {
                 .strokeBorder(Vela.accent.opacity(expanded ? 0.26 : 0.17), lineWidth: 0.9)
         }
         .shadow(color: Vela.accent.opacity(expanded ? 0.12 : 0.07), radius: expanded ? 16 : 9, x: 0, y: 4)
-        .accessibilityLabel(expanded ? "Zwiń szczegóły manewru" : "Rozwiń szczegóły manewru")
+        .accessibilityLabel(expanded ? L.t("Zwiń szczegóły manewru", "Manöverdetails einklappen", "Collapse maneuver details") : L.t("Rozwiń szczegóły manewru", "Manöverdetails ausklappen", "Expand maneuver details"))
         .accessibilityHint("Dotknij, aby rozwinąć lub zwinąć kapsułkę nawigacji")
     }
 
@@ -520,7 +520,7 @@ struct InstructionBanner: View {
     private var thenView: some View {
         if let then = nav.thenManeuver {
             HStack(spacing: 6) {
-                Text("Potem").font(.system(size: 12, weight: .bold)).opacity(0.85)
+                Text(L.t("Potem", "Danach", "Then")).font(.system(size: 12, weight: .bold)).opacity(0.85)
                 Image(systemName: maneuverSymbol(then.type)).font(.system(size: 14, weight: .heavy))
                 if then.type == .roundabout, let n = then.exit {
                     // Which exit, so the next roundabout is known before the banner changes.
@@ -680,19 +680,19 @@ struct EndTripCard: View {
     var body: some View {
         VStack(spacing: 8) {
             VStack(spacing: 1) {
-                Text("Zakończyć tę trasę?").font(.system(size: 17, weight: .bold))
+                Text(L.t("Zakończyć tę trasę?", "Diese Route beenden?", "End this trip?")).font(.system(size: 17, weight: .bold))
                 Text("do \(destination)").font(.system(size: 13, weight: .medium))
                     .foregroundColor(Vela.muted(scheme)).lineLimit(1)
             }
             HStack(spacing: 8) {
                 Button(action: onKeep) {
-                    Text("Jadę dalej").font(.system(size: 15, weight: .bold))
+                    Text(L.t("Jadę dalej", "Weiterfahren", "Keep going")).font(.system(size: 15, weight: .bold))
                         .frame(maxWidth: .infinity).frame(height: 40)
                         .foregroundColor(.white)
                         .background(Capsule().fill(Vela.accentSoft))
                 }
                 Button(action: onEnd) {
-                    Text("Zakończ").font(.system(size: 15, weight: .bold))
+                    Text(L.t("Zakończ", "Beenden", "End")).font(.system(size: 15, weight: .bold))
                         .frame(maxWidth: .infinity).frame(height: 40)
                         .foregroundColor(.white)
                         .background(Capsule().fill(Vela.closedFill))
@@ -727,7 +727,7 @@ struct TripBar: View {
                     .background(Circle().fill(scheme == .dark ? Color(hex: 0x3B1820) : Color(hex: 0xFEE2E2)))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Zakończ trasę")
+            .accessibilityLabel(L.t("Zakończ trasę", "Route beenden", "End route"))
             VStack(spacing: 1) {
                 Text(Fmt.duration(remaining)).font(.system(size: 22, weight: .heavy))
                     .foregroundColor(.primary)
@@ -754,7 +754,7 @@ struct TripBar: View {
                     .background(Circle().fill(Color.primary.opacity(0.08)))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Kroki trasy")
+            .accessibilityLabel(L.t("Kroki trasy", "Routenschritte", "Route steps"))
         }
         .foregroundColor(.primary)
         .padding(.horizontal, 10)
@@ -816,7 +816,7 @@ struct ArrivedCard: View {
         HStack(spacing: 14) {
             Image(systemName: "flag.checkered").font(.system(size: 38, weight: .bold))
             VStack(alignment: .leading, spacing: 2) {
-                Text("Jesteś na miejscu").font(.system(size: 26, weight: .heavy))
+                Text(L.t("Jesteś na miejscu", "Sie sind angekommen", "You've arrived")).font(.system(size: 26, weight: .heavy))
                 Text(name).font(.system(size: 18, weight: .semibold)).lineLimit(1)
                 if let note { Text(note).font(.subheadline).opacity(0.85).lineLimit(2) }
             }
@@ -827,10 +827,10 @@ struct ArrivedCard: View {
                         .frame(width: 56, height: 56)
                         .background(Circle().fill(Color.white.opacity(0.22)))
                 }
-                .accessibilityLabel("Zapisz miejsce parkingowe")
+                .accessibilityLabel(L.t("Zapisz miejsce parkingowe", "Parkplatz speichern", "Save parking location"))
             }
             Button(action: done) {
-                Text("Gotowe").font(.system(size: 20, weight: .bold))
+                Text(L.t("Gotowe", "Fertig", "Done")).font(.system(size: 20, weight: .bold))
                     .padding(.horizontal, 20).frame(height: 56)
                     .background(Capsule().fill(Color.white.opacity(0.22)))
             }
@@ -860,7 +860,7 @@ struct CameraCard: View {
             HStack(spacing: 12) {
                 CameraBadge(kind: alert.kind, size: 42)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(over ? "Zwolnij" : title)
+                    Text(over ? L.t("Zwolnij", "Langsamer", "Slow down") : title)
                         .font(.system(size: 18, weight: .heavy))
                         .lineLimit(1).minimumScaleFactor(0.7)
                     Text(limitLine)

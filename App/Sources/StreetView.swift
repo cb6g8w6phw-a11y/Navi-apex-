@@ -1,8 +1,8 @@
 import Foundation
 
 /**
- * Google Street View, keyless: the same panorama lookup Google's own map pages use, a thumbnail
- * for the place page, and the image tiles the app's own viewer stitches into a 360° view.
+ * Google Street View through undocumented panorama lookup and image-tile endpoints.
+ * These are not the supported Street View Static API and may change without notice.
  */
 public enum StreetView {
     public struct Panorama: Equatable, Sendable {
@@ -48,7 +48,7 @@ public enum StreetView {
         let c = URLSessionConfiguration.ephemeral
         c.timeoutIntervalForRequest = 12
         c.httpAdditionalHeaders = [
-            "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+            "User-Agent": "Navapp-iOS/0.9.0",
             "Referer": "https://www.google.com/",
         ]
         return URLSession(configuration: c)

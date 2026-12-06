@@ -120,8 +120,7 @@ final class Navigator: ObservableObject {
     /** Steps already given a "Continue for 7 miles". */
     private var toldContinue: Set<Int> = []
     private var lastReroute = Date.distantPast
-    private var offRouteFixCount = 0
-    private var lastOffRouteFixTimestamp: TimeInterval = 0
+    private var rerouteHysteresis = RerouteHysteresis()
     /** Counts reroutes, so only the newest answer is used (adding a stop while one is loading). */
     private var rerouteRequest = 0
     /** Set once the trip is ended, so a late answer never talks or moves anything. */
@@ -386,18 +385,16 @@ final class Navigator: ObservableObject {
         if p.offsetMeters < 40 {
             joinedRoute = true
         }
-        if label == nil, p.offRoute, p.offsetMeters > rerouteThreshold,
-           fixTimestamp > lastOffRouteFixTimestamp + 0.1 {
-            offRouteFixCount += 1
-        } else {
-            // A trusted fix back on route (or a dead-reckoning estimate) breaks the GPS streak.
-            offRouteFixCount = 0
-        }
-        lastOffRouteFixTimestamp = max(lastOffRouteFixTimestamp, fixTimestamp)
-        if label == nil, p.offRoute, p.offsetMeters > rerouteThreshold, offRouteFixCount >= 3,
+        let rerouteReady = rerouteHysteresis.record(
+            isOffRoute: label == nil && p.offRoute,
+            offsetMeters: p.offsetMeters,
+            thresholdMeters: rerouteThreshold,
+            timestamp: fixTimestamp
+        )
+        if label == nil, p.offRoute, p.offsetMeters > rerouteThreshold, rerouteReady,
            !rerouting, (joinedRoute || p.offsetMeters > 400),
            Date().timeIntervalSince(lastReroute) > 3 {
-            offRouteFixCount = 0
+            rerouteHysteresis.resetStreak()
             reroute(from: loc)
             return
         }
@@ -1416,7 +1413,7 @@ final class Navigator: ObservableObject {
 
     private func reroute(from loc: CLLocation, quiet: Bool = false) {
         rerouting = true
-        offRouteFixCount = 0
+        rerouteHysteresis.resetStreak()
         lastReroute = Date()
         if !Connectivity.shared.online {
             // Without signal there's no new route to get: say so once, not every few seconds.

@@ -101,7 +101,7 @@ final class RouteRibbonRenderer: MKOverlayRenderer {
         let total = ribbon.total
         guard total > 1 else { return }
 
-        let routeCyan = UIColor(hex: 0x45DDF2)
+        let routeYellow = UIColor(hex: 0xFFD166)
         let routeWidth: CGFloat = 4.0
         let progress = ribbon.live ? min(max(ribbon.traveled, 0), total) : 0
         if progress > 1 {
