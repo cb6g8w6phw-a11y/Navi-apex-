@@ -37,6 +37,8 @@ actor OfflineOSMRouter {
         return URLSession(configuration: c)
     }()
 
+    init() {}
+
     #if DEBUG
     /// Builds a tiny in-memory OSM graph for unit tests; production tile loading is untouched.
     init(testOSMXML: Data, bounds: (Double, Double, Double, Double), mode: TravelMode) {
