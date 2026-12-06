@@ -91,7 +91,24 @@ enum MapIcons {
         }
     }
 
-    static func speedCamera() -> UIImage { roadShield() }
+    static func speedCamera() -> UIImage { compactCamera(UIColor(hex: 0x087F9B)) }
+
+    /// Compact fixed-camera marker: no white outer frame, just a small camera glyph.
+    private static func compactCamera(_ color: UIColor) -> UIImage {
+        let size = CGSize(width: 17, height: 17)
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            let disc = CGRect(origin: .zero, size: size).insetBy(dx: 0.6, dy: 0.6)
+            color.setFill()
+            UIBezierPath(ovalIn: disc).fill()
+
+            // Small white CCTV body and lens; deliberately no heavy white rim.
+            UIColor.white.setFill()
+            UIBezierPath(roundedRect: CGRect(x: 3.2, y: 5.7, width: 10.6, height: 7.3), cornerRadius: 1.8).fill()
+            UIBezierPath(roundedRect: CGRect(x: 6.1, y: 4.1, width: 4.6, height: 2.5), cornerRadius: 0.8).fill()
+            color.setFill()
+            UIBezierPath(ovalIn: CGRect(x: 7.0, y: 7.2, width: 3.8, height: 3.8)).fill()
+        }
+    }
 
     /// Blue tile with a white shield, the mark Apple puts on a reported camera or police.
     static func roadShield() -> UIImage {
@@ -135,32 +152,10 @@ enum MapIcons {
     }
 
     /** Vela's plate reader badge: purple rounded square with a CCTV camera on a mount. */
-    static func plateCamera() -> UIImage {
-        badge(UIColor(hex: 0x7B1FA2)) { purple in
-            UIColor.white.setFill()
-            UIBezierPath(roundedRect: CGRect(x: 12, y: 18, width: 18, height: 9), cornerRadius: 2).fill()
-            UIBezierPath(ovalIn: CGRect(x: 31 - 4.2, y: 22.5 - 4.2, width: 8.4, height: 8.4)).fill()
-            purple.setFill()
-            UIBezierPath(ovalIn: CGRect(x: 29, y: 20.5, width: 4, height: 4)).fill()
-            let arm = UIBezierPath()
-            arm.move(to: CGPoint(x: 17, y: 18)); arm.addLine(to: CGPoint(x: 17, y: 12))
-            arm.move(to: CGPoint(x: 12, y: 12)); arm.addLine(to: CGPoint(x: 24, y: 12))
-            arm.lineWidth = 2.4
-            UIColor.white.setStroke()
-            arm.stroke()
-        }
-    }
+    static func plateCamera() -> UIImage { compactCamera(UIColor(hex: 0x7B1FA2)) }
 
     /** A plain town camera: slate badge, small so a street of them stays readable. */
-    static func watchCamera() -> UIImage {
-        badge(UIColor(hex: 0x475569)) { slate in
-            UIColor.white.setFill()
-            UIBezierPath(roundedRect: CGRect(x: 11, y: 16, width: 16, height: 12), cornerRadius: 3).fill()
-            UIBezierPath(ovalIn: CGRect(x: 28, y: 18, width: 8, height: 8)).fill()
-            slate.setFill()
-            UIBezierPath(ovalIn: CGRect(x: 30, y: 20, width: 4, height: 4)).fill()
-        }
-    }
+    static func watchCamera() -> UIImage { compactCamera(UIColor(hex: 0x475569)) }
 
     /** One icon name for the map and report cards, including camera subtypes. */
     static func wazeIconName(_ alert: WazeAlert) -> String {

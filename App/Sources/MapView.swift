@@ -39,6 +39,41 @@ final class KiteAnnotation: NSObject, MKAnnotation {
     }
 }
 
+final class CameraClusterAnnotationView: MKAnnotationView {
+    private let countLabel = UILabel()
+
+    override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
+        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
+        frame = CGRect(x: 0, y: 0, width: 31, height: 31)
+        bounds = CGRect(x: 0, y: 0, width: 31, height: 31)
+        backgroundColor = UIColor(hex: 0x12313B)
+        layer.cornerRadius = 15.5
+        layer.borderWidth = 1.4
+        layer.borderColor = UIColor(hex: 0x45DDF2).cgColor
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowOpacity = 0.24
+        layer.shadowRadius = 4
+        layer.shadowOffset = CGSize(width: 0, height: 1)
+        countLabel.frame = bounds
+        countLabel.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        countLabel.textAlignment = .center
+        countLabel.textColor = .white
+        countLabel.font = .systemFont(ofSize: 10, weight: .bold)
+        addSubview(countLabel)
+        canShowCallout = false
+        collisionMode = .circle
+        displayPriority = .required
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func configure(_ cluster: MKClusterAnnotation) {
+        let count = cluster.memberAnnotations.count
+        countLabel.text = count > 99 ? "99+" : "\(count)"
+        accessibilityLabel = "\(count) fotoradarów"
+    }
+}
+
 final class KiteAnnotationView: MKAnnotationView {
     private let label = UILabel()
 
@@ -59,6 +94,8 @@ final class KiteAnnotationView: MKAnnotationView {
         isEnabled = a.tappable
         label.isHidden = true
         alpha = CGFloat(a.opacity)
+        clusteringIdentifier = a.layer == .camera ? "fixed-road-cameras" : nil
+        collisionMode = a.layer == .camera ? .circle : .none
 
         if a.layer == .bubble {
             image = Self.pill(a.label, selected: a.routeSelected)
@@ -81,19 +118,21 @@ final class KiteAnnotationView: MKAnnotationView {
         case .result, .selected: zPriority = MKAnnotationViewZPriority(rawValue: 600)
         case .mine: zPriority = MKAnnotationViewZPriority(rawValue: 500)
         case .waze: zPriority = MKAnnotationViewZPriority(rawValue: 400)
-        case .camera: zPriority = MKAnnotationViewZPriority(rawValue: 300)
+        case .camera:
+            zPriority = MKAnnotationViewZPriority(rawValue: 300)
+            displayPriority = .defaultHigh
         case .roadEvent: zPriority = MKAnnotationViewZPriority(rawValue: 350)
         case .fuel: zPriority = MKAnnotationViewZPriority(rawValue: 420)
         default: zPriority = MKAnnotationViewZPriority(rawValue: 200)
         }
         if a.layer == .result { displayPriority = MKFeatureDisplayPriority(rawValue: Float(max(1, 999 - a.rank))) }
-        if (a.layer == .camera || a.layer == .roadEvent || a.layer == .fuel) && a.big { transform = CGAffineTransform(scaleX: 1.25, y: 1.25) }
+        if (a.layer == .roadEvent || a.layer == .fuel) && a.big { transform = CGAffineTransform(scaleX: 1.25, y: 1.25) }
 
         setPulse(nil)
         if a.layer == .roadEvent, a.big {
             let ring: UIColor = a.icon == "road-closure" ? UIColor(hex: 0xD32F2F) : UIColor(hex: 0xFFB300)
             setPulse(ring)
-        } else if a.big, a.layer == .waze || a.layer == .camera {
+        } else if a.big, a.layer == .waze {
             setPulse(UIColor(hex: 0x1A73E8))
         }
 
@@ -682,7 +721,6 @@ struct VelaMapView: UIViewRepresentable {
                 case .watch: return s.watchCameras
                 }
             }
-            let cum = line.count >= 2 ? Geo.cumulative(line) : []
             let anns: [KiteAnnotation] = shown.map { c in
                 let a = KiteAnnotation(layer: .camera, id: "cam\(c.id)", coordinate: coord(c.location))
                 switch c.kind {
@@ -690,7 +728,6 @@ struct VelaMapView: UIViewRepresentable {
                 case .plate: a.icon = "cam-plate"
                 case .watch: a.icon = "cam-watch"
                 }
-                a.big = c.kind != .watch && !cum.isEmpty && Geo.project(c.location, on: line, cumulative: cum).offset < 40
                 return a
             }
             replaceAnnotations(&cameraAnns, anns, map)
@@ -727,7 +764,7 @@ struct VelaMapView: UIViewRepresentable {
             let anns: [KiteAnnotation] = shown.map { a in
                 let m = KiteAnnotation(layer: .waze, id: a.id, coordinate: coord(a.location))
                 m.icon = MapIcons.wazeIconName(a)
-                m.big = a.kind == .police || m.icon.hasPrefix("cam-")
+                m.big = a.kind == .police
                 m.opacity = max(0.55, 1 - Date().timeIntervalSince(a.reportedAt) / 14_400)
                 return m
             }
@@ -1329,12 +1366,28 @@ struct VelaMapView: UIViewRepresentable {
             guard Date().timeIntervalSince(pinDroppedAt) > 1 else { return }
             if annotation is MKUserLocation { return }
             if model.nav != nil {
-                guard let pin = annotation as? KiteAnnotation,
-                      pin.layer == .waze || pin.layer == .roadEvent || pin.layer == .camera else { return }
+                guard annotation is MKClusterAnnotation ||
+                      ((annotation as? KiteAnnotation).map { $0.layer == .waze || $0.layer == .roadEvent || $0.layer == .camera } ?? false) else { return }
             }
             if model.directions != nil, Date().timeIntervalSince(lastPickAt) < 0.5 { return }
             lastPickAt = Date()
             map.deselectAnnotation(annotation, animated: false)
+            if let cluster = annotation as? MKClusterAnnotation {
+                let members = cluster.memberAnnotations
+                guard !members.isEmpty else { return }
+                let latitudes = members.map { $0.coordinate.latitude }
+                let longitudes = members.map { $0.coordinate.longitude }
+                let center = CLLocationCoordinate2D(
+                    latitude: (latitudes.min()! + latitudes.max()!) / 2,
+                    longitude: (longitudes.min()! + longitudes.max()!) / 2
+                )
+                let span = MKCoordinateSpan(
+                    latitudeDelta: max(0.004, (latitudes.max()! - latitudes.min()!) * 1.5),
+                    longitudeDelta: max(0.004, (longitudes.max()! - longitudes.min()!) * 1.5)
+                )
+                map.setRegion(MKCoordinateRegion(center: center, span: span), animated: true)
+                return
+            }
             if model.nav == nil, let pin = annotation as? KiteAnnotation {
                 switch pin.layer {
                 case .waze, .camera, .fuel, .roadEvent:
@@ -1463,6 +1516,14 @@ struct VelaMapView: UIViewRepresentable {
         // MARK: Map delegate
 
         func mapView(_ map: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
+            if let cluster = annotation as? MKClusterAnnotation {
+                let id = "fixed-camera-cluster"
+                let view = (map.dequeueReusableAnnotationView(withIdentifier: id) as? CameraClusterAnnotationView)
+                    ?? CameraClusterAnnotationView(annotation: cluster, reuseIdentifier: id)
+                view.annotation = cluster
+                view.configure(cluster)
+                return view
+            }
             guard let a = annotation as? KiteAnnotation else { return nil }
             let id = "kite-\(a.layer)"
             let v = (map.dequeueReusableAnnotationView(withIdentifier: id) as? KiteAnnotationView)
