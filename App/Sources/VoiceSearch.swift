@@ -110,9 +110,9 @@ struct ListeningCard: View {
     var body: some View {
         VStack(spacing: 14) {
             ZStack {
-                Circle().fill(Vela.routeBlue.opacity(0.25)).frame(width: 84, height: 84)
+                Circle().fill(Vela.accentSoft.opacity(0.25)).frame(width: 84, height: 84)
                     .scaleEffect(pulse ? 1.15 : 0.9)
-                Circle().fill(Vela.routeBlue).frame(width: 60, height: 60)
+                Circle().fill(Vela.accentSoft).frame(width: 60, height: 60)
                 Image(systemName: "mic.fill").font(.system(size: 26, weight: .semibold)).foregroundColor(.white)
             }
             .onAppear { withAnimation(KiteMotion.pulse.repeatForever()) { pulse = true } }

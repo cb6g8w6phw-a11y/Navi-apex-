@@ -1,16 +1,13 @@
 import Foundation
 
 /**
- * Keyless Google Maps web search, the way Vela's Android extractor does it: warm a session
- * once (cookies), then call `/search?tbm=map` with Vela's `pb` and a desktop Chrome header set.
- * No key and no account. EU consent cookies are pre-seeded so no consent wall appears.
+ * Uses undocumented Google Maps web endpoints for search, autocomplete and directions.
+ * These are not part of the supported Google Maps Platform API and may change without notice.
  */
 public actor GoogleClient {
     public static let shared = GoogleClient()
 
-    static let userAgent =
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
-    static let secChUa = #""Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156""#
+    static let userAgent = "Navapp-iOS/0.9.0"
     static let searchEndpoint = "https://www.google.com/search?tbm=map&authuser=0&hl=en-GB&gl=gb"
     static let directionsEndpoint = "https://www.google.com/maps/preview/directions?authuser=0&hl=en-GB&gl=gb"
     static let suggestEndpoint = "https://www.google.com/s?tbm=map&gs_ri=maps&suggest=p&authuser=0&hl=en-GB&gl=gb"
@@ -108,12 +105,6 @@ public actor GoogleClient {
         r.setValue(xhr ? "*/*" : "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
                    forHTTPHeaderField: "Accept")
         r.setValue(Self.acceptLanguage, forHTTPHeaderField: "Accept-Language")
-        r.setValue(Self.secChUa, forHTTPHeaderField: "Sec-CH-UA")
-        r.setValue("?0", forHTTPHeaderField: "Sec-CH-UA-Mobile")
-        r.setValue("\"Windows\"", forHTTPHeaderField: "Sec-CH-UA-Platform")
-        r.setValue(xhr ? "empty" : "document", forHTTPHeaderField: "Sec-Fetch-Dest")
-        r.setValue(xhr ? "cors" : "navigate", forHTTPHeaderField: "Sec-Fetch-Mode")
-        r.setValue(xhr ? "same-origin" : "none", forHTTPHeaderField: "Sec-Fetch-Site")
         if let referer { r.setValue(referer, forHTTPHeaderField: "Referer") }
         let (data, resp) = try await session.data(for: r)
         if let http = resp as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {

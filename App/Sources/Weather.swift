@@ -424,7 +424,7 @@ struct RadarMiniMap: UIViewRepresentable {
         let map = MKMapView(frame: .zero)
         map.delegate = context.coordinator
         map.showsUserLocation = true
-        map.tintColor = UIColor(hex: 0xFF3B3F)
+        map.tintColor = UIColor(hex: 0x8FD3FF)
         map.showsCompass = false
         map.isPitchEnabled = false
         map.preferredConfiguration = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .muted)

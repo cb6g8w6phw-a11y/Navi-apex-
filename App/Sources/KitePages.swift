@@ -328,7 +328,7 @@ struct PlacePicker: View {
     private var current: Place? { kind == .home ? settings.home : settings.work }
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             List {
                 if query.trimmingCharacters(in: .whitespaces).isEmpty {
                     Section {
@@ -336,7 +336,7 @@ struct PlacePicker: View {
                             HStack(spacing: 14) {
                                 Image(systemName: "location.fill").font(.system(size: 18, weight: .bold))
                                     .foregroundColor(.white).frame(width: 40, height: 40)
-                                    .background(Circle().fill(Vela.routeBlue))
+                                    .background(Circle().fill(Vela.accentSoft))
                                 Text("Użyj miejsca, w którym jestem").font(.system(size: 19, weight: .semibold)).foregroundColor(.primary)
                                 Spacer()
                                 if locating { ProgressView() }
@@ -373,6 +373,9 @@ struct PlacePicker: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Anuluj") { dismiss() } } }
         }
+        .background(PageBackdrop())
+        .toolbarBackground(Vela.sheet(scheme), for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
     }
 
     private func row(_ p: Place) -> some View {

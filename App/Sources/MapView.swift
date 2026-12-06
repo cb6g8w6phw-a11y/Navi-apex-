@@ -50,7 +50,7 @@ final class CameraClusterAnnotationView: MKAnnotationView {
         backgroundColor = UIColor(hex: 0x12313B)
         layer.cornerRadius = 14
         layer.borderWidth = 1.4
-        layer.borderColor = UIColor(hex: 0x45DDF2).cgColor
+        layer.borderColor = UIColor(hex: 0xFFD166).cgColor
         layer.shadowColor = UIColor.black.cgColor
         layer.shadowOpacity = 0.18
         layer.shadowRadius = 3
@@ -1624,7 +1624,7 @@ struct VelaMapView: UIViewRepresentable {
             if let line = overlay as? MKPolyline {
                 // A missing style entry must never make an active MKPolyline invisible.
                 let st = lineStyles[ObjectIdentifier(line)] ??
-                    LineStyle(color: UIColor(hex: 0x45DDF2), width: 4.8, alpha: 0.92, relative: 0.78)
+                    LineStyle(color: UIColor(hex: 0xFFD166), width: 4.8, alpha: 0.92, relative: 0.78)
                 if let colors = st.gradient {
                     let r = RoadGradientRenderer(polyline: line)
                     r.setColors(colors, locations: [0, 1])

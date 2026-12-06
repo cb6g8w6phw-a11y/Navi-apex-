@@ -37,6 +37,26 @@ actor OfflineOSMRouter {
         return URLSession(configuration: c)
     }()
 
+    #if DEBUG
+    /// Builds a tiny in-memory OSM graph for unit tests; production tile loading is untouched.
+    init(testOSMXML: Data, bounds: (Double, Double, Double, Double), mode: TravelMode) {
+        if let parsed = Self.parse(testOSMXML, bounds: bounds, mode: mode) {
+            graph = parsed
+            nodeByID = Dictionary(uniqueKeysWithValues: parsed.nodes.map { ($0.id, $0) })
+            adjacency = Dictionary(grouping: parsed.edges, by: \.from)
+            for node in parsed.nodes {
+                spatialGrid[Self.gridKey(node.lat, node.lon), default: []].append(node.id)
+            }
+            graphMaxSpeedMps = Dictionary(uniqueKeysWithValues: TravelMode.allCases.map { ($0.rawValue, 100.0) })
+        }
+    }
+
+    /// Calls the same graph search as production, bypassing only network tile acquisition.
+    func testRoute(from start: LatLng, to end: LatLng, mode: TravelMode) -> Route? {
+        makeRoute(from: start, to: end, mode: mode, avoidHighways: false, avoidTolls: false)
+    }
+    #endif
+
     func route(from start: LatLng, to end: LatLng, mode: TravelMode, via: [LatLng] = [],
                avoidHighways: Bool = false, avoidTolls: Bool = false) async -> Route? {
         let points = [start] + via + [end]

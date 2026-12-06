@@ -1,22 +1,18 @@
 import SwiftUI
 import UIKit
 
-/// A small, parameterised motion system for Navapp. The profiles are tuned by mass,
-/// stiffness and damping rather than SwiftUI's one-size spring presets.
+/// Shared spring profiles for Navapp's controls, chips, cards, drawers and sheets.
 enum NavMotionEngine {
     enum Element {
         case control, chip, card, drawer, sheet
     }
 
     struct Physics {
-        let mass: CGFloat
-        let stiffness: CGFloat
-        let damping: CGFloat
-        let overshoot: CGFloat
-        let glow: Double
+        let response: Double
+        let dampingFraction: Double
 
         var animation: Animation {
-            .interpolatingSpring(mass: mass, stiffness: stiffness, damping: damping, initialVelocity: 0)
+            .spring(response: response, dampingFraction: dampingFraction)
         }
     }
 
@@ -26,26 +22,24 @@ enum NavMotionEngine {
         let base: Physics
         switch element {
         case .control:
-            base = Physics(mass: 0.48, stiffness: 520, damping: 31, overshoot: 0.035, glow: 0.10)
+            base = Physics(response: 0.30, dampingFraction: 0.86)
         case .chip:
-            base = Physics(mass: 0.68, stiffness: 410, damping: 30, overshoot: 0.045, glow: 0.13)
+            base = Physics(response: 0.34, dampingFraction: 0.82)
         case .card:
-            base = Physics(mass: 1.05, stiffness: 285, damping: 28, overshoot: 0.055, glow: 0.16)
+            base = Physics(response: 0.40, dampingFraction: 0.80)
         case .drawer:
-            base = Physics(mass: 1.28, stiffness: 225, damping: 27, overshoot: 0.065, glow: 0.18)
+            base = Physics(response: 0.46, dampingFraction: 0.78)
         case .sheet:
-            base = Physics(mass: 1.42, stiffness: 205, damping: 28, overshoot: 0.055, glow: 0.20)
+            base = Physics(response: 0.50, dampingFraction: 0.80)
         }
 
         switch style {
         case .fast:
-            return Physics(mass: base.mass * 0.90, stiffness: base.stiffness * 1.18,
-                           damping: base.damping * 0.94, overshoot: base.overshoot, glow: base.glow)
+            return Physics(response: base.response * 0.86, dampingFraction: base.dampingFraction)
         case .standard:
-            return base
+            return Physics(response: base.response, dampingFraction: base.dampingFraction)
         case .gentle:
-            return Physics(mass: base.mass * 1.12, stiffness: base.stiffness * 0.82,
-                           damping: base.damping * 1.08, overshoot: base.overshoot * 0.55, glow: base.glow * 0.8)
+            return Physics(response: base.response * 1.18, dampingFraction: base.dampingFraction)
         }
     }
 
