@@ -14,7 +14,9 @@ targets:
       - App/Assets.xcassets
     dependencies:
       - target: ApexWidgets
-    scheme: {}
+    scheme:
+      testTargets:
+        - KiteTests
     info:
       path: App/Info.plist
       properties:
@@ -103,12 +105,3 @@ targets:
         MARKETING_VERSION: "0.9.0"
         CURRENT_PROJECT_VERSION: "4"
 
-schemes:
-  Kite:
-    build:
-      targets:
-        Kite: all
-    test:
-      config: Debug
-      targets:
-        - KiteTests
