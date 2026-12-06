@@ -172,6 +172,8 @@ final class KiteAnnotationView: MKAnnotationView {
         switch a.layer {
         case .camera:
             scale = base
+        case .waze where a.icon.hasPrefix("cam-"):
+            scale = base
         case .waze where a.big:
             scale = min(1.22, max(0.94, 0.96 + (zoomLevel - 10) * 0.032))
         case .signal, .roadEvent:
@@ -1211,6 +1213,11 @@ struct VelaMapView: UIViewRepresentable {
                     link.add(to: .main, forMode: .common)
                     waveLink = link
                 }
+                // The ribbon can already be animating in route preview when navigation starts.
+                // Re-apply the rate on every state transition, not only when creating the link.
+                let configuredFPS = KiteMotion.waveFrameRate
+                let fps = model.nav == nil ? configuredFPS : min(12, configuredFPS)
+                waveLink?.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: fps, preferred: fps)
             } else {
                 waveLink?.invalidate()
                 waveLink = nil
