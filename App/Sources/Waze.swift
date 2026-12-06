@@ -140,6 +140,16 @@ public struct WazeAlert: Hashable, Sendable, Identifiable {
     /** „Policja przed tobą.” i podobne, dla lektora. */
     public var spoken: String {
         switch subtype {
+        case "SPEED_CAMERA", "CAMERA", "POLICE_CAMERA", "FIXED_SPEED_CAMERA":
+            return "Fotoradar stacjonarny przed tobą."
+        case "RED_LIGHT_CAMERA", "TRAFFIC_LIGHT_CAMERA":
+            return "Fotoradar na czerwonym świetle przed tobą."
+        case "AVERAGE_SPEED_CAMERA", "SECTION_CONTROL", "AVERAGE_SPEED_CONTROL":
+            return "Odcinkowy pomiar prędkości przed tobą."
+        case "PLATE_READER":
+            return "Czytnik tablic rejestracyjnych przed tobą."
+        case "ROAD_MONITORING":
+            return "Monitoring drogowy przed tobą."
         case "HAZARD_ON_SHOULDER_CAR_STOPPED": return "Auto na poboczu przed tobą."
         case "HAZARD_ON_ROAD_CAR_STOPPED": return "Auto na jezdni przed tobą."
         case "ACCIDENT_MAJOR": return "Poważny wypadek przed tobą."
