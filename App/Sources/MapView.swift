@@ -499,11 +499,16 @@ struct VelaMapView: UIViewRepresentable {
         func updateKey(for map: MKMapView) -> Int {
             var hasher = Hasher()
             hasher.combine(model.tab)
-            hasher.combine(map.zoomLevel)
             hasher.combine(model.selected?.id)
             hasher.combine(model.results.map(\.id))
             hasher.combine(model.nav?.route.id)
+            hasher.combine(model.directions?.route?.id)
+            hasher.combine(model.directions?.current.map(\.id))
+            hasher.combine(model.directions?.selected)
+            hasher.combine(model.directions?.mode.rawValue)
+            hasher.combine(model.directions?.transit)
             hasher.combine(model.directions != nil)
+            hasher.combine(model.settings.defaultMode.rawValue)
             let settings = model.settings
             hasher.combine(settings.satellite)
             hasher.combine(settings.traffic)
@@ -976,14 +981,9 @@ struct VelaMapView: UIViewRepresentable {
             let navigating = model.nav != nil
             let trip = navigating ? nil : model.directions?.pickedTrip
             func geometryKey(_ route: Route?) -> String {
-                guard let route else { return "-" }
-                var hasher = Hasher()
-                hasher.combine(route.polyline.count)
-                for point in route.polyline {
-                    hasher.combine(point.lat.bitPattern)
-                    hasher.combine(point.lng.bitPattern)
-                }
-                return "\(route.id.uuidString):\(route.polyline.count):\(hasher.finalize())"
+                // Route geometry is immutable after creation; its UUID is the stable cache key.
+                // Hashing every coordinate on each map update stalled long routes while driving.
+                route?.id.uuidString ?? "-"
             }
             let geomId = (navigating ? "nav|" : "plan|") + (trip?.id.uuidString ?? "")
                 + geometryKey(main) + alts.map(geometryKey).joined(separator: ",")
@@ -993,8 +993,9 @@ struct VelaMapView: UIViewRepresentable {
                 lockedRouteId = geomId
                 lockedLines = []
                 func bake(_ pts: [LatLng], _ style: LineStyle) {
-                    let dense = Geo.densify(pts, step: 40)
-                    if let l = makeLine(dense, style) { lockedLines.append(l) }
+                    // Routing geometry is already detailed; interpolating every 40 m only
+                    // multiplied the number of MapKit vertices without adding road detail.
+                    if let l = makeLine(pts, style) { lockedLines.append(l) }
                 }
                 // Other routes stay put. The driven line is the ribbon, not a polyline rebuilt as you move.
                 let pool = alts + (main.map { [$0] } ?? [])
@@ -1133,6 +1134,10 @@ struct VelaMapView: UIViewRepresentable {
                     let pump = WavePump()
                     pump.tick = { [weak self] in
                         guard let self, let ribbon = self.ribbon, let map = self.model.map else { return }
+                        if let nav = self.model.nav, nav.route.id == ribbon.routeId {
+                            ribbon.live = true
+                            ribbon.traveled = min(max(nav.progress?.alongMeters ?? ribbon.traveled, 0), ribbon.total)
+                        }
                         ribbon.phase += KiteMotion.waveStep
                         if ribbon.phase > 1 { ribbon.phase -= 1 }
                         (map.renderer(for: ribbon) as? RouteRibbonRenderer)?.setNeedsDisplay()
@@ -1624,18 +1629,13 @@ struct VelaMapView: UIViewRepresentable {
         }
 
         func mapView(_ map: MKMapView, regionDidChangeAnimated animated: Bool) {
-            // Zooming across a layer's limit shows or hides it.
-            let z = map.zoomLevel
-            let now = [z >= 11, z >= 14, z >= 10, z >= 9]
-            if now != gates { render(map) }
+            // Reconcile viewport-dependent layers once the gesture/camera animation settles.
+            // updateUIView deliberately avoids doing this work for every pinch/pan frame.
+            render(map)
             loadCameras(map)
             loadWaze(map)
-            loadRail(map)
             loadRoadEvents(map)
             loadFuel(map)
-            renderRoadEvents(map)
-            renderUserClosures(map)
-            renderFuel(map)
             noteHeading(map)
             CityAtlas.shared.consider(map)
         }
@@ -1650,7 +1650,10 @@ struct VelaMapView: UIViewRepresentable {
         func mapView(_ map: MKMapView, didUpdate userLocation: MKUserLocation) {
             guard let loc = userLocation.location, !movedToUser else { return }
             movedToUser = true
-            guard model.results.isEmpty, model.selected == nil else { return }
+            // A late first GPS fix must not pull the camera away from a destination or route
+            // that the user has just selected.
+            guard model.nav == nil, model.directions == nil,
+                  model.results.isEmpty, model.selected == nil else { return }
             map.setCenter(loc.coordinate, zoomLevel: 15, animated: false)
         }
     }
