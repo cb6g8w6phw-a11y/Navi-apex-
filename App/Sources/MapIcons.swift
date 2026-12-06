@@ -169,6 +169,8 @@ enum MapIcons {
             || subtype.contains("AVERAGE_SPEED_CAMERA")
             || subtype.contains("PLATE_READER")
             || subtype.contains("ROAD_MONITORING")
+            || subtype.contains("POLICE_CAMERA")
+            || subtype.contains("FIXED_SPEED_CAMERA")
             || subtype.contains("CCTV") {
             if subtype.contains("PLATE") { return "cam-plate" }
             if subtype.contains("MONITORING") || subtype.contains("CCTV") { return "cam-watch" }
