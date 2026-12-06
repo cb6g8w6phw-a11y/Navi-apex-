@@ -48,101 +48,110 @@ final class RouteRibbon: NSObject, MKOverlay {
 
     var total: Double { cum.last ?? 0 }
 
+    /// First cumulative-distance index at or after the requested distance, in O(log n).
+    private func upperIndex(for meters: Double) -> Int {
+        guard cum.count >= 2 else { return 0 }
+        let target = min(max(0, meters), total)
+        var low = 1
+        var high = cum.count - 1
+        while low < high {
+            let mid = (low + high) / 2
+            if cum[mid] < target { low = mid + 1 } else { high = mid }
+        }
+        return low
+    }
+
     func mapPoint(at meters: Double) -> MKMapPoint {
         guard mapPoints.count >= 2, cum.count == mapPoints.count else { return mapPoints.first ?? MKMapPoint() }
-        let m = min(max(0, meters), total)
-        var i = 1
-        while i < cum.count - 1 && cum[i] < m { i += 1 }
+        let i = upperIndex(for: meters)
         let a = cum[i - 1], b = cum[i]
-        let f = b > a + 0.01 ? (m - a) / (b - a) : 0
+        let f = b > a + 0.01 ? (min(max(0, meters), total) - a) / (b - a) : 0
         let p = mapPoints[i - 1], q = mapPoints[i]
         return MKMapPoint(x: p.x + (q.x - p.x) * f, y: p.y + (q.y - p.y) * f)
     }
 
-    /// Vertex range covering meters a...b, including both ends.
+    func point(at meters: Double) -> LatLng {
+        guard line.count >= 2, cum.count == line.count else { return line.first ?? LatLng(0, 0) }
+        let i = upperIndex(for: meters)
+        let a = cum[i - 1], b = cum[i]
+        let f = b > a + 0.01 ? (min(max(0, meters), total) - a) / (b - a) : 0
+        let p = line[i - 1], q = line[i]
+        return LatLng(lat: p.lat + (q.lat - p.lat) * f, lng: p.lng + (q.lng - p.lng) * f)
+    }
+
+    /// Vertex range covering meters a...b, including both ends, found without rescanning the route.
     func indices(from a: Double, to b: Double) -> (Int, Int)? {
         guard cum.count >= 2, b > a + 0.5 else { return nil }
-        var i0 = 0
-        while i0 < cum.count - 1 && cum[i0 + 1] < a { i0 += 1 }
-        var i1 = i0 + 1
-        while i1 < cum.count - 1 && cum[i1] < b { i1 += 1 }
-        return (i0, i1)
+        let first = max(0, upperIndex(for: a) - 1)
+        let last = max(first + 1, upperIndex(for: b))
+        return (first, min(last, cum.count - 1))
     }
 }
 
 final class RouteRibbonRenderer: MKOverlayRenderer {
     private let nineFlowSlices = 9
+
     override func draw(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) {
         guard let ribbon = overlay as? RouteRibbon, ribbon.mapPoints.count >= 2 else { return }
         let total = ribbon.total
         guard total > 1 else { return }
 
-        // One slim route stroke only: no casing, underlay or outer glow.
         let routeCyan = UIColor(hex: 0x45DDF2)
         let routeWidth: CGFloat = 4.0
         let progress = ribbon.live ? min(max(ribbon.traveled, 0), total) : 0
-        if ribbon.live && progress > 1 {
+        if progress > 1 {
             stroke(ribbon, 0, progress, UIColor(hex: 0x64748B), routeWidth, 0.92, zoomScale, context)
         }
+
         let remainingStart = ribbon.live ? progress : 0
         let remaining = max(0, total - remainingStart)
         if remaining > 1 {
-            stroke(ribbon, remainingStart, total, routeCyan, routeWidth, 1.0, zoomScale, context)
+            stroke(ribbon, remainingStart, total, routeCyan, routeWidth, 1, zoomScale, context)
         }
 
-        // Traffic colours remain local to the affected road sections.
-        let step = 12.0
-        var start = remainingStart
-        while start < total {
-            let end = min(total, start + step)
-            let middle = (start + end) * 0.5
-            let color = trafficColor(at: middle, spans: ribbon.spans, base: routeCyan)
-            stroke(ribbon, start, end, color, routeWidth, 1, zoomScale, context)
-            start = end
+        // Paint only real traffic spans. The previous 12-metre loop repeatedly searched
+        // the route from its first vertex, producing quadratic work on long journeys.
+        if remaining > 1 {
+            for span in ribbon.spans {
+                let a = max(remainingStart, max(0, span.a))
+                let b = min(total, span.b)
+                guard b > a + 1 else { continue }
+                let target: UIColor
+                switch span.level {
+                case 3: target = UIColor(hex: 0xE52B36)
+                case 2: target = UIColor(hex: 0xFF514D)
+                default: target = UIColor(hex: 0x36BFA1)
+                }
+                let fade = min(42.0, max(10.0, (b - a) * 0.32))
+                let fadeInEnd = min(b, a + fade)
+                let fadeOutStart = max(fadeInEnd, b - fade)
+                if fadeInEnd > a + 0.5 {
+                    stroke(ribbon, a, fadeInEnd, mix(routeCyan, target, 0.55), routeWidth, 1, zoomScale, context)
+                }
+                if fadeOutStart > fadeInEnd + 0.5 {
+                    stroke(ribbon, fadeInEnd, fadeOutStart, target, routeWidth, 1, zoomScale, context)
+                }
+                if b > fadeOutStart + 0.5 {
+                    stroke(ribbon, fadeOutStart, b, mix(routeCyan, target, 0.55), routeWidth, 1, zoomScale, context)
+                }
+            }
         }
 
-        // A narrow cyan-to-white light band travels along the entire remaining route.
-        // It runs in preview as well as navigation; the route geometry itself never rebuilds.
+        // A narrow cyan-to-white light band travels along the remaining route.
         if remaining > 1 {
             let band = min(remaining, min(760.0, max(180.0, remaining * 0.10)))
             let pulseStart = remainingStart + max(0, remaining - band) * Double(ribbon.phase)
-            let slices =  nineFlowSlices
-            for index in 0..<slices {
-                let a = pulseStart + band * Double(index) / Double(slices)
-                let b = pulseStart + band * Double(index + 1) / Double(slices)
-                let position = (Double(index) + 0.5) / Double(slices)
+            for index in 0..<nineFlowSlices {
+                let a = pulseStart + band * Double(index) / Double(nineFlowSlices)
+                let b = pulseStart + band * Double(index + 1) / Double(nineFlowSlices)
+                let position = (Double(index) + 0.5) / Double(nineFlowSlices)
                 let glow = 1 - abs(position - 0.5) * 2
                 let color = mix(routeCyan, UIColor.white, CGFloat(0.16 + glow * 0.72))
                 stroke(ribbon, a, b, color, routeWidth, 0.92, zoomScale, context)
             }
         }
 
-        // Direction chevrons belong to live guidance only; route preview stays clean.
         if ribbon.live { drawChevrons(ribbon, zoomScale: zoomScale, in: mapRect, context: context) }
-    }
-
-    private func trafficColor(at meters: Double, spans: [(a: Double, b: Double, level: Int)], base: UIColor) -> UIColor {
-        let amber = UIColor(hex: 0x36BFA1)
-        let red = UIColor(hex: 0xFF514D)
-        let deepRed = UIColor(hex: 0xE52B36)
-        var result = base
-        for span in spans {
-            let length = max(0, span.b - span.a)
-            guard length > 0 else { continue }
-            let fade = min(42.0, max(10.0, length * 0.32))
-            let entering = smoothstep((meters - (span.a - fade)) / (2 * fade))
-            let leaving = 1 - smoothstep((meters - (span.b - fade)) / (2 * fade))
-            let amount = min(entering, leaving)
-            guard amount > 0.001 else { continue }
-            let target = span.level >= 3 ? deepRed : (span.level == 2 ? red : amber)
-            result = mix(result, target, amount)
-        }
-        return result
-    }
-
-    private func smoothstep(_ value: Double) -> CGFloat {
-        let x = CGFloat(min(max(value, 0), 1))
-        return x * x * (3 - 2 * x)
     }
 
     private func mix(_ first: UIColor, _ second: UIColor, _ amount: CGFloat) -> UIColor {
@@ -156,7 +165,8 @@ final class RouteRibbonRenderer: MKOverlayRenderer {
                        alpha: a1 + (a2 - a1) * amount)
     }
 
-    private func stroke(_ ribbon: RouteRibbon, _ a: Double, _ b: Double, _ color: UIColor, _ width: CGFloat, _ alpha: CGFloat, _ zoom: MKZoomScale, _ context: CGContext) {
+    private func stroke(_ ribbon: RouteRibbon, _ a: Double, _ b: Double, _ color: UIColor,
+                        _ width: CGFloat, _ alpha: CGFloat, _ zoom: MKZoomScale, _ context: CGContext) {
         guard let (i0, i1) = ribbon.indices(from: a, to: b), i1 > i0 else { return }
         let path = CGMutablePath()
         path.move(to: point(for: ribbon.mapPoint(at: a)))
@@ -176,46 +186,44 @@ final class RouteRibbonRenderer: MKOverlayRenderer {
         context.restoreGState()
     }
 
-    /// White direction marks. Drawn with the line, so they are not annotations that get deleted and reborn.
+    /// White direction marks are part of the route drawing, not annotations that get replaced.
     private func drawChevrons(_ ribbon: RouteRibbon, zoomScale: MKZoomScale, in mapRect: MKMapRect, context: CGContext) {
-        let total = ribbon.total
         let start = ribbon.traveled + 180
-        let end = min(total, ribbon.traveled + 7_000)
+        let end = min(ribbon.total, ribbon.traveled + 7_000)
         guard end > start else { return }
         let len = 8 / zoomScale
         let wing = 5.2 / zoomScale
         let pad = mapRect.insetBy(dx: -2_000, dy: -2_000)
-        var m = ceil(start / 220) * 220
+        var meters = ceil(start / 220) * 220
         context.saveGState()
         context.setLineCap(.round)
         context.setLineJoin(.round)
-        while m < end {
-            let mp = ribbon.mapPoint(at: m)
-            if pad.contains(mp) {
-                let br = Geo.bearing(
-                    Geo.point(along: ribbon.line, meters: max(0, m - 16), cumulative: ribbon.cum),
-                    Geo.point(along: ribbon.line, meters: min(total, m + 16), cumulative: ribbon.cum)
-                ) * .pi / 180
-                let dx = CGFloat(sin(br)), dy = CGFloat(-cos(br))
-                let px = CGFloat(cos(br)), py = CGFloat(sin(br))
-                let c = point(for: mp)
-                let tip = CGPoint(x: c.x + dx * len, y: c.y + dy * len)
-                let left = CGPoint(x: c.x - dx * len * 0.15 + px * wing, y: c.y - dy * len * 0.15 + py * wing)
-                let right = CGPoint(x: c.x - dx * len * 0.15 - px * wing, y: c.y - dy * len * 0.15 - py * wing)
-                let v = CGMutablePath()
-                v.move(to: left)
-                v.addLine(to: tip)
-                v.addLine(to: right)
+        while meters < end {
+            let mapPoint = ribbon.mapPoint(at: meters)
+            if pad.contains(mapPoint) {
+                let before = ribbon.point(at: max(0, meters - 16))
+                let after = ribbon.point(at: min(ribbon.total, meters + 16))
+                let bearing = Geo.bearing(before, after) * .pi / 180
+                let dx = CGFloat(sin(bearing)), dy = CGFloat(-cos(bearing))
+                let px = CGFloat(cos(bearing)), py = CGFloat(sin(bearing))
+                let center = point(for: mapPoint)
+                let tip = CGPoint(x: center.x + dx * len, y: center.y + dy * len)
+                let left = CGPoint(x: center.x - dx * len * 0.15 + px * wing, y: center.y - dy * len * 0.15 + py * wing)
+                let right = CGPoint(x: center.x - dx * len * 0.15 - px * wing, y: center.y - dy * len * 0.15 - py * wing)
+                let chevron = CGMutablePath()
+                chevron.move(to: left)
+                chevron.addLine(to: tip)
+                chevron.addLine(to: right)
                 context.setStrokeColor(UIColor(hex: 0x042F2C).cgColor)
                 context.setLineWidth(5.2 / zoomScale)
-                context.addPath(v)
+                context.addPath(chevron)
                 context.strokePath()
                 context.setStrokeColor(UIColor.white.cgColor)
                 context.setLineWidth(2.6 / zoomScale)
-                context.addPath(v)
+                context.addPath(chevron)
                 context.strokePath()
             }
-            m += 220
+            meters += 220
         }
         context.restoreGState()
     }

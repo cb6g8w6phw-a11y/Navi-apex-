@@ -1,5 +1,13 @@
 import SwiftUI
 
+/** Normalize English conjunctions returned by route providers in visible Polish route labels. */
+private func polishRouteSummary(_ summary: String) -> String {
+    summary
+        .replacingOccurrences(of: #"\\band\\b"#, with: "i", options: [.regularExpression, .caseInsensitive])
+        .replacingOccurrences(of: #"\\s+"#, with: " ", options: .regularExpression)
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+}
+
 /** Route preview: the from/to card on top, routes on the map, the trip sheet below. */
 struct DirectionsOverlay: View {
     @ObservedObject var model: AppModel
@@ -399,6 +407,9 @@ struct CompactRoutes: View {
                 Text(via(r))
                     .font(.system(size: 13, weight: .bold))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.78)
+                    .allowsTightening(true)
+                    .layoutPriority(1)
                 Text(traffic(r))
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundColor(on ? Vela.onAccent(scheme).opacity(0.88) : trafficInk(r))
@@ -420,7 +431,7 @@ struct CompactRoutes: View {
     }
 
     private func via(_ r: Route) -> String {
-        if let s = r.summary, !s.isEmpty { return "przez \(s)" }
+        if let s = r.summary, !s.isEmpty { return "przez \(polishRouteSummary(s))" }
         return Fmt.distance(r.distanceMeters)
     }
 
@@ -571,16 +582,15 @@ struct RouteChips: View {
                             .font(.system(size: 17, weight: .semibold))
                             .foregroundColor(selected ? Color(hex: 0x80DCCB) : Color(hex: 0xAAB8C7))
                             .frame(width: 23)
-                        let polishSummary = route.summary?.replacingOccurrences(
-                            of: #"\s+and\s+"#,
-                            with: " i ",
-                            options: [.regularExpression, .caseInsensitive]
-                        ).trimmingCharacters(in: .whitespacesAndNewlines)
+                        let polishSummary = route.summary.map { polishRouteSummary($0) }
                         VStack(alignment: .leading, spacing: 2) {
                             Text(selected ? "Wybrana trasa" : (polishSummary.map { "Przez \($0)" } ?? "Alternatywna trasa"))
                                 .font(.system(size: 12, weight: .bold))
                                 .foregroundColor(Color(hex: 0xF0F4F8))
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.78)
+                                .allowsTightening(true)
+                                .layoutPriority(1)
                             if !selected {
                                 Text(delta == 0 ? "Podobny czas" : delta > 0 ? "+\(Fmt.shortDuration(delta))" : "\(Fmt.shortDuration(-delta)) szybciej")
                                     .font(.system(size: 10, weight: .medium))
