@@ -786,7 +786,7 @@ struct TripSide: View {
                     .background(Circle().fill(Color(hex: 0xDC2626)))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Zakończ trasę")
+            .accessibilityLabel(L.t("Zakończ trasę", "Route beenden", "End route"))
             Text(Fmt.duration(remaining))
                 .font(.system(size: 17, weight: .heavy))
                 .lineLimit(1).minimumScaleFactor(0.55)
