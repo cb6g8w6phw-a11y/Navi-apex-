@@ -1,5 +1,5 @@
 import XCTest
-@testable import Kite
+@testable import Navapp
 
 final class NavigationLogicTests: XCTestCase {
     func testOfflineOSMRouterFindsRouteOnSmallGraph() async {
