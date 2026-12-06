@@ -95,18 +95,18 @@ enum MapIcons {
 
     /// Compact fixed-camera marker: no white outer frame, just a small camera glyph.
     private static func compactCamera(_ color: UIColor) -> UIImage {
-        let size = CGSize(width: 15, height: 15)
+        let size = CGSize(width: 24, height: 24)
         return UIGraphicsImageRenderer(size: size).image { _ in
-            let disc = CGRect(origin: .zero, size: size).insetBy(dx: 0.45, dy: 0.45)
+            let disc = CGRect(origin: .zero, size: size).insetBy(dx: 0.7, dy: 0.7)
             color.setFill()
             UIBezierPath(ovalIn: disc).fill()
 
-            // Compact CCTV glyph with no thick white outer frame.
+            // High-contrast CCTV glyph: large enough to read over streets, without a thick white frame.
             UIColor.white.setFill()
-            UIBezierPath(roundedRect: CGRect(x: 2.8, y: 5.0, width: 9.4, height: 6.3), cornerRadius: 1.5).fill()
-            UIBezierPath(roundedRect: CGRect(x: 5.35, y: 3.65, width: 4.2, height: 2.1), cornerRadius: 0.7).fill()
+            UIBezierPath(roundedRect: CGRect(x: 4.4, y: 8.0, width: 15.2, height: 10.0), cornerRadius: 2.1).fill()
+            UIBezierPath(roundedRect: CGRect(x: 8.7, y: 5.7, width: 6.7, height: 3.3), cornerRadius: 1.0).fill()
             color.setFill()
-            UIBezierPath(ovalIn: CGRect(x: 6.25, y: 6.45, width: 3.1, height: 3.1)).fill()
+            UIBezierPath(ovalIn: CGRect(x: 10.0, y: 10.3, width: 4.8, height: 4.8)).fill()
         }
     }
 
