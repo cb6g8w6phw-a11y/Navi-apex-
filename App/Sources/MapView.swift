@@ -131,10 +131,6 @@ final class KiteAnnotationView: MKAnnotationView {
         }
         if a.layer == .result { displayPriority = MKFeatureDisplayPriority(rawValue: Float(max(1, 999 - a.rank))) }
         applyZoomScale(zoomLevel)
-        if (a.layer == .roadEvent || a.layer == .fuel) && a.big {
-            transform = transform.scaledBy(x: 1.12, y: 1.12)
-        }
-
         setPulse(nil)
         if a.layer == .roadEvent, a.big {
             let ring: UIColor = a.icon == "road-closure" ? UIColor(hex: 0xD32F2F) : UIColor(hex: 0xFFB300)
@@ -181,7 +177,8 @@ final class KiteAnnotationView: MKAnnotationView {
         default:
             scale = 1
         }
-        transform = CGAffineTransform(scaleX: scale, y: scale)
+        let emphasis: CGFloat = ((a.layer == .roadEvent || a.layer == .fuel) && a.big) ? 1.12 : 1
+        transform = CGAffineTransform(scaleX: scale * emphasis, y: scale * emphasis)
     }
 
     /** A sign that appears: it pops up with a bounce, and the ones on your route send out a ring. */

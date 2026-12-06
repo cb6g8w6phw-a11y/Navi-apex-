@@ -4,7 +4,7 @@ import SwiftUI
 private func polishRouteSummary(_ summary: String) -> String {
     summary
         .replacingOccurrences(of: #"and"#, with: "i", options: [.regularExpression, .caseInsensitive])
-        .replacingOccurrences(of: #"s+"#, with: " ", options: .regularExpression)
+        .replacingOccurrences(of: #"[[:space:]]+"#, with: " ", options: .regularExpression)
         .trimmingCharacters(in: .whitespacesAndNewlines)
 }
 
