@@ -3,7 +3,7 @@ import SwiftUI
 /** Normalize English conjunctions returned by route providers in visible Polish route labels. */
 private func polishRouteSummary(_ summary: String) -> String {
     summary
-        .replacingOccurrences(of: #"and"#, with: "i", options: [.regularExpression, .caseInsensitive])
+        .replacingOccurrences(of: #"\band\b"#, with: "i", options: [.regularExpression, .caseInsensitive])
         .replacingOccurrences(of: #"[[:space:]]+"#, with: " ", options: .regularExpression)
         .trimmingCharacters(in: .whitespacesAndNewlines)
 }
