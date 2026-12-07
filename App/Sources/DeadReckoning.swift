@@ -208,12 +208,18 @@ final class DeadReckoning {
     private func snapToRoute() {
         guard route.count >= 2 else { return }
         let proj = Geo.project(LatLng(lat, lng), on: route)
+        // The route is a soft guide, never a rail. Pulling a dead-reckoned position
+        // 72–94% back onto the old line hid real turns onto a different road and
+        // prevented the navigator from recognising that it needed a reroute.
+        guard proj.offset < 38 else { return }
         let snapped = Geo.point(along: route, meters: proj.along)
-        let pull = pressureTunnel || weakGps ? 0.94 : 0.72
+        let pull = pressureTunnel || weakGps ? 0.28 : 0.12
         lat += (snapped.lat - lat) * pull
         lng += (snapped.lng - lng) * pull
-        let back = Geo.point(along: route, meters: max(0, proj.along - 8))
-        heading = Geo.bearing(back, snapped)
+        if proj.offset < 22 {
+            let back = Geo.point(along: route, meters: max(0, proj.along - 8))
+            heading = Geo.bearing(back, snapped)
+        }
     }
 
     private func makeFix(at time: Date, weight: Double) -> ReckoningFix {
