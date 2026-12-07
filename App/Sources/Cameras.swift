@@ -346,7 +346,10 @@ public enum Overpass {
 
     public static func query(filter: String, speed: Bool, plate: Bool, watch: Bool = false) -> String {
         var parts: [String] = []
-        if speed { parts.append("node[\"highway\"=\"speed_camera\"]\(filter);") }
+        if speed {
+            parts.append("node[\"highway\"=\"speed_camera\"]\(filter);")
+            parts.append("relation[\"enforcement\"=\"traffic_signals\"]\(filter);")
+        }
         if plate { parts.append("node[\"surveillance:type\"=\"ALPR\"]\(filter);") }
         if watch { parts.append("node[\"man_made\"=\"surveillance\"][\"surveillance:type\"!=\"ALPR\"][\"indoor\"!=\"yes\"][\"surveillance\"!=\"indoor\"]\(filter);") }
         return "[out:json][timeout:25];(" + parts.joined() + ");out body 4000;"
