@@ -312,7 +312,7 @@ struct FuelChip: View {
                     .frame(maxWidth: 118, alignment: .leading)
             }
             .padding(.horizontal, 11)
-            .frame(maxWidth: 214)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: 30)
             .clipped()
             .glassButton(Capsule())
@@ -321,7 +321,7 @@ struct FuelChip: View {
     }
 }
 
-/** While searching: the cheapest price as a small tall pill, to stand under the weather on the left. */
+/** Compact fuel summary shown beside the mode selector, above the bottom dock or sheet. */
 struct FuelMini: View {
     let station: FuelStation
     let action: () -> Void

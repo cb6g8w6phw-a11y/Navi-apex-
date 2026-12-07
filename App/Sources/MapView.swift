@@ -87,7 +87,7 @@ final class KiteAnnotationView: MKAnnotationView {
         case .waze: zPriority = MKAnnotationViewZPriority(rawValue: 400)
         case .camera:
             zPriority = MKAnnotationViewZPriority(rawValue: 300)
-            displayPriority = .defaultHigh
+            displayPriority = .required
         case .roadEvent: zPriority = MKAnnotationViewZPriority(rawValue: 350)
         case .fuel: zPriority = MKAnnotationViewZPriority(rawValue: 420)
         default: zPriority = MKAnnotationViewZPriority(rawValue: 200)
@@ -534,9 +534,11 @@ struct VelaMapView: UIViewRepresentable {
             guard key != lastConfigKey else { return }
             lastConfigKey = key
             map.selectableMapFeatures = [.pointsOfInterest]
-            // Native POI labels crowd route-time badges during planning; keep the map clean
-            // while previewing a route, as we already do during active navigation.
-            let poi: MKPointOfInterestFilter = (navigating || routePreview) ? .excludingAll : .includingAll
+            // Native POI labels can collide with route ETA and selected-place labels.
+            // Hide them while a route or place/result sheet is active; restore them on the idle map.
+            let hasOverlay = routePreview || model.selected != nil || !model.results.isEmpty
+                || model.fuelInfo != nil || model.wazeInfo != nil || model.roadInfo != nil
+            let poi: MKPointOfInterestFilter = (navigating || hasOverlay) ? .excludingAll : .includingAll
             if s.satellite {
                 let c = MKHybridMapConfiguration(elevationStyle: .realistic)
                 c.showsTraffic = s.traffic && !navigating
@@ -744,9 +746,9 @@ struct VelaMapView: UIViewRepresentable {
             let shown = all.values.filter { s.cameraEnabled($0.kind) }
             let anns: [KiteAnnotation] = shown.map { c in
                 let a = KiteAnnotation(layer: .camera, id: "cam\(c.id)", coordinate: coord(c.location))
-                // Use the original police marker artwork for all camera categories.
-                // Keep the actual camera kind on the model for filtering and detail cards.
-                a.icon = "waze-police"
+                // Use the dedicated compact CCTV glyph for plate readers; other camera types keep the police marker.
+                // Camera kind remains unchanged for filtering and details.
+                a.icon = CameraTypeCatalog.definition(for: c.kind).iconResource
                 return a
             }
             replaceAnnotations(&cameraAnns, anns, map)
