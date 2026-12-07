@@ -339,10 +339,16 @@ final class Navigator: ObservableObject {
         p.remainingSeconds *= trafficScale
         progress = p
 
-        // The map puck follows the smoothed point on the route, not the raw GPS wobble.
-        let mapFix = CLLocation(coordinate: CLLocationCoordinate2D(latitude: p.snapped.lat, longitude: p.snapped.lng),
-                                altitude: loc.altitude, horizontalAccuracy: max(5, min(20, loc.horizontalAccuracy)),
-                                verticalAccuracy: loc.verticalAccuracy, course: p.routeBearing,
+        // Follow the measured/fused position after leaving the planned road. Snapping
+        // every fix to the old route made the puck appear frozen while the driver took a shortcut.
+        let clearlyOffPlannedRoad = p.offsetMeters > max(45, min(80, loc.horizontalAccuracy * 1.15))
+        let displayPoint = clearlyOffPlannedRoad
+            ? LatLng(loc.coordinate.latitude, loc.coordinate.longitude)
+            : p.snapped
+        let displayBearing = clearlyOffPlannedRoad && loc.course >= 0 ? loc.course : p.routeBearing
+        let mapFix = CLLocation(coordinate: CLLocationCoordinate2D(latitude: displayPoint.lat, longitude: displayPoint.lng),
+                                altitude: loc.altitude, horizontalAccuracy: max(5, min(35, loc.horizontalAccuracy)),
+                                verticalAccuracy: loc.verticalAccuracy, course: displayBearing,
                                 speed: speedMps, timestamp: loc.timestamp)
         onPosition?(mapFix)
 
@@ -381,17 +387,22 @@ final class Navigator: ObservableObject {
         // wrong turn, so no "Rerouting" every few seconds until the car has reached the route once
         // (or has clearly gone another way). A coast through a tunnel stays on the line.
         let fixTimestamp = loc.timestamp.timeIntervalSince1970
-        let rerouteThreshold = max(40, loc.horizontalAccuracy * 1.5)
+        // A poor accuracy reading must not inflate the departure corridor to hundreds of
+        // metres. Sensor dead-reckoning can also confirm a departure once it is clearly away
+        // from the old road; previously every sensor-labelled fix was excluded from rerouting.
+        let rerouteThreshold = max(38, min(70, loc.horizontalAccuracy * 1.15))
         if p.offsetMeters < 40 {
             joinedRoute = true
         }
+        let sensorConfirmsDeparture = label != nil && p.offsetMeters > 85
+        let canUseFixForReroute = label == nil || sensorConfirmsDeparture
         let rerouteReady = rerouteHysteresis.record(
-            isOffRoute: label == nil && p.offRoute,
+            isOffRoute: canUseFixForReroute && p.offRoute,
             offsetMeters: p.offsetMeters,
             thresholdMeters: rerouteThreshold,
             timestamp: fixTimestamp
         )
-        if label == nil, p.offRoute, p.offsetMeters > rerouteThreshold, rerouteReady,
+        if canUseFixForReroute, p.offRoute, p.offsetMeters > rerouteThreshold, rerouteReady,
            !rerouting, (joinedRoute || p.offsetMeters > 400),
            Date().timeIntervalSince(lastReroute) > 3 {
             rerouteHysteresis.resetStreak()
