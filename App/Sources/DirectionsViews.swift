@@ -359,19 +359,25 @@ struct TripHeader: View {
                         Button { model.startNavigation() } label: {
                             HStack(spacing: 9) {
                                 Image(systemName: "location.north.fill")
+                                    .font(.system(size: 23, weight: .bold))
                                 Text("Rozpocznij nawigację")
-                                    .font(.system(size: 15, weight: .bold))
+                                    .font(.system(size: 18, weight: .bold))
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.78)
                                     .layoutPriority(1)
                                 Spacer(minLength: 4)
                                 Image(systemName: "arrow.right")
                             }
-                            .foregroundColor(Color(hex: 0x071A1B))
-                            .padding(.horizontal, 15)
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 22)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 44)
-                            .background(RoundedRectangle(cornerRadius: 14).fill(Color(hex: 0x75D9C7)))
+                            .frame(height: 64)
+                            .background(
+                                RoundedRectangle(cornerRadius: 30, style: .continuous)
+                                    .fill(LinearGradient(colors: [Color(hex: 0x168BFF), Color(hex: 0x0067E8)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                            )
+                            .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).stroke(Color(hex: 0x69BFFF).opacity(0.75), lineWidth: 1.2))
+                            .shadow(color: Color(hex: 0x168BFF).opacity(0.42), radius: 18, y: 6)
                         }
                         .buttonStyle(.plain)
                         .padding(.horizontal, 13)
