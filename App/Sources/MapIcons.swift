@@ -201,8 +201,10 @@ enum MapIcons {
     /** One icon name for the map and report cards, including camera subtypes. */
     static func wazeIconName(_ alert: WazeAlert) -> String {
         let subtype = alert.subtype.uppercased()
-        if let kind = alert.cameraKind {
-            return CameraTypeCatalog.definition(for: kind).iconResource
+        // Restore the original Waze police shield for every fixed-camera report.
+        // Camera subtype remains intact for details, filtering and alert behavior.
+        if alert.cameraKind != nil {
+            return "waze-police"
         }
         if subtype == "HAZARD_ON_ROAD_LANE_CLOSED" { return "waze-lane-closed" }
         if subtype.contains("CAR_STOPPED") { return "waze-car-shoulder" }
