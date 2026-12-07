@@ -131,7 +131,7 @@ struct WazeMapChips: View {
             .foregroundColor(.primary)
             .padding(.horizontal, 12)
             .frame(height: 38)
-            .frame(maxWidth: 260, alignment: .leading)
+            .fixedSize(horizontal: true, vertical: false)
             .glass(Capsule())
             .accessibilityElement(children: .combine)
             .accessibilityLabel("Policja, ryzyko \(levelLabel.lowercased()), \(live) zgłoszeń na żywo")
