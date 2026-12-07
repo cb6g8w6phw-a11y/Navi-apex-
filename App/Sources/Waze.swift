@@ -41,6 +41,9 @@ public struct WazeAlert: Hashable, Sendable, Identifiable {
         self.reportDescription = reportDescription
     }
 
+    /// Fixed enforcement camera type when Waze includes a mapped camera subtype.
+    public var cameraKind: RoadCamera.Kind? { CameraTypeCatalog.kind(wazeSubtype: subtype) }
+
     /** Compass direction, when Waze supplies the reporting driver's heading. */
     public var directionText: String? {
         guard let heading, heading.isFinite else { return nil }
@@ -96,7 +99,12 @@ public struct WazeAlert: Hashable, Sendable, Identifiable {
         case "POLICE_VISIBLE": return "Widoczny patrol"
         case "SPEED_CAMERA", "CAMERA", "POLICE_CAMERA", "FIXED_SPEED_CAMERA": return "Fotoradar stacjonarny"
         case "RED_LIGHT_CAMERA", "TRAFFIC_LIGHT_CAMERA": return "Fotoradar na czerwonym świetle"
+        case "SPEED_RED_LIGHT_CAMERA", "RED_LIGHT_AND_SPEED": return "Fotoradar prędkości i czerwonego światła"
         case "AVERAGE_SPEED_CAMERA", "SECTION_CONTROL", "AVERAGE_SPEED_CONTROL": return "Odcinkowy pomiar prędkości"
+        case "DUMMY_CAMERA": return "Kamera pozorna"
+        case "MOBILE_PHONE_CAMERA": return "Kamera wykrywająca telefon"
+        case "BUS_LANE_CAMERA": return "Kamera pasa autobusowego"
+        case "SEAT_BELT_CAMERA": return "Kamera kontroli pasów"
         case "PLATE_READER": return "Czytnik tablic rejestracyjnych"
         case "ROAD_MONITORING": return "Monitoring drogowy"
         case "ACCIDENT_MAJOR": return "Poważny wypadek"
@@ -145,8 +153,18 @@ public struct WazeAlert: Hashable, Sendable, Identifiable {
             return "Fotoradar stacjonarny przed tobą."
         case "RED_LIGHT_CAMERA", "TRAFFIC_LIGHT_CAMERA":
             return "Fotoradar na czerwonym świetle przed tobą."
+        case "SPEED_RED_LIGHT_CAMERA", "RED_LIGHT_AND_SPEED":
+            return "Fotoradar prędkości i czerwonego światła przed tobą."
         case "AVERAGE_SPEED_CAMERA", "SECTION_CONTROL", "AVERAGE_SPEED_CONTROL":
             return "Odcinkowy pomiar prędkości przed tobą."
+        case "DUMMY_CAMERA":
+            return "Kamera pozorna przed tobą."
+        case "MOBILE_PHONE_CAMERA":
+            return "Kamera wykrywająca telefon przed tobą."
+        case "BUS_LANE_CAMERA":
+            return "Kamera pasa autobusowego przed tobą."
+        case "SEAT_BELT_CAMERA":
+            return "Kamera kontroli pasów przed tobą."
         case "PLATE_READER":
             return "Czytnik tablic rejestracyjnych przed tobą."
         case "ROAD_MONITORING":

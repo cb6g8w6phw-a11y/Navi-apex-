@@ -92,7 +92,15 @@ final class AppSettings: ObservableObject {
     @Published var plateCameras: Bool { didSet { d.set(plateCameras, forKey: "plateCameras") } }
     /** Public CCTV from OpenStreetMap. On the map only, never spoken. */
     @Published var watchCameras: Bool { didSet { d.set(watchCameras, forKey: "watchCameras") } }
-    /** Say "Speed camera ahead" while navigating. Off by default: some countries restrict it. */
+    @Published var redLightCameras: Bool { didSet { d.set(redLightCameras, forKey: "redLightCameras") } }
+    @Published var averageSpeedCameras: Bool { didSet { d.set(averageSpeedCameras, forKey: "averageSpeedCameras") } }
+    @Published var dummyCameras: Bool { didSet { d.set(dummyCameras, forKey: "dummyCameras") } }
+    @Published var mobilePhoneCameras: Bool { didSet { d.set(mobilePhoneCameras, forKey: "mobilePhoneCameras") } }
+    @Published var busLaneCameras: Bool { didSet { d.set(busLaneCameras, forKey: "busLaneCameras") } }
+    @Published var seatBeltCameras: Bool { didSet { d.set(seatBeltCameras, forKey: "seatBeltCameras") } }
+    @Published var cameraSoundAlerts: Bool { didSet { d.set(cameraSoundAlerts, forKey: "cameraSoundAlerts") } }
+    @Published var cameraHapticAlerts: Bool { didSet { d.set(cameraHapticAlerts, forKey: "cameraHapticAlerts") } }
+    /** Compatibility master switch; individual alert types are controlled below. */
     @Published var cameraWarnings: Bool { didSet { d.set(cameraWarnings, forKey: "cameraWarnings") } }
     /** Say so when driving over the posted limit. Off by default, like Vela. */
     @Published var speedingAlert: Bool { didSet { d.set(speedingAlert, forKey: "speedingAlert") } }
@@ -188,6 +196,14 @@ final class AppSettings: ObservableObject {
         speedCameras = d.object(forKey: "speedCameras") as? Bool ?? true
         plateCameras = d.object(forKey: "plateCameras") as? Bool ?? true
         watchCameras = d.object(forKey: "watchCameras") as? Bool ?? false
+        redLightCameras = d.object(forKey: "redLightCameras") as? Bool ?? true
+        averageSpeedCameras = d.object(forKey: "averageSpeedCameras") as? Bool ?? true
+        dummyCameras = d.object(forKey: "dummyCameras") as? Bool ?? true
+        mobilePhoneCameras = d.object(forKey: "mobilePhoneCameras") as? Bool ?? true
+        busLaneCameras = d.object(forKey: "busLaneCameras") as? Bool ?? true
+        seatBeltCameras = d.object(forKey: "seatBeltCameras") as? Bool ?? true
+        cameraSoundAlerts = d.object(forKey: "cameraSoundAlerts") as? Bool ?? true
+        cameraHapticAlerts = d.object(forKey: "cameraHapticAlerts") as? Bool ?? true
         // On for new users, except where warning of cameras is against the law.
         cameraWarnings = d.object(forKey: "cameraWarnings") as? Bool ?? !Self.camerasRestricted
         speedingAlert = d.bool(forKey: "speedingAlert")
@@ -304,9 +320,25 @@ final class AppSettings: ObservableObject {
 
     func wants(_ k: WazeAlert.Kind) -> Bool { wazeOn && wazeKinds.contains(k) }
 
+    func cameraEnabled(_ kind: RoadCamera.Kind) -> Bool {
+        switch kind {
+        case .speed: return speedCameras
+        case .average: return averageSpeedCameras
+        case .redLight: return redLightCameras
+        case .combined: return speedCameras && redLightCameras
+        case .dummy: return dummyCameras
+        case .mobilePhone: return mobilePhoneCameras
+        case .busLane: return busLaneCameras
+        case .seatBelt: return seatBeltCameras
+        case .plate: return plateCameras
+        case .watch: return watchCameras
+        }
+    }
+
     /** Whether this report should show and warn: a wanted kind, and not too old. */
     func shows(_ a: WazeAlert) -> Bool {
-        wants(a.kind) && (wazeMaxAge == 0 || Date().timeIntervalSince(a.reportedAt) <= Double(wazeMaxAge) * 60)
+        wants(a.kind) && (a.cameraKind.map { cameraEnabled($0) } ?? true)
+            && (wazeMaxAge == 0 || Date().timeIntervalSince(a.reportedAt) <= Double(wazeMaxAge) * 60)
     }
 
     func isSaved(_ p: Place) -> Bool { saved.contains { $0.id == p.id } }

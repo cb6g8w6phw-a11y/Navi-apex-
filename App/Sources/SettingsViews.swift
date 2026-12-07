@@ -386,8 +386,10 @@ struct SettingsView: View {
 
     private var camerasPage: some View {
         Form {
-            Section("Ostrzeżenia") {
-                Toggle(isOn: $settings.cameraWarnings) { SettingLabel("Powiadom, gdy zbliża się fotoradar", icon: "speaker.wave.3.fill", color: 0xDC2626) }
+            Section("Alerty kamer") {
+                Toggle(isOn: $settings.cameraWarnings) { SettingLabel("Komunikaty głosowe o kamerach", icon: "waveform", color: 0x4FB3FF) }
+                Toggle(isOn: $settings.cameraSoundAlerts) { SettingLabel("Sygnał dźwiękowy", icon: "speaker.wave.2.fill", color: 0x4FB3FF) }
+                Toggle(isOn: $settings.cameraHapticAlerts) { SettingLabel("Wibracje przy kamerach", icon: "iphone.radiowaves.left.and.right", color: 0x4FB3FF) }
                 Toggle(isOn: $settings.speedingAlert) { SettingLabel("Powiadom, gdy przekraczam prędkość", icon: "gauge.with.dots.needle.67percent", color: 0xEA580C) }
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
@@ -404,17 +406,19 @@ struct SettingsView: View {
                 }
             }
             Section {
-                Toggle(isOn: $settings.speedCameras) { SettingLabel("Fotoradary", icon: "camera.fill", color: 0xDC2626) }
-                Toggle(isOn: $settings.plateCameras) {
-                    SettingLabel("Kamery tablic rejestracyjnych", icon: "number", color: 0x6B7280)
-                }
-                Toggle(isOn: $settings.watchCameras) {
-                    SettingLabel("Kamery monitoringu", detail: "Publiczne kamery na mapie. Bez głosu.", icon: "video.fill", color: 0x475569)
-                }
+                Toggle(isOn: $settings.speedCameras) { SettingLabel("Fotoradar stacjonarny", icon: "camera.fill", color: 0xDC2626) }
+                Toggle(isOn: $settings.averageSpeedCameras) { SettingLabel("Odcinkowy pomiar prędkości", icon: "road.lanes", color: 0xDC2626) }
+                Toggle(isOn: $settings.redLightCameras) { SettingLabel("Fotoradar na czerwonym świetle", icon: "trafficlight.fill", color: 0xDC2626) }
+                Toggle(isOn: $settings.dummyCameras) { SettingLabel("Kamery pozorne", icon: "camera.badge.ellipsis", color: 0x64748B) }
+                Toggle(isOn: $settings.mobilePhoneCameras) { SettingLabel("Kamery wykrywające telefon", icon: "iphone", color: 0x7C3AED) }
+                Toggle(isOn: $settings.busLaneCameras) { SettingLabel("Kamery pasa autobusowego", icon: "bus.fill", color: 0x0D9488) }
+                Toggle(isOn: $settings.seatBeltCameras) { SettingLabel("Kamery kontroli pasów", icon: "figure.seated.seatbelt", color: 0x0D9488) }
+                Toggle(isOn: $settings.plateCameras) { SettingLabel("Czytniki tablic rejestracyjnych", icon: "number", color: 0x6B7280) }
+                Toggle(isOn: $settings.watchCameras) { SettingLabel("Kamery monitoringu", detail: "Publiczne kamery na mapie. Bez alertów głosowych.", icon: "video.fill", color: 0x475569) }
             } header: {
-                Text("Pokazuj na mapie i trasie")
+                Text("Typy kamer na mapie i trasie")
             } footer: {
-                Text("Fotoradary i kamery tablic z OpenStreetMap, na mapie i na trasie. Monitoring to zwykłe kamery miejskie, tylko ikona na mapie. W części krajów, jak Francja i Niemcy, ostrzeganie o fotoradarach może być zabronione. Sprawdź, zanim włączysz tam głos.")
+                Text("Dane pochodzą z OpenStreetMap i zgłoszeń Waze, jeśli są dostępne. Typy bez jednoznacznego oznaczenia w źródle nie są zgadywane. W Niemczech i części innych krajów ostrzeganie o fotoradarach może być prawnie ograniczone.")
             }
         }
         .kiteList()

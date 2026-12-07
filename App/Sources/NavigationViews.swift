@@ -367,7 +367,7 @@ private struct BikeElevationProfile: View {
             .transition(.move(edge: .top).combined(with: .opacity))
         }
         if let cam = nav.cameraAhead {
-            let title = cam.kind == .speed ? "Fotoradar" : "Kamera tablic"
+            let title = CameraTypeCatalog.definition(for: cam.kind).title
             let limit = cam.limitKmh.map { "\(Int($0.rounded())) km/h" } ?? ""
             TopPing(icon: "camera.fill", tint: Color(hex: 0xF97316),
                     title: "\(title) za \(Fmt.distance(cam.meters))", detail: limit)
@@ -854,8 +854,9 @@ struct CameraCard: View {
     var body: some View {
         let over = alert.limitKmh.map { speedKmh > $0 + Double(AppSettings.shared.speedSlack) } ?? false
         let left = min(max(alert.meters / alert.startMeters, 0), 1)
-        let title = alert.kind == .speed ? "Fotoradar za \(Fmt.distance(alert.meters))" : "Kamera tablic za \(Fmt.distance(alert.meters))"
-        let limitLine = alert.limitKmh.map { "Limit \(Int($0.rounded())) km/h" } ?? (alert.kind == .speed ? "Fotoradar" : "Kamera tablic")
+        let cameraTitle = CameraTypeCatalog.definition(for: alert.kind).title
+        let title = "\(cameraTitle) za \(Fmt.distance(alert.meters))"
+        let limitLine = alert.limitKmh.map { "Limit \(Int($0.rounded())) km/h" } ?? cameraTitle
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
                 CameraBadge(kind: alert.kind, size: 42)
@@ -1344,15 +1345,16 @@ struct RouteWazeSummary: View {
                 let subtype: String
                 let title: String
                 switch camera.kind {
-                case .speed:
-                    subtype = camera.average ? "AVERAGE_SPEED_CAMERA" : "SPEED_CAMERA"
-                    title = camera.average ? "Odcinkowy pomiar prędkości" : "Fotoradar stacjonarny"
-                case .plate:
-                    subtype = "PLATE_READER"
-                    title = "Czytnik tablic rejestracyjnych"
-                case .watch:
-                    subtype = "ROAD_MONITORING"
-                    title = "Monitoring drogowy"
+                case .speed: subtype = "SPEED_CAMERA"; title = CameraTypeCatalog.definition(for: .speed).title
+                case .average: subtype = "AVERAGE_SPEED_CAMERA"; title = CameraTypeCatalog.definition(for: .average).title
+                case .redLight: subtype = "RED_LIGHT_CAMERA"; title = CameraTypeCatalog.definition(for: .redLight).title
+                case .combined: subtype = "SPEED_RED_LIGHT_CAMERA"; title = CameraTypeCatalog.definition(for: .combined).title
+                case .dummy: subtype = "DUMMY_CAMERA"; title = CameraTypeCatalog.definition(for: .dummy).title
+                case .mobilePhone: subtype = "MOBILE_PHONE_CAMERA"; title = CameraTypeCatalog.definition(for: .mobilePhone).title
+                case .busLane: subtype = "BUS_LANE_CAMERA"; title = CameraTypeCatalog.definition(for: .busLane).title
+                case .seatBelt: subtype = "SEAT_BELT_CAMERA"; title = CameraTypeCatalog.definition(for: .seatBelt).title
+                case .plate: subtype = "PLATE_READER"; title = CameraTypeCatalog.definition(for: .plate).title
+                case .watch: subtype = "ROAD_MONITORING"; title = CameraTypeCatalog.definition(for: .watch).title
                 }
                 var note: [String] = []
                 if let operatorName = camera.operatorName { note.append(operatorName) }
@@ -1583,11 +1585,8 @@ struct CameraBadge: View {
     }
 
     private static func icon(_ kind: RoadCamera.Kind) -> UIImage {
-        switch kind {
-        case .speed: return MapIcons.speedCamera()
-        case .plate: return MapIcons.plateCamera()
-        case .watch: return MapIcons.watchCamera()
-        }
+        let resource = CameraTypeCatalog.definition(for: kind).iconResource
+        return MapIcons.image(resource, dark: true) ?? MapIcons.speedCamera()
     }
 }
 

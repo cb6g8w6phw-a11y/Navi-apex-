@@ -34,7 +34,8 @@ enum MapIcons {
         let key = name == "puck" ? "puck-\(dark)" : name
         if let hit = cache[key] { return hit }
         let img: UIImage?
-        if let k = kinds.first(where: { $0.name == name }) {
+        if let asset = UIImage(named: name) { img = asset.withRenderingMode(.alwaysOriginal) }
+        else if let k = kinds.first(where: { $0.name == name }) {
             img = dot(k.symbol, UIColor(hex: k.color))
         } else if name.hasPrefix("waze-"), let k = WazeAlert.Kind(rawValue: String(name.dropFirst(5))) {
             img = waze(k)
@@ -44,10 +45,16 @@ enum MapIcons {
             case "pin-selected": img = selectedPin()
             case "pin-origin": img = originDot()
             case "puck": img = puck(dark: dark)
-            case "cam-speed": img = speedCamera()
-            case "cam-redlight": img = redLightCamera()
-            case "cam-plate": img = plateCamera()
-            case "cam-watch": img = watchCamera()
+            case "cam-speed", "camera-speed": img = speedCamera()
+            case "cam-redlight", "camera-red-light": img = redLightCamera()
+            case "camera-average-speed": img = speedCamera()
+            case "camera-speed-red-light": img = redLightCamera()
+            case "camera-dummy": img = watchCamera()
+            case "camera-mobile-phone": img = speedCamera()
+            case "camera-bus-lane": img = speedCamera()
+            case "camera-seat-belt": img = speedCamera()
+            case "camera-plate-reader", "cam-plate": img = plateCamera()
+            case "camera-monitoring", "cam-watch": img = watchCamera()
             case "traffic-light": img = trafficLight()
             case "turn-head": img = turnHead()
             case "fuel": img = dot("fuelpump.fill", UIColor(hex: 0x2563EB))
@@ -193,25 +200,9 @@ enum MapIcons {
 
     /** One icon name for the map and report cards, including camera subtypes. */
     static func wazeIconName(_ alert: WazeAlert) -> String {
-        // Fixed camera records have their own map badge and matching detail-card icon.
-        // Waze police reports keep the same police badge in Settings, on the map and in cards.
         let subtype = alert.subtype.uppercased()
-        // Fixed-camera alerts (including the detail card created from an OSM camera pin)
-        // must never fall back to the blue police shield.
-        if alert.id.hasPrefix("camera:")
-            || subtype == "RED_LIGHT_CAMERA"
-            || subtype == "TRAFFIC_LIGHT_CAMERA"
-            || subtype.contains("SPEED_CAMERA")
-            || subtype.contains("AVERAGE_SPEED_CAMERA")
-            || subtype.contains("PLATE_READER")
-            || subtype.contains("ROAD_MONITORING")
-            || subtype.contains("POLICE_CAMERA")
-            || subtype.contains("FIXED_SPEED_CAMERA")
-            || subtype.contains("CCTV") {
-            if subtype.contains("PLATE") { return "cam-plate" }
-            if subtype.contains("MONITORING") || subtype.contains("CCTV") { return "cam-watch" }
-            if subtype == "RED_LIGHT_CAMERA" || subtype == "TRAFFIC_LIGHT_CAMERA" { return "cam-redlight" }
-            return "cam-speed"
+        if let kind = alert.cameraKind {
+            return CameraTypeCatalog.definition(for: kind).iconResource
         }
         if subtype == "HAZARD_ON_ROAD_LANE_CLOSED" { return "waze-lane-closed" }
         if subtype.contains("CAR_STOPPED") { return "waze-car-shoulder" }

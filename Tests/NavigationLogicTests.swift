@@ -38,6 +38,24 @@ final class NavigationLogicTests: XCTestCase {
         XCTAssertEqual(polishRouteSummary("Przez A2 AND A10"), "Przez A2 i A10")
     }
 
+    func testCameraCatalogClassifiesEnforcementTypes() {
+        XCTAssertEqual(CameraTypeCatalog.kind(enforcement: "traffic_signals"), .redLight)
+        XCTAssertEqual(CameraTypeCatalog.kind(enforcement: "traffic_signals", speed: true), .combined)
+        XCTAssertEqual(CameraTypeCatalog.kind(enforcement: "average_speed", speed: true), .average)
+        XCTAssertEqual(CameraTypeCatalog.kind(enforcement: "bus_lane"), .busLane)
+        XCTAssertEqual(CameraTypeCatalog.kind(enforcement: "mobile_phone"), .mobilePhone)
+        XCTAssertEqual(CameraTypeCatalog.kind(enforcement: "seat_belt"), .seatBelt)
+        XCTAssertEqual(CameraTypeCatalog.kind(enforcement: "dummy"), .dummy)
+    }
+
+    func testCameraAlertLeadDistanceScalesWithSpeedAndIsBounded() {
+        XCTAssertEqual(CameraAlerts.leadDistance(speedMps: 5), 150, accuracy: 0.001)
+        XCTAssertEqual(CameraAlerts.leadDistance(speedMps: 20), 240, accuracy: 0.001)
+        XCTAssertEqual(CameraAlerts.leadDistance(speedMps: 100), 600, accuracy: 0.001)
+        XCTAssertNil(CameraAlerts.due(cameraMeters: [200], traveled: 0, speedMps: 1, spoken: []))
+        XCTAssertEqual(CameraAlerts.due(cameraMeters: [200], traveled: 0, speedMps: 20, spoken: []), 0)
+    }
+
     func testRerouteRequiresThreeConsecutiveFreshOffRouteFixes() {
         var gate = RerouteHysteresis()
         XCTAssertFalse(gate.record(isOffRoute: true, offsetMeters: 80, thresholdMeters: 40, timestamp: 1))
