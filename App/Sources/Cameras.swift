@@ -184,14 +184,14 @@ public enum Overpass {
         let coords = pts.map { String(format: "%.5f,%.5f", $0.lat, $0.lng) }.joined(separator: ",")
         var parts: [String] = []
         if speed {
-            parts.append("node[\"highway\"=\"speed_camera\"](around:150,\\(coords));")
-            parts.append("node[\"camera:type\"~\"^(dummy|mobile_phone|bus_lane|seat_belt)$\"](around:150,\\(coords));")
-            parts.append("node[\"enforcement\"~\"^(traffic_signals|average_speed|bus_lane|mobile_phone|seat_belt|dummy)$\"](around:150,\\(coords));")
-            parts.append("relation[\"enforcement\"~\"^(traffic_signals|average_speed|bus_lane|mobile_phone|seat_belt|dummy)$\"](around:200,\\(coords));")
+            parts.append("node[\"highway\"=\"speed_camera\"](around:150,\(coords));")
+            parts.append("node[\"camera:type\"~\"^(dummy|mobile_phone|bus_lane|seat_belt)$\"](around:150,\(coords));")
+            parts.append("node[\"enforcement\"~\"^(traffic_signals|average_speed|bus_lane|mobile_phone|seat_belt|dummy)$\"](around:150,\(coords));")
+            parts.append("relation[\"enforcement\"~\"^(traffic_signals|average_speed|bus_lane|mobile_phone|seat_belt|dummy)$\"](around:200,\(coords));")
         }
-        if plate { parts.append("node[\"surveillance:type\"=\"ALPR\"](around:150,\\(coords));") }
-        if limits { parts.append("way[\"highway\"][\"maxspeed\"](around:12,\\(coords));") }
-        parts.append("node[\"highway\"=\"traffic_signals\"](around:50,\\(coords));")
+        if plate { parts.append("node[\"surveillance:type\"=\"ALPR\"](around:150,\(coords));") }
+        if limits { parts.append("way[\"highway\"][\"maxspeed\"](around:12,\(coords));") }
+        parts.append("node[\"highway\"=\"traffic_signals\"](around:50,\(coords));")
         let q = "[out:json][timeout:40];(" + parts.joined() + ");out body geom 8000;"
         return await firstAnswer(q) { parse($0) != nil }
     }
@@ -399,13 +399,12 @@ public enum Overpass {
     }
 
         if speed {
-            parts.append("node[\"highway\"=\"speed_camera\"]\\(filter);")
-            parts.append("node[\"camera:type\"~\"^(dummy|mobile_phone|bus_lane|seat_belt)$\"]\\(filter);")
-            parts.append("node[\"enforcement\"~\"^(traffic_signals|average_speed|bus_lane|mobile_phone|seat_belt|dummy)$\"]\\(filter);")
-            parts.append("relation[\"enforcement\"~\"^(traffic_signals|average_speed|bus_lane|mobile_phone|seat_belt|dummy)$\"]\\(filter);")
+            parts.append("node[\"highway\"=\"speed_camera\"]\(filter);")
+            parts.append("node[\"camera:type\"~\"^(dummy|mobile_phone|bus_lane|seat_belt)$\"]\(filter);")
+            parts.append("node[\"enforcement\"~\"^(traffic_signals|average_speed|bus_lane|mobile_phone|seat_belt|dummy)$\"]\(filter);")
+            parts.append("relation[\"enforcement\"~\"^(traffic_signals|average_speed|bus_lane|mobile_phone|seat_belt|dummy)$\"]\(filter);")
         }
-        if plate { parts.append("node[\"surveillance:type\"=\"ALPR\"]\\(filter);") }
-        if watch { parts.append("node[\"man_made\"=\"surveillance\"][\"surveillance:type\"!=\"ALPR\"][\"indoor\"!=\"yes\"][\"surveillance\"!=\"indoor\"]\\(filter);") }
+        if plate { parts.append("node[\"surveillance:type\"=\"ALPR\"]\(filter);") }
         if watch { parts.append("node[\"man_made\"=\"surveillance\"][\"surveillance:type\"!=\"ALPR\"][\"indoor\"!=\"yes\"][\"surveillance\"!=\"indoor\"]\(filter);") }
         return "[out:json][timeout:25];(" + parts.joined() + ");out body 4000;"
     }
