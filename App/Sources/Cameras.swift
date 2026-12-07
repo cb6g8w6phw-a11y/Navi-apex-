@@ -2,7 +2,7 @@ import Foundation
 
 /** A mapped camera from OpenStreetMap: a fixed speed camera, or a license plate reader (DeFlock). */
 public struct RoadCamera: Hashable, Codable, Sendable, Identifiable {
-    public enum Kind: String, Codable, Sendable { case speed, plate, watch }
+    public enum Kind: String, Codable, Sendable { case speed, average, redLight, combined, dummy, mobilePhone, busLane, seatBelt, plate, watch }
     public var id: Int64
     public var kind: Kind
     public var location: LatLng
@@ -12,6 +12,59 @@ public struct RoadCamera: Hashable, Codable, Sendable, Identifiable {
     public var maxspeedKmh: Double?
     /** One of a pair or chain timing average speed (how Britain usually maps them). */
     public var average = false
+}
+
+
+/// One central registry for camera labels, preference keys and replaceable image asset names.
+/// Add the official SVG/PNG assets later by changing only these resource names.
+public enum CameraTypeCatalog {
+    public struct Definition: Sendable {
+        public let kind: RoadCamera.Kind
+        public let title: String
+        public let settingKey: String
+        public let iconResource: String
+        public let hasVisualAlert: Bool
+        public let hasAudioAlert: Bool
+    }
+
+    public static let all: [Definition] = [
+        .init(kind: .speed, title: "Fotoradar stacjonarny", settingKey: "speedCameras", iconResource: "camera-speed", hasVisualAlert: true, hasAudioAlert: true),
+        .init(kind: .average, title: "Odcinkowy pomiar prędkości", settingKey: "averageSpeedCameras", iconResource: "camera-average-speed", hasVisualAlert: true, hasAudioAlert: true),
+        .init(kind: .redLight, title: "Fotoradar na czerwonym świetle", settingKey: "redLightCameras", iconResource: "camera-red-light", hasVisualAlert: true, hasAudioAlert: true),
+        .init(kind: .combined, title: "Fotoradar prędkości i czerwonego światła", settingKey: "speedCameras+redLightCameras", iconResource: "camera-speed-red-light", hasVisualAlert: true, hasAudioAlert: true),
+        .init(kind: .dummy, title: "Kamera pozorna", settingKey: "dummyCameras", iconResource: "camera-dummy", hasVisualAlert: true, hasAudioAlert: false),
+        .init(kind: .mobilePhone, title: "Kamera wykrywająca telefon", settingKey: "mobilePhoneCameras", iconResource: "camera-mobile-phone", hasVisualAlert: true, hasAudioAlert: true),
+        .init(kind: .busLane, title: "Kamera pasa autobusowego", settingKey: "busLaneCameras", iconResource: "camera-bus-lane", hasVisualAlert: true, hasAudioAlert: true),
+        .init(kind: .seatBelt, title: "Kamera kontroli pasów", settingKey: "seatBeltCameras", iconResource: "camera-seat-belt", hasVisualAlert: true, hasAudioAlert: true),
+        .init(kind: .plate, title: "Czytnik tablic rejestracyjnych", settingKey: "plateCameras", iconResource: "camera-plate-reader", hasVisualAlert: true, hasAudioAlert: false),
+        .init(kind: .watch, title: "Monitoring drogowy", settingKey: "watchCameras", iconResource: "camera-monitoring", hasVisualAlert: true, hasAudioAlert: false)
+    ]
+
+    public static func definition(for kind: RoadCamera.Kind) -> Definition {
+        all.first { $0.kind == kind }!
+    }
+
+    public static func kind(enforcement: String?, cameraType: String? = nil, speed: Bool = false) -> RoadCamera.Kind? {
+        let enforcement = (enforcement ?? "").lowercased()
+        let cameraType = (cameraType ?? "").lowercased()
+        if speed && enforcement == "traffic_signals" { return .combined }
+        if speed && enforcement == "average_speed" { return .average }
+        switch enforcement {
+        case "traffic_signals": return .redLight
+        case "bus_lane", "busway": return .busLane
+        case "mobile_phone", "phone": return .mobilePhone
+        case "seat_belt", "seatbelt": return .seatBelt
+        case "dummy": return .dummy
+        default: break
+        }
+        switch cameraType {
+        case "dummy": return .dummy
+        case "mobile_phone", "phone": return .mobilePhone
+        case "bus_lane": return .busLane
+        case "seat_belt", "seatbelt": return .seatBelt
+        default: return speed ? .speed : nil
+        }
+    }
 }
 
 /** A stretch of road where average speed is checked between cameras (common in Britain). */
@@ -396,23 +449,24 @@ public enum Overpass {
             // Traffic-signal nodes are not cameras; only explicitly mapped devices are retained.
             if tags["highway"] == "traffic_signals" { continue }
             let id = (element["id"] as? NSNumber)?.int64Value ?? 0
+            let isSpeed = tags["highway"] == "speed_camera"
             let kind: RoadCamera.Kind
-            if tags["highway"] == "speed_camera" { kind = .speed }
-            else if tags["surveillance:type"] == "ALPR" { kind = .plate }
+            if tags["surveillance:type"] == "ALPR" { kind = .plate }
             else if tags["man_made"] == "surveillance" { kind = .watch }
+            else if let mapped = CameraTypeCatalog.kind(enforcement: tags["enforcement"], cameraType: tags["camera:type"], speed: isSpeed) { kind = mapped }
             else { continue }
             let point = LatLng(lat, lon)
             cameras[id] = RoadCamera(id: id, kind: kind, location: point,
                                      operatorName: kind == .speed ? nil : (tags["operator"] ?? tags["manufacturer"]),
-                                     maxspeedKmh: kind == .speed ? britishLimit(maxspeedKmh(tags["maxspeed"]), at: point) : nil,
-                                     average: kind == .speed && tags["enforcement"] == "average_speed")
+                                     maxspeedKmh: (kind == .speed || kind == .average || kind == .combined) ? britishLimit(maxspeedKmh(tags["maxspeed"]), at: point) : nil,
+                                     average: kind == .average || (kind == .speed && tags["enforcement"] == "average_speed"))
         }
 
         // OSM maps red-light enforcement as an enforcement=traffic_signals relation.
         // Its device member is the actual camera; ordinary signal nodes are deliberately ignored.
         for relation in elements where relation["type"] as? String == "relation" {
             let tags = relation["tags"] as? [String: String] ?? [:]
-            guard tags["enforcement"] == "traffic_signals" else { continue }
+            guard let relationKind = CameraTypeCatalog.kind(enforcement: tags["enforcement"]) else { continue }
             let members = relation["members"] as? [[String: Any]] ?? []
             for member in members where member["type"] as? String == "node" {
                 let role = (member["role"] as? String ?? "").lowercased()
@@ -421,9 +475,9 @@ public enum Overpass {
                 let id = (member["ref"] as? NSNumber)?.int64Value ?? (member["id"] as? NSNumber)?.int64Value ?? 0
                 guard id != 0 else { continue }
                 let point = LatLng(lat, lon)
-                cameras[id] = RoadCamera(id: id, kind: .speed, location: point,
+                cameras[id] = RoadCamera(id: id, kind: relationKind, location: point,
                                          operatorName: tags["operator"] ?? tags["brand"],
-                                         maxspeedKmh: nil, average: false)
+                                         maxspeedKmh: maxspeedKmh(tags["maxspeed"]), average: relationKind == .average)
             }
         }
         return Array(cameras.values)
