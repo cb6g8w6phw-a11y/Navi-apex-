@@ -609,10 +609,12 @@ private struct LaneGuidanceStrip: View {
                     .minimumScaleFactor(0.8)
             } else {
                 HStack(spacing: 4) {
-                    ForEach(Array(lanes.enumerated()), id: \\.offset) { _, lane in
+                    ForEach(lanes.indices, id: \\.self) { laneIndex in
+                        let lane = lanes[laneIndex]
                         VStack(spacing: 2) {
                             HStack(spacing: 1) {
-                                ForEach(Array(lane.indications.enumerated()), id: \\.offset) { _, indication in
+                                ForEach(lane.indications.indices, id: \\.self) { indicationIndex in
+                                    let indication = lane.indications[indicationIndex]
                                     Image(systemName: Self.symbol(for: indication))
                                         .font(.system(size: 11, weight: .heavy))
                                 }
@@ -623,11 +625,11 @@ private struct LaneGuidanceStrip: View {
                         .foregroundColor(lane.valid ? .white : .secondary.opacity(0.55))
                         .background {
                             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(lane.valid ? Vela.accent : Vela.panel.opacity(0.72))
+                                .fill(lane.valid ? Vela.accent : Vela.chip(.dark).opacity(0.72))
                         }
                         .overlay {
                             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .strokeBorder(lane.valid ? Vela.accent.opacity(0.95) : Vela.muted.opacity(0.22), lineWidth: 0.8)
+                                .strokeBorder(lane.valid ? Vela.accent.opacity(0.95) : Vela.muted(.dark).opacity(0.22), lineWidth: 0.8)
                         }
                     }
                 }
