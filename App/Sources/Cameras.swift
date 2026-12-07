@@ -44,6 +44,22 @@ public enum CameraTypeCatalog {
         all.first { $0.kind == kind }!
     }
 
+    public static func kind(wazeSubtype: String) -> RoadCamera.Kind? {
+        switch wazeSubtype.uppercased() {
+        case "SPEED_CAMERA", "CAMERA", "POLICE_CAMERA", "FIXED_SPEED_CAMERA": return .speed
+        case "AVERAGE_SPEED_CAMERA", "SECTION_CONTROL", "AVERAGE_SPEED_CONTROL": return .average
+        case "RED_LIGHT_CAMERA", "TRAFFIC_LIGHT_CAMERA": return .redLight
+        case "SPEED_RED_LIGHT_CAMERA", "RED_LIGHT_AND_SPEED": return .combined
+        case "DUMMY_CAMERA": return .dummy
+        case "MOBILE_PHONE_CAMERA": return .mobilePhone
+        case "BUS_LANE_CAMERA": return .busLane
+        case "SEAT_BELT_CAMERA": return .seatBelt
+        case "PLATE_READER": return .plate
+        case "ROAD_MONITORING", "CCTV": return .watch
+        default: return nil
+        }
+    }
+
     public static func kind(enforcement: String?, cameraType: String? = nil, speed: Bool = false) -> RoadCamera.Kind? {
         let enforcement = (enforcement ?? "").lowercased()
         let cameraType = (cameraType ?? "").lowercased()
