@@ -47,8 +47,10 @@ struct ContentView: View {
         if model.directions != nil { return model.endpointsCardHeight + 14 }
         if model.selected != nil || !model.results.isEmpty { return 66 + 54 + 14 }
         let weatherBottom: CGFloat = showWeatherBall ? 58 + 34 + 12 : 64
-        let fuelBottom: CGFloat = showFuelChip ? 58 + 34 + 12 : 0
-        return max(weatherBottom, fuelBottom, columnMode ? 112 : 64)
+        let fuelBottom: CGFloat = showFuelChip ? 58 + 52 + 12 : 0
+        let stackedPillsBottom: CGFloat = 58 + (showWeatherBall ? 34 : 0)
+            + (showFuelChip ? (showWeatherBall ? 8 : 0) + 52 : 0) + 12
+        return max(weatherBottom, max(fuelBottom, columnMode ? stackedPillsBottom : 64))
     }
 
     private var dark: Bool { settings.colorScheme.map { $0 == .dark } ?? (systemScheme == .dark) }
