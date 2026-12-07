@@ -12,6 +12,8 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
     @Published private(set) var denied = false
     var onUpdate: (@MainActor (CLLocation) -> Void)?
     private let manager = CLLocationManager()
+    private var navigating = false
+    private var navigationMode = 0
 
     override init() {
         super.init()
@@ -49,6 +51,8 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
 
     /** Full-rate GPS that keeps running with the screen off, for a drive. */
     func setNavigating(_ on: Bool, mode: Int = 0) {
+        navigating = on
+        navigationMode = mode
         manager.activityType = mode == 0 ? .automotiveNavigation : .fitness
         manager.distanceFilter = kCLDistanceFilterNone
         manager.desiredAccuracy = on ? kCLLocationAccuracyBestForNavigation : kCLLocationAccuracyBest
@@ -92,9 +96,15 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
             self.authorized = s == .authorizedWhenInUse || s == .authorizedAlways
             self.denied = s == .denied || s == .restricted
             if self.authorized {
-                self.manager.desiredAccuracy = kCLLocationAccuracyBest
+                self.manager.activityType = self.navigating
+                    ? (self.navigationMode == 0 ? .automotiveNavigation : .fitness)
+                    : .other
+                self.manager.desiredAccuracy = self.navigating
+                    ? kCLLocationAccuracyBestForNavigation : kCLLocationAccuracyBest
                 self.manager.distanceFilter = kCLDistanceFilterNone
-                self.manager.pausesLocationUpdatesAutomatically = false
+                self.manager.pausesLocationUpdatesAutomatically = !self.navigating
+                self.manager.allowsBackgroundLocationUpdates = self.navigating
+                self.manager.showsBackgroundLocationIndicator = self.navigating
                 self.manager.startUpdatingLocation()
                 self.manager.requestLocation()
             }
