@@ -37,15 +37,15 @@ struct ContentView: View {
             && (settings.fuelOnReserve || fuelPeek)
     }
     private var showWeatherBall: Bool { plainMap && settings.weatherOn }
-    /** Weather and fuel stand in a column on the left while the search is open or a notice or card is showing. */
-    private var columnMode: Bool { model.searchActive || model.topBannerShowing }
+    /** Keep weather in the upper-right; the fuel chip stays with the mode controls above the dock/sheet. */
+    private var columnMode: Bool { model.topBannerShowing }
     /** Keep floating cards clear of the top search field, route endpoints and weather controls. */
     private var sidePillInset: CGFloat {
         plainMap && (settings.weatherOn || (settings.defaultMode == .drive && settings.fuelOn && model.fuelBest != nil)) ? 58 : 0
     }
     private var mapTopCardInset: CGFloat {
         if model.directions != nil { return model.endpointsCardHeight + 14 }
-        if model.selected != nil || !model.results.isEmpty { return 66 + 54 + 14 }
+        if model.selected != nil || !model.results.isEmpty || model.searchActive { return 66 + 54 + 18 }
         let weatherBottom: CGFloat = showWeatherBall ? 58 + 34 + 12 : 64
         let fuelBottom: CGFloat = showFuelChip ? 58 + 52 + 12 : 0
         let stackedPillsBottom: CGFloat = 58 + (showWeatherBall ? 34 : 0)
@@ -143,13 +143,7 @@ struct ContentView: View {
                     if columnMode {
                         HStack {
                             Spacer(minLength: 0)
-                            VStack(alignment: .trailing, spacing: 8) {
-                                if showWeatherBall { WeatherBall { showWeather = true } }
-                                if showFuelChip, let best = model.fuelBest {
-                                    FuelMini(station: best) { withAnimation { model.fuelInfo = best } }
-                                }
-                            }
-                            .padding(.top, 0)
+                            if showWeatherBall { WeatherBall { showWeather = true } }
                         }
                         .padding(.horizontal, 12)
                         .padding(.top, 58)
@@ -529,13 +523,15 @@ struct BrowseOverlay: View {
                                 if !voice.listening && !hasSheet {
                                     HStack(spacing: 8) {
                                         ModeMapSwitch(settings: settings)
-                                        Spacer(minLength: 2)
+                                            .frame(maxWidth: .infinity)
+                                            .layoutPriority(1)
                                         if settings.defaultMode == .drive, settings.fuelOn, let best = model.fuelBest, model.fuelInfo == nil, model.roadInfo == nil {
                                             if settings.fuelOnReserve || fuelPeek {
                                                 FuelChip(station: best, meters: model.userLatLng.map { $0.distance(to: best.location) }) {
                                                     withAnimation(KiteMotion.current) { model.fuelInfo = best }
                                                 }
-                                                .fixedSize(horizontal: true, vertical: false)
+                                                .frame(maxWidth: min(184, max(128, geo.size.width - panel - 230)))
+                                                .layoutPriority(0)
                                             } else {
                                                 Button { withAnimation(KiteMotion.current) { fuelPeek = true } } label: {
                                                     Image(systemName: "fuelpump.fill")
