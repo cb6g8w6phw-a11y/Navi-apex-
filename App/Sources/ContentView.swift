@@ -39,16 +39,16 @@ struct ContentView: View {
     private var showWeatherBall: Bool { plainMap && settings.weatherOn }
     /** Weather and fuel stand in a column on the left while the search is open or a notice or card is showing. */
     private var columnMode: Bool { model.searchActive || model.topBannerShowing }
-    /** Room kept on the left of those cards while the column is there. */
-    private var stripPad: CGFloat {
+    /** Keep floating cards clear of the top search field, route endpoints and weather controls. */
+    private var sidePillInset: CGFloat {
         plainMap && (settings.weatherOn || (settings.defaultMode == .drive && settings.fuelOn && model.fuelBest != nil)) ? 58 : 0
     }
-    private var wazeCardTopInset: CGFloat {
-        guard plainMap && columnMode else { return model.nav == nil ? 64 : 118 }
-        let weatherHeight: CGFloat = showWeatherBall ? 34 : 0
-        let fuelHeight: CGFloat = showFuelChip ? 34 : 0
-        let gap: CGFloat = showWeatherBall && showFuelChip ? 8 : 0
-        return 58 + weatherHeight + fuelHeight + gap + 12
+    private var mapTopCardInset: CGFloat {
+        if model.directions != nil { return model.endpointsCardHeight + 14 }
+        if model.selected != nil || !model.results.isEmpty { return 66 + 54 + 14 }
+        let weatherBottom: CGFloat = showWeatherBall ? 58 + 34 + 12 : 64
+        let fuelBottom: CGFloat = showFuelChip ? 58 + 34 + 12 : 0
+        return max(weatherBottom, fuelBottom, columnMode ? 112 : 64)
     }
 
     private var dark: Bool { settings.colorScheme.map { $0 == .dark } ?? (systemScheme == .dark) }
@@ -128,8 +128,8 @@ struct ContentView: View {
                 VStack {
                     WazeInfoCard(alert: info, directionMatch: model.reportDirectionMatch,
                                  distanceMeters: model.reportDistanceMeters) { withAnimation { model.wazeInfo = nil; model.reportDirectionMatch = nil } }
-                        .padding(.leading, stripPad)
-                        .padding(.top, model.directions != nil ? model.endpointsCardHeight + 14 : wazeCardTopInset)
+                        .padding(.trailing, sidePillInset)
+                        .padding(.top, mapTopCardInset)
                         .transition(.move(edge: .top).combined(with: .opacity))
                     Spacer()
                 }
@@ -140,21 +140,21 @@ struct ContentView: View {
                 VStack {
                     if columnMode {
                         HStack {
-                            VStack(spacing: 8) {
+                            Spacer(minLength: 0)
+                            VStack(alignment: .trailing, spacing: 8) {
                                 if showWeatherBall { WeatherBall { showWeather = true } }
                                 if showFuelChip, let best = model.fuelBest {
                                     FuelMini(station: best) { withAnimation { model.fuelInfo = best } }
                                 }
                             }
                             .padding(.top, 0)
-                            Spacer()
                         }
                         .padding(.horizontal, 12)
                         .padding(.top, 58)
                     } else {
                         HStack(alignment: .top) {
+                            Spacer(minLength: 0)
                             if showWeatherBall { WeatherBall { showWeather = true } }
-                            Spacer()
                         }
                         .padding(.horizontal, 16)
                         .padding(.top, 58)
@@ -172,7 +172,8 @@ struct ContentView: View {
                                  model.select(Place(id: "fuel:\(st.id)", name: st.title, location: st.location, source: "osm"))
                              },
                              close: { withAnimation { model.fuelInfo = nil } })
-                        .padding(.top, showWeatherBall ? 104 : 64)
+                        .padding(.top, mapTopCardInset)
+                        .padding(.trailing, sidePillInset)
                         .transition(.move(edge: .top).combined(with: .opacity))
                     Spacer()
                 }
@@ -192,8 +193,8 @@ struct ContentView: View {
                             .padding(.horizontal, 16)
                         }
                     }
-                    .padding(.leading, stripPad)
-                    .padding(.top, model.directions != nil ? model.endpointsCardHeight + 14 : (model.nav == nil ? 64 : 118))
+                    .padding(.trailing, sidePillInset)
+                    .padding(.top, mapTopCardInset)
                     .transition(.move(edge: .top).combined(with: .opacity))
                     Spacer()
                 }
