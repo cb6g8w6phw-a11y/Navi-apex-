@@ -368,7 +368,6 @@ struct TripHeader: View {
                                     .minimumScaleFactor(0.78)
                                     .layoutPriority(1)
                                 Spacer(minLength: 4)
-                                Image(systemName: "arrow.right")
                             }
                             .foregroundColor(.white)
                             .padding(.horizontal, 22)
