@@ -23,6 +23,8 @@ final class KiteAnnotation: NSObject, MKAnnotation {
     var rank = 0
     var routeIndex = 0
     var routeSelected = false
+    /// Fixed road cameras may cluster at city scale; Waze mobile-police reports never do.
+    var clusterableCamera = false
 
     init(layer: Layer, id: String, coordinate: CLLocationCoordinate2D) {
         self.layer = layer
@@ -59,10 +61,10 @@ final class KiteAnnotationView: MKAnnotationView {
         isEnabled = a.tappable
         label.isHidden = true
         alpha = CGFloat(a.opacity)
-        // Keep every fixed camera and Waze camera marker individually visible.
-        // Never collapse nearby cameras into a numbered MapKit cluster.
-        clusteringIdentifier = nil
-        collisionMode = .none
+        // At city scale, nearby fixed cameras collapse into a count badge.
+        // Zooming in automatically restores every individual camera marker.
+        clusteringIdentifier = a.clusterableCamera && zoomLevel < 13 ? "fixed-road-cameras" : nil
+        collisionMode = a.clusterableCamera ? .circle : .none
 
         if a.layer == .bubble {
             image = Self.pill(a.label, selected: a.routeSelected)
@@ -126,6 +128,8 @@ final class KiteAnnotationView: MKAnnotationView {
     /** Keep road markers legible at every map zoom without rebuilding their images. */
     func applyZoomScale(_ zoomLevel: Double) {
         guard let a = annotation as? KiteAnnotation else { return }
+        clusteringIdentifier = a.clusterableCamera && zoomLevel < 13 ? "fixed-road-cameras" : nil
+        collisionMode = a.clusterableCamera ? .circle : .none
         let base = CGFloat(min(1.08, max(0.72, 0.76 + (zoomLevel - 10) * 0.035)))
         let scale: CGFloat
         switch a.layer {
@@ -751,6 +755,7 @@ struct VelaMapView: UIViewRepresentable {
                 // Use the dedicated compact CCTV glyph for plate readers; other camera types keep the police marker.
                 // Camera kind remains unchanged for filtering and details.
                 a.icon = CameraTypeCatalog.definition(for: c.kind).iconResource
+                a.clusterableCamera = true
                 return a
             }
             replaceAnnotations(&cameraAnns, anns, map)
@@ -787,6 +792,7 @@ struct VelaMapView: UIViewRepresentable {
             let anns: [KiteAnnotation] = shown.map { a in
                 let m = KiteAnnotation(layer: .waze, id: a.id, coordinate: coord(a.location))
                 m.icon = MapIcons.wazeIconName(a)
+                m.clusterableCamera = a.cameraKind != nil
                 // Static camera reports are not mobile police and should not pulse like patrols.
                 m.big = a.kind == .police && !m.icon.hasPrefix("cam-")
                 m.opacity = max(0.55, 1 - Date().timeIntervalSince(a.reportedAt) / 14_400)
@@ -1570,6 +1576,21 @@ struct VelaMapView: UIViewRepresentable {
         // MARK: Map delegate
 
         func mapView(_ map: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
+            if let cluster = annotation as? MKClusterAnnotation {
+                let id = "kite-camera-cluster"
+                let view = map.dequeueReusableAnnotationView(withIdentifier: id) ?? MKAnnotationView(annotation: cluster, reuseIdentifier: id)
+                view.annotation = cluster
+                let count = cluster.memberAnnotations.count
+                view.image = Self.cameraClusterBadge(count: count)
+                view.bounds = CGRect(origin: .zero, size: view.image?.size ?? CGSize(width: 34, height: 34))
+                view.centerOffset = .zero
+                view.canShowCallout = false
+                view.isEnabled = true
+                view.displayPriority = .required
+                view.collisionMode = .circle
+                view.accessibilityLabel = "\(count) kamer drogowych"
+                return view
+            }
             guard let a = annotation as? KiteAnnotation else { return nil }
             let id = "kite-\(a.layer)"
             let v = (map.dequeueReusableAnnotationView(withIdentifier: id) as? KiteAnnotationView)
@@ -1640,11 +1661,54 @@ struct VelaMapView: UIViewRepresentable {
 
         func mapView(_ map: MKMapView, didSelect view: MKAnnotationView) {
             guard let annotation = view.annotation else { return }
+            if let cluster = annotation as? MKClusterAnnotation {
+                zoomIntoCameraCluster(cluster, on: map)
+                return
+            }
             openTapped(annotation, map: map)
         }
 
         func mapView(_ map: MKMapView, didSelect annotation: any MKAnnotation) {
+            if let cluster = annotation as? MKClusterAnnotation {
+                zoomIntoCameraCluster(cluster, on: map)
+                return
+            }
             openTapped(annotation, map: map)
+        }
+
+        private func zoomIntoCameraCluster(_ cluster: MKClusterAnnotation, on map: MKMapView) {
+            let points = cluster.memberAnnotations.map { MKMapPoint($0.coordinate) }
+            guard let first = points.first else { return }
+            var rect = MKMapRect(x: first.x, y: first.y, width: 1, height: 1)
+            for point in points.dropFirst() {
+                rect = rect.union(MKMapRect(x: point.x, y: point.y, width: 1, height: 1))
+            }
+            map.setVisibleMapRect(rect,
+                                  edgePadding: UIEdgeInsets(top: 90, left: 64, bottom: 90, right: 64),
+                                  animated: true)
+        }
+
+        private static func cameraClusterBadge(count: Int) -> UIImage {
+            let size = CGSize(width: 34, height: 34)
+            return UIGraphicsImageRenderer(size: size).image { _ in
+                let rect = CGRect(origin: .zero, size: size).insetBy(dx: 1.5, dy: 1.5)
+                let path = UIBezierPath(ovalIn: rect)
+                UIColor(hex: 0x4FB3FF).setFill()
+                UIColor.white.withAlphaComponent(0.95).setStroke()
+                path.lineWidth = 2
+                path.fill()
+                path.stroke()
+                let text = "\(count)" as NSString
+                let attrs: [NSAttributedString.Key: Any] = [
+                    .font: UIFont.systemFont(ofSize: count > 99 ? 10 : 12, weight: .heavy),
+                    .foregroundColor: UIColor.white,
+                    .strokeColor: UIColor(hex: 0x174A70),
+                    .strokeWidth: -2
+                ]
+                let textSize = text.size(withAttributes: attrs)
+                text.draw(at: CGPoint(x: (size.width - textSize.width) / 2,
+                                      y: (size.height - textSize.height) / 2), withAttributes: attrs)
+            }
         }
 
         func mapView(_ map: MKMapView, regionWillChangeAnimated animated: Bool) {
