@@ -192,8 +192,57 @@ enum MapIcons {
         }
     }
 
-    /** Vela's plate reader badge: purple rounded square with a CCTV camera on a mount. */
-    static func plateCamera() -> UIImage { compactCamera(UIColor(hex: 0x7B1FA2)) }
+    /**
+     * Compact ALPR marker: the CCTV camera-on-bracket glyph from the user's reference,
+     * reduced to the same map-pin footprint as the police marker. The purple tile stays
+     * small; only the white camera silhouette is drawn inside it.
+     */
+    static func plateCamera() -> UIImage {
+        let size = CGSize(width: 30, height: 30)
+        return UIGraphicsImageRenderer(size: size).image { ctx in
+            let g = ctx.cgContext
+            let tile = CGRect(x: 1, y: 1, width: 28, height: 28)
+            g.setShadow(offset: CGSize(width: 0, height: 1.2), blur: 2.2,
+                        color: UIColor.black.withAlphaComponent(0.32).cgColor)
+            UIColor(hex: 0x7B1FA2).setFill()
+            UIBezierPath(roundedRect: tile, cornerRadius: 8).fill()
+            g.setShadow(offset: .zero, blur: 0, color: nil)
+
+            let camera = UIBezierPath()
+            camera.move(to: CGPoint(x: 8.0, y: 12.2))
+            camera.addLine(to: CGPoint(x: 10.0, y: 8.7))
+            camera.addQuadCurve(to: CGPoint(x: 12.0, y: 7.9), controlPoint: CGPoint(x: 11.0, y: 7.7))
+            camera.addLine(to: CGPoint(x: 22.0, y: 12.2))
+            camera.addQuadCurve(to: CGPoint(x: 22.8, y: 14.0), controlPoint: CGPoint(x: 23.0, y: 13.0))
+            camera.addLine(to: CGPoint(x: 20.4, y: 18.5))
+            camera.addQuadCurve(to: CGPoint(x: 18.6, y: 19.2), controlPoint: CGPoint(x: 19.7, y: 19.5))
+            camera.addLine(to: CGPoint(x: 8.8, y: 15.0))
+            camera.addQuadCurve(to: CGPoint(x: 8.0, y: 12.2), controlPoint: CGPoint(x: 7.4, y: 13.7))
+            camera.close()
+
+            let lens = UIBezierPath()
+            lens.move(to: CGPoint(x: 21.1, y: 11.8))
+            lens.addLine(to: CGPoint(x: 26.0, y: 13.8))
+            lens.addLine(to: CGPoint(x: 23.5, y: 18.7))
+            lens.addLine(to: CGPoint(x: 19.7, y: 17.0))
+
+            let mount = UIBezierPath()
+            mount.move(to: CGPoint(x: 11.0, y: 16.0))
+            mount.addLine(to: CGPoint(x: 9.5, y: 20.2))
+            mount.addLine(to: CGPoint(x: 7.2, y: 22.1))
+            mount.addLine(to: CGPoint(x: 7.2, y: 24.0))
+            mount.move(to: CGPoint(x: 7.2, y: 22.1))
+            mount.addLine(to: CGPoint(x: 4.9, y: 22.1))
+
+            for path in [camera, lens, mount] {
+                path.lineWidth = 2.35
+                path.lineCapStyle = .round
+                path.lineJoinStyle = .round
+                UIColor.white.setStroke()
+                path.stroke()
+            }
+        }
+    }
 
     /** A plain town camera: slate badge, small so a street of them stays readable. */
     static func watchCamera() -> UIImage { compactCamera(UIColor(hex: 0x475569)) }
