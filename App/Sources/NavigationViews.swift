@@ -609,11 +609,11 @@ private struct LaneGuidanceStrip: View {
                     .minimumScaleFactor(0.8)
             } else {
                 HStack(spacing: 4) {
-                    ForEach(lanes.indices, id: \\.self) { laneIndex in
+                    ForEach(lanes.indices, id: \.self) { laneIndex in
                         let lane = lanes[laneIndex]
                         VStack(spacing: 2) {
                             HStack(spacing: 1) {
-                                ForEach(lane.indications.indices, id: \\.self) { indicationIndex in
+                                ForEach(lane.indications.indices, id: \.self) { indicationIndex in
                                     let indication = lane.indications[indicationIndex]
                                     Image(systemName: Self.symbol(for: indication))
                                         .font(.system(size: 11, weight: .heavy))
