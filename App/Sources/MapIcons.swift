@@ -200,25 +200,9 @@ enum MapIcons {
 
     /** One icon name for the map and report cards, including camera subtypes. */
     static func wazeIconName(_ alert: WazeAlert) -> String {
-        // Fixed camera records have their own map badge and matching detail-card icon.
-        // Waze police reports keep the same police badge in Settings, on the map and in cards.
         let subtype = alert.subtype.uppercased()
-        // Fixed-camera alerts (including the detail card created from an OSM camera pin)
-        // must never fall back to the blue police shield.
-        if alert.id.hasPrefix("camera:")
-            || subtype == "RED_LIGHT_CAMERA"
-            || subtype == "TRAFFIC_LIGHT_CAMERA"
-            || subtype.contains("SPEED_CAMERA")
-            || subtype.contains("AVERAGE_SPEED_CAMERA")
-            || subtype.contains("PLATE_READER")
-            || subtype.contains("ROAD_MONITORING")
-            || subtype.contains("POLICE_CAMERA")
-            || subtype.contains("FIXED_SPEED_CAMERA")
-            || subtype.contains("CCTV") {
-            if subtype.contains("PLATE") { return "cam-plate" }
-            if subtype.contains("MONITORING") || subtype.contains("CCTV") { return "cam-watch" }
-            if subtype == "RED_LIGHT_CAMERA" || subtype == "TRAFFIC_LIGHT_CAMERA" { return "cam-redlight" }
-            return "cam-speed"
+        if let kind = alert.cameraKind {
+            return CameraTypeCatalog.definition(for: kind).iconResource
         }
         if subtype == "HAZARD_ON_ROAD_LANE_CLOSED" { return "waze-lane-closed" }
         if subtype.contains("CAR_STOPPED") { return "waze-car-shoulder" }
