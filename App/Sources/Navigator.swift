@@ -816,11 +816,31 @@ final class Navigator: ObservableObject {
         let ahead = next.along - p.alongMeters
         wazeAhead = WazeAhead(alert: next.alert, meters: ahead, startMeters: max(ahead, 1))
         wazeWarned += 1
-        Haptics.warning()
-        if s.wazeVoice {
-            chime()
-            // "Police reported ahead, in 400 yards."
-            speak("\(String(next.alert.spoken.dropLast())), za \(Fmt.spokenDistance(ahead)).")
+        if let cameraKind = next.alert.cameraKind {
+            if s.cameraHapticAlerts && ![.dummy, .plate, .watch].contains(cameraKind) { Haptics.warning() }
+            let cameraLimit = next.alert.reportDescription.flatMap { text -> Double? in
+                guard let range = text.range(of: #"(?i)limit:\\s*(\\d+(?:[.,]\\d+)?)\\s*km/h"#, options: .regularExpression) else { return nil }
+                let value = String(text[range]).replacingOccurrences(of: #"(?i)limit:\\s*"#, with: "", options: .regularExpression)
+                    .replacingOccurrences(of: "km/h", with: "").replacingOccurrences(of: ",", with: ".")
+                return Double(value)
+            }
+            let audioEligible: Bool
+            switch cameraKind {
+            case .speed: audioEligible = cameraLimit.map { speedMps * 3.6 > $0 } ?? false
+            case .dummy, .plate, .watch: audioEligible = false
+            case .average, .redLight, .combined, .mobilePhone, .busLane, .seatBelt: audioEligible = true
+            }
+            if s.cameraWarnings && s.cameraSoundAlerts && s.wazeVoice && audioEligible {
+                chime()
+                speak("\(String(next.alert.spoken.dropLast())), za \(Fmt.spokenDistance(ahead)).")
+            }
+        } else {
+            Haptics.warning()
+            if s.wazeVoice {
+                chime()
+                // "Police reported ahead, in 400 yards."
+                speak("\(String(next.alert.spoken.dropLast())), za \(Fmt.spokenDistance(ahead)).")
+            }
         }
     }
 
