@@ -414,6 +414,8 @@ public enum Overpass {
         return delta < 38 || delta > 142
     }
 
+    public static func query(filter: String, speed: Bool, plate: Bool, watch: Bool = false) -> String {
+        var parts: [String] = []
         if speed {
             parts.append("node[\"highway\"=\"speed_camera\"]\(filter);")
             parts.append("node[\"camera:type\"~\"^(dummy|mobile_phone|bus_lane|seat_belt)$\"]\(filter);")
