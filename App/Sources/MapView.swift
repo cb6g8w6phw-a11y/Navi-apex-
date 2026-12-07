@@ -540,6 +540,13 @@ struct VelaMapView: UIViewRepresentable {
             hasher.combine(settings.transitLines)
             hasher.combine(settings.speedCameras)
             hasher.combine(settings.plateCameras)
+            hasher.combine(settings.redLightCameras)
+            hasher.combine(settings.averageSpeedCameras)
+            hasher.combine(settings.dummyCameras)
+            hasher.combine(settings.mobilePhoneCameras)
+            hasher.combine(settings.busLaneCameras)
+            hasher.combine(settings.seatBeltCameras)
+            hasher.combine(settings.watchCameras)
             hasher.combine(settings.fuelOn)
             return hasher.finalize()
         }
@@ -762,7 +769,7 @@ struct VelaMapView: UIViewRepresentable {
         private func renderCameras(_ map: MKMapView) {
             let s = model.settings
             let line = model.nav?.route.polyline ?? model.directions?.route?.polyline ?? []
-            let key = "\(s.speedCameras)\(s.plateCameras)\(s.watchCameras)\(cameras.count)\(routePreviewCameras.count)\(line.count)\(line.first?.lat ?? 0)\(gates[0])"
+            let key = "\(s.speedCameras)\(s.averageSpeedCameras)\(s.redLightCameras)\(s.dummyCameras)\(s.mobilePhoneCameras)\(s.busLaneCameras)\(s.seatBeltCameras)\(s.plateCameras)\(s.watchCameras)\(cameras.count)\(routePreviewCameras.count)\(line.count)\(line.first?.lat ?? 0)\(gates[0])"
             guard key != lastCameraKey else { return }
             lastCameraKey = key
             guard gates[0] else { replaceAnnotations(&cameraAnns, [], map); return }
