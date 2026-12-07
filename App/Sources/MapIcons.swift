@@ -34,7 +34,8 @@ enum MapIcons {
         let key = name == "puck" ? "puck-\(dark)" : name
         if let hit = cache[key] { return hit }
         let img: UIImage?
-        if let asset = UIImage(named: name) { img = asset.withRenderingMode(.alwaysOriginal) }
+        if name == "camera-plate-reader" || name == "cam-plate" { img = plateCamera() }
+        else if let asset = UIImage(named: name) { img = asset.withRenderingMode(.alwaysOriginal) }
         else if let k = kinds.first(where: { $0.name == name }) {
             img = dot(k.symbol, UIColor(hex: k.color))
         } else if name.hasPrefix("waze-"), let k = WazeAlert.Kind(rawValue: String(name.dropFirst(5))) {
@@ -202,45 +203,38 @@ enum MapIcons {
         return UIGraphicsImageRenderer(size: size).image { ctx in
             let g = ctx.cgContext
             let tile = CGRect(x: 1, y: 1, width: 28, height: 28)
-            g.setShadow(offset: CGSize(width: 0, height: 1.2), blur: 2.2,
-                        color: UIColor.black.withAlphaComponent(0.32).cgColor)
+            g.setShadow(offset: CGSize(width: 0, height: 1), blur: 2,
+                        color: UIColor.black.withAlphaComponent(0.35).cgColor)
             UIColor(hex: 0x7B1FA2).setFill()
             UIBezierPath(roundedRect: tile, cornerRadius: 8).fill()
             g.setShadow(offset: .zero, blur: 0, color: nil)
 
-            let camera = UIBezierPath()
-            camera.move(to: CGPoint(x: 8.0, y: 12.2))
-            camera.addLine(to: CGPoint(x: 10.0, y: 8.7))
-            camera.addQuadCurve(to: CGPoint(x: 12.0, y: 7.9), controlPoint: CGPoint(x: 11.0, y: 7.7))
-            camera.addLine(to: CGPoint(x: 22.0, y: 12.2))
-            camera.addQuadCurve(to: CGPoint(x: 22.8, y: 14.0), controlPoint: CGPoint(x: 23.0, y: 13.0))
-            camera.addLine(to: CGPoint(x: 20.4, y: 18.5))
-            camera.addQuadCurve(to: CGPoint(x: 18.6, y: 19.2), controlPoint: CGPoint(x: 19.7, y: 19.5))
-            camera.addLine(to: CGPoint(x: 8.8, y: 15.0))
-            camera.addQuadCurve(to: CGPoint(x: 8.0, y: 12.2), controlPoint: CGPoint(x: 7.4, y: 13.7))
-            camera.close()
-
+            // Filled camera body and lens: remains recognizable when the map scales it down.
+            UIColor.white.setFill()
+            UIBezierPath(roundedRect: CGRect(x: 6.5, y: 10, width: 15, height: 10), cornerRadius: 2.4).fill()
             let lens = UIBezierPath()
-            lens.move(to: CGPoint(x: 21.1, y: 11.8))
-            lens.addLine(to: CGPoint(x: 26.0, y: 13.8))
-            lens.addLine(to: CGPoint(x: 23.5, y: 18.7))
-            lens.addLine(to: CGPoint(x: 19.7, y: 17.0))
+            lens.move(to: CGPoint(x: 20, y: 12))
+            lens.addLine(to: CGPoint(x: 26.5, y: 9))
+            lens.addLine(to: CGPoint(x: 26.5, y: 21))
+            lens.addLine(to: CGPoint(x: 20, y: 18))
+            lens.close()
+            lens.fill()
 
+            UIColor(hex: 0x7B1FA2).setFill()
+            UIBezierPath(ovalIn: CGRect(x: 15, y: 12.5, width: 5, height: 5)).fill()
+
+            // The downward support bracket is part of the reader symbol, not a generic camera.
             let mount = UIBezierPath()
-            mount.move(to: CGPoint(x: 11.0, y: 16.0))
-            mount.addLine(to: CGPoint(x: 9.5, y: 20.2))
-            mount.addLine(to: CGPoint(x: 7.2, y: 22.1))
-            mount.addLine(to: CGPoint(x: 7.2, y: 24.0))
-            mount.move(to: CGPoint(x: 7.2, y: 22.1))
-            mount.addLine(to: CGPoint(x: 4.9, y: 22.1))
-
-            for path in [camera, lens, mount] {
-                path.lineWidth = 2.35
-                path.lineCapStyle = .round
-                path.lineJoinStyle = .round
-                UIColor.white.setStroke()
-                path.stroke()
-            }
+            mount.move(to: CGPoint(x: 11, y: 20))
+            mount.addLine(to: CGPoint(x: 9.5, y: 23.2))
+            mount.addLine(to: CGPoint(x: 6.5, y: 24.2))
+            mount.move(to: CGPoint(x: 6.5, y: 24.2))
+            mount.addLine(to: CGPoint(x: 14, y: 24.2))
+            mount.lineWidth = 2.4
+            mount.lineCapStyle = .round
+            mount.lineJoinStyle = .round
+            UIColor.white.setStroke()
+            mount.stroke()
         }
     }
 

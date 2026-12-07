@@ -44,8 +44,17 @@ public enum CameraTypeCatalog {
         all.first { $0.kind == kind }!
     }
 
+    public static func isPlateReader(tags: [String: String]) -> Bool {
+        let surveillanceType = (tags["surveillance:type"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let cameraType = (tags["camera:type"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let surveillance = (tags["surveillance"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let values: Set<String> = ["alpr", "anpr", "license_plate", "license_plate_reader", "plate_reader"]
+        return values.contains(surveillanceType) || values.contains(cameraType) || values.contains(surveillance)
+    }
+
     public static func kind(wazeSubtype: String) -> RoadCamera.Kind? {
-        switch wazeSubtype.uppercased() {
+        switch wazeSubtype.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() {
+        case "PLATE_READER", "ALPR", "ANPR", "LICENSE_PLATE_READER": return .plate
         case "SPEED_CAMERA", "CAMERA", "POLICE_CAMERA", "FIXED_SPEED_CAMERA": return .speed
         case "AVERAGE_SPEED_CAMERA", "SECTION_CONTROL", "AVERAGE_SPEED_CONTROL": return .average
         case "RED_LIGHT_CAMERA", "TRAFFIC_LIGHT_CAMERA": return .redLight
@@ -205,7 +214,11 @@ public enum Overpass {
             parts.append("node[\"enforcement\"~\"^(traffic_signals|average_speed|bus_lane|mobile_phone|seat_belt|dummy)$\"](around:150,\(coords));")
             parts.append("relation[\"enforcement\"~\"^(traffic_signals|average_speed|bus_lane|mobile_phone|seat_belt|dummy)$\"](around:200,\(coords));")
         }
-        if plate { parts.append("node[\"surveillance:type\"=\"ALPR\"](around:150,\(coords));") }
+        if plate {
+            parts.append("node[\"surveillance:type\"~\"^(ALPR|ANPR|license_plate|license_plate_reader|plate_reader)$\",i](around:150,\(coords));")
+            parts.append("node[\"camera:type\"~\"^(ALPR|ANPR|license_plate|license_plate_reader|plate_reader)$\",i](around:150,\(coords));")
+            parts.append("node[\"surveillance\"~\"^(ALPR|ANPR|license_plate|license_plate_reader|plate_reader)$\",i](around:150,\(coords));")
+        }
         if limits { parts.append("way[\"highway\"][\"maxspeed\"](around:12,\(coords));") }
         parts.append("node[\"highway\"=\"traffic_signals\"](around:50,\(coords));")
         let q = "[out:json][timeout:40];(" + parts.joined() + ");out body geom 8000;"
@@ -422,7 +435,11 @@ public enum Overpass {
             parts.append("node[\"enforcement\"~\"^(traffic_signals|average_speed|bus_lane|mobile_phone|seat_belt|dummy)$\"]\(filter);")
             parts.append("relation[\"enforcement\"~\"^(traffic_signals|average_speed|bus_lane|mobile_phone|seat_belt|dummy)$\"]\(filter);")
         }
-        if plate { parts.append("node[\"surveillance:type\"=\"ALPR\"]\(filter);") }
+        if plate {
+            parts.append("node[\"surveillance:type\"~\"^(ALPR|ANPR|license_plate|license_plate_reader|plate_reader)$\",i]\(filter);")
+            parts.append("node[\"camera:type\"~\"^(ALPR|ANPR|license_plate|license_plate_reader|plate_reader)$\",i]\(filter);")
+            parts.append("node[\"surveillance\"~\"^(ALPR|ANPR|license_plate|license_plate_reader|plate_reader)$\",i]\(filter);")
+        }
         if watch { parts.append("node[\"man_made\"=\"surveillance\"][\"surveillance:type\"!=\"ALPR\"][\"indoor\"!=\"yes\"][\"surveillance\"!=\"indoor\"]\(filter);") }
         return "[out:json][timeout:25];(" + parts.joined() + ");out body 4000;"
     }
@@ -470,7 +487,7 @@ public enum Overpass {
             let id = (element["id"] as? NSNumber)?.int64Value ?? 0
             let isSpeed = tags["highway"] == "speed_camera"
             let kind: RoadCamera.Kind
-            if tags["surveillance:type"] == "ALPR" { kind = .plate }
+            if CameraTypeCatalog.isPlateReader(tags: tags) { kind = .plate }
             else if tags["man_made"] == "surveillance" { kind = .watch }
             else if let mapped = CameraTypeCatalog.kind(enforcement: tags["enforcement"], cameraType: tags["camera:type"], speed: isSpeed) { kind = mapped }
             else { continue }

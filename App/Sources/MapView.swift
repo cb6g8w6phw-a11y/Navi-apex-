@@ -737,12 +737,14 @@ struct VelaMapView: UIViewRepresentable {
         private func renderCameras(_ map: MKMapView) {
             let s = model.settings
             let line = model.nav?.route.polyline ?? model.directions?.route?.polyline ?? []
-            let key = "\(s.speedCameras)\(s.averageSpeedCameras)\(s.redLightCameras)\(s.dummyCameras)\(s.mobilePhoneCameras)\(s.busLaneCameras)\(s.seatBeltCameras)\(s.plateCameras)\(s.watchCameras)\(cameras.count)\(routePreviewCameras.count)\(line.count)\(line.first?.lat ?? 0)\(gates[0])"
+            var all = cameras
+            for camera in routePreviewCameras.values { all[camera.id] = camera }
+            let cameraSignature = all.values.sorted { $0.id < $1.id }
+                .map { "\($0.id):\($0.kind.rawValue)" }.joined(separator: ",")
+            let key = "\(s.speedCameras)\(s.averageSpeedCameras)\(s.redLightCameras)\(s.dummyCameras)\(s.mobilePhoneCameras)\(s.busLaneCameras)\(s.seatBeltCameras)\(s.plateCameras)\(s.watchCameras)|\(cameraSignature)|\(line.count)|\(line.first?.lat ?? 0)|\(gates[0])"
             guard key != lastCameraKey else { return }
             lastCameraKey = key
             guard gates[0] else { replaceAnnotations(&cameraAnns, [], map); return }
-            var all = cameras
-            for camera in routePreviewCameras.values { all[camera.id] = camera }
             let shown = all.values.filter { s.cameraEnabled($0.kind) }
             let anns: [KiteAnnotation] = shown.map { c in
                 let a = KiteAnnotation(layer: .camera, id: "cam\(c.id)", coordinate: coord(c.location))
