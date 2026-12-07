@@ -471,13 +471,21 @@ public enum Overpass {
             for member in members where member["type"] as? String == "node" {
                 let role = (member["role"] as? String ?? "").lowercased()
                 guard role == "device" || role == "camera" else { continue }
-                guard let lat = member["lat"] as? Double, let lon = member["lon"] as? Double else { continue }
+                let geometry = member["geometry"] as? [[String: Any]]
+                let coordinate = (member["lat"] as? Double).flatMap { lat in
+                    (member["lon"] as? Double).map { (lat, $0) }
+                } ?? geometry?.first.flatMap { point in
+                    (point["lat"] as? Double).flatMap { lat in (point["lon"] as? Double).map { (lat, $0) } }
+                }
+                guard let (lat, lon) = coordinate else { continue }
                 let id = (member["ref"] as? NSNumber)?.int64Value ?? (member["id"] as? NSNumber)?.int64Value ?? 0
                 guard id != 0 else { continue }
                 let point = LatLng(lat, lon)
-                cameras[id] = RoadCamera(id: id, kind: relationKind, location: point,
+                let existing = cameras[id]
+                let resolvedKind: RoadCamera.Kind = (relationKind == .redLight && existing?.kind == .speed) ? .combined : relationKind
+                cameras[id] = RoadCamera(id: id, kind: resolvedKind, location: point,
                                          operatorName: tags["operator"] ?? tags["brand"],
-                                         maxspeedKmh: maxspeedKmh(tags["maxspeed"]), average: relationKind == .average)
+                                         maxspeedKmh: maxspeedKmh(tags["maxspeed"]), average: resolvedKind == .average)
             }
         }
         return Array(cameras.values)
