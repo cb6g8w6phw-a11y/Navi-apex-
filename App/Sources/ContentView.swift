@@ -140,7 +140,6 @@ struct ContentView: View {
                 VStack {
                     if columnMode {
                         HStack {
-                            Spacer()
                             VStack(spacing: 8) {
                                 if showWeatherBall { WeatherBall { showWeather = true } }
                                 if showFuelChip, let best = model.fuelBest {
@@ -148,13 +147,14 @@ struct ContentView: View {
                                 }
                             }
                             .padding(.top, 0)
+                            Spacer()
                         }
                         .padding(.horizontal, 12)
                         .padding(.top, 58)
                     } else {
                         HStack(alignment: .top) {
-                            Spacer()
                             if showWeatherBall { WeatherBall { showWeather = true } }
+                            Spacer()
                         }
                         .padding(.horizontal, 16)
                         .padding(.top, 58)

@@ -221,9 +221,7 @@ struct EndpointsCard: View {
         .padding(.leading, 2)
         .padding(.trailing, 6)
         .padding(.vertical, 7)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color(hex: 0x07111D).opacity(0.97)))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color(hex: 0x50627D).opacity(0.82), lineWidth: 1.2))
-        .shadow(color: .black.opacity(0.24), radius: 16, y: 5)
+        .glass(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .padding(.horizontal, 12)
         .sheet(item: $pickerKind) { kind in
             RoutePlacePickerSheet(model: model, kind: kind) { place in
@@ -361,24 +359,19 @@ struct TripHeader: View {
                         Button { model.startNavigation() } label: {
                             HStack(spacing: 9) {
                                 Image(systemName: "location.north.fill")
-                                    .font(.system(size: 23, weight: .bold))
                                 Text("Rozpocznij nawigację")
-                                    .font(.system(size: 18, weight: .bold))
+                                    .font(.system(size: 15, weight: .bold))
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.78)
                                     .layoutPriority(1)
                                 Spacer(minLength: 4)
+                                Image(systemName: "arrow.right")
                             }
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 22)
+                            .foregroundColor(Color(hex: 0x071A1B))
+                            .padding(.horizontal, 15)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 64)
-                            .background(
-                                RoundedRectangle(cornerRadius: 30, style: .continuous)
-                                    .fill(LinearGradient(colors: [Color(hex: 0x168BFF), Color(hex: 0x0067E8)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                            )
-                            .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).stroke(Color(hex: 0x69BFFF).opacity(0.75), lineWidth: 1.2))
-                            .shadow(color: Color(hex: 0x168BFF).opacity(0.42), radius: 18, y: 6)
+                            .frame(height: 44)
+                            .background(RoundedRectangle(cornerRadius: 14).fill(Color(hex: 0x75D9C7)))
                         }
                         .buttonStyle(.plain)
                         .padding(.horizontal, 13)
