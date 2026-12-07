@@ -880,14 +880,16 @@ final class Navigator: ObservableObject {
         if let entry = zoneEntry, entry.index != inside {
             zoneEntry = nil
             averageCheck = nil
-            if AppSettings.shared.cameraWarnings { speak("Koniec odcinkowego pomiaru prędkości.") }
+            if AppSettings.shared.cameraWarnings && AppSettings.shared.cameraSoundAlerts { speak("Koniec odcinkowego pomiaru prędkości.") }
         }
         guard let i = inside else { return }
         let z = zones[i]
         let limit = z.kmh ?? route.speedLimit(at: at)
         if zoneEntry == nil {
             zoneEntry = (i, Date(), at)
-            if AppSettings.shared.cameraWarnings {
+            let settings = AppSettings.shared
+            if settings.cameraHapticAlerts { Haptics.warning() }
+            if settings.cameraWarnings && settings.cameraSoundAlerts {
                 chime()
                 speak("Odcinkowy pomiar przez \(Fmt.spokenDistance(z.endMeters - at))" + (limit.map { ", ograniczenie \(Fmt.spokenSpeed($0))." } ?? "."))
             }
