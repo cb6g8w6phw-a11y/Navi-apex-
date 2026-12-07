@@ -180,7 +180,7 @@ struct WeatherBall: View {
                         .font(.system(size: 25, weight: .bold))
                         .frame(width: 34, height: 34)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(Int(r.temperature.rounded()))°C")
+                        Text("\(Int(r.temperature.rounded()))°\(WeatherNow.fahrenheit ? "F" : "C")")
                             .font(.system(size: 21, weight: .heavy, design: .rounded))
                             .monospacedDigit()
                         Text(WeatherNow.condition(r, wind: weather.detail?.wind))
