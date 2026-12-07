@@ -221,7 +221,9 @@ struct EndpointsCard: View {
         .padding(.leading, 2)
         .padding(.trailing, 6)
         .padding(.vertical, 7)
-        .glass(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color(hex: 0x07111D).opacity(0.97)))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color(hex: 0x50627D).opacity(0.82), lineWidth: 1.2))
+        .shadow(color: .black.opacity(0.24), radius: 16, y: 5)
         .padding(.horizontal, 12)
         .sheet(item: $pickerKind) { kind in
             RoutePlacePickerSheet(model: model, kind: kind) { place in
