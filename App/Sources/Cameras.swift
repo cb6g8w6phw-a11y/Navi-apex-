@@ -130,7 +130,10 @@ public enum Overpass {
         }
         let coords = pts.map { String(format: "%.5f,%.5f", $0.lat, $0.lng) }.joined(separator: ",")
         var parts: [String] = []
-        if speed { parts.append("node[\"highway\"=\"speed_camera\"](around:150,\(coords));") }
+        if speed {
+            parts.append("node[\"highway\"=\"speed_camera\"](around:150,\(coords));")
+            parts.append("relation[\"enforcement\"=\"traffic_signals\"](around:200,\(coords));")
+        }
         if plate { parts.append("node[\"surveillance:type\"=\"ALPR\"](around:150,\(coords));") }
         if limits { parts.append("way[\"highway\"][\"maxspeed\"](around:12,\(coords));") }
         if speed { parts.append("relation[\"enforcement\"=\"average_speed\"](around:200,\(coords));") }
@@ -383,22 +386,44 @@ public enum Overpass {
     static func parse(_ data: Data) -> [RoadCamera]? {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let elements = root["elements"] as? [[String: Any]] else { return nil }
-        return elements.compactMap { e in
-            guard let lat = e["lat"] as? Double, let lon = e["lon"] as? Double else { return nil }
-            let tags = e["tags"] as? [String: String] ?? [:]
-            // The same answer holds traffic lights: only cameras are cameras.
-            if tags["highway"] == "traffic_signals" { return nil }
-            let id = (e["id"] as? NSNumber)?.int64Value ?? 0
+        var cameras: [Int64: RoadCamera] = [:]
+        for element in elements {
+            guard let lat = element["lat"] as? Double, let lon = element["lon"] as? Double else { continue }
+            let tags = element["tags"] as? [String: String] ?? [:]
+            // Traffic-signal nodes are not cameras; only explicitly mapped devices are retained.
+            if tags["highway"] == "traffic_signals" { continue }
+            let id = (element["id"] as? NSNumber)?.int64Value ?? 0
             let kind: RoadCamera.Kind
             if tags["highway"] == "speed_camera" { kind = .speed }
             else if tags["surveillance:type"] == "ALPR" { kind = .plate }
             else if tags["man_made"] == "surveillance" { kind = .watch }
-            else { return nil }
-            return RoadCamera(id: id, kind: kind, location: LatLng(lat, lon),
-                              operatorName: kind == .speed ? nil : (tags["operator"] ?? tags["manufacturer"]),
-                              maxspeedKmh: kind == .speed ? britishLimit(maxspeedKmh(tags["maxspeed"]), at: LatLng(lat, lon)) : nil,
-                              average: kind == .speed && tags["enforcement"] == "average_speed")
+            else { continue }
+            let point = LatLng(lat, lon)
+            cameras[id] = RoadCamera(id: id, kind: kind, location: point,
+                                     operatorName: kind == .speed ? nil : (tags["operator"] ?? tags["manufacturer"]),
+                                     maxspeedKmh: kind == .speed ? britishLimit(maxspeedKmh(tags["maxspeed"]), at: point) : nil,
+                                     average: kind == .speed && tags["enforcement"] == "average_speed")
         }
+
+        // OSM maps red-light enforcement as an enforcement=traffic_signals relation.
+        // Its device member is the actual camera; ordinary signal nodes are deliberately ignored.
+        for relation in elements where relation["type"] as? String == "relation" {
+            let tags = relation["tags"] as? [String: String] ?? [:]
+            guard tags["enforcement"] == "traffic_signals" else { continue }
+            let members = relation["members"] as? [[String: Any]] ?? []
+            for member in members where member["type"] as? String == "node" {
+                let role = (member["role"] as? String ?? "").lowercased()
+                guard role == "device" || role == "camera" else { continue }
+                guard let lat = member["lat"] as? Double, let lon = member["lon"] as? Double else { continue }
+                let id = (member["ref"] as? NSNumber)?.int64Value ?? (member["id"] as? NSNumber)?.int64Value ?? 0
+                guard id != 0 else { continue }
+                let point = LatLng(lat, lon)
+                cameras[id] = RoadCamera(id: id, kind: .speed, location: point,
+                                         operatorName: tags["operator"] ?? tags["brand"],
+                                         maxspeedKmh: nil, average: false)
+            }
+        }
+        return Array(cameras.values)
     }
 }
 

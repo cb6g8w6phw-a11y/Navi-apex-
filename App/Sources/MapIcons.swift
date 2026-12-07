@@ -45,6 +45,7 @@ enum MapIcons {
             case "pin-origin": img = originDot()
             case "puck": img = puck(dark: dark)
             case "cam-speed": img = speedCamera()
+            case "cam-redlight": img = redLightCamera()
             case "cam-plate": img = plateCamera()
             case "cam-watch": img = watchCamera()
             case "traffic-light": img = trafficLight()
@@ -91,7 +92,30 @@ enum MapIcons {
         }
     }
 
-    static func speedCamera() -> UIImage { compactCamera(UIColor(hex: 0x087F9B)) }
+    /// Fixed speed camera paired with a traffic-light symbol, matching the familiar Waze-style warning.
+    static func speedCamera() -> UIImage { cameraWithTrafficLight(cameraColor: UIColor(hex: 0x087F9B)) }
+
+    /// Camera specifically mapped as a red-light enforcement device.
+    static func redLightCamera() -> UIImage { cameraWithTrafficLight(cameraColor: UIColor(hex: 0x087F9B)) }
+
+    private static func cameraWithTrafficLight(cameraColor: UIColor) -> UIImage {
+        let size = CGSize(width: 42, height: 34)
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            cameraColor.setFill()
+            UIBezierPath(roundedRect: CGRect(x: 0.8, y: 7.0, width: 24.0, height: 21.0), cornerRadius: 5.0).fill()
+            UIColor.white.setFill()
+            UIBezierPath(roundedRect: CGRect(x: 5.0, y: 12.0, width: 15.0, height: 10.0), cornerRadius: 2.0).fill()
+            UIBezierPath(roundedRect: CGRect(x: 9.0, y: 8.8, width: 7.0, height: 3.8), cornerRadius: 1.2).fill()
+            cameraColor.setFill()
+            UIBezierPath(ovalIn: CGRect(x: 9.8, y: 13.4, width: 5.5, height: 5.5)).fill()
+            UIColor(hex: 0x18232D).setFill()
+            UIBezierPath(roundedRect: CGRect(x: 27.0, y: 1.0, width: 14.0, height: 31.0), cornerRadius: 4.0).fill()
+            for (index, color) in [0xFF453A, 0xFFB020, 0x34C759].enumerated() {
+                UIColor(hex: UInt32(color)).setFill()
+                UIBezierPath(ovalIn: CGRect(x: 30.5, y: 4.0 + CGFloat(index) * 9.0, width: 7.0, height: 7.0)).fill()
+            }
+        }
+    }
 
     /// Compact fixed-camera marker: no white outer frame, just a small camera glyph.
     private static func compactCamera(_ color: UIColor) -> UIImage {
@@ -165,6 +189,8 @@ enum MapIcons {
         // Fixed-camera alerts (including the detail card created from an OSM camera pin)
         // must never fall back to the blue police shield.
         if alert.id.hasPrefix("camera:")
+            || subtype == "RED_LIGHT_CAMERA"
+            || subtype == "TRAFFIC_LIGHT_CAMERA"
             || subtype.contains("SPEED_CAMERA")
             || subtype.contains("AVERAGE_SPEED_CAMERA")
             || subtype.contains("PLATE_READER")
@@ -174,6 +200,7 @@ enum MapIcons {
             || subtype.contains("CCTV") {
             if subtype.contains("PLATE") { return "cam-plate" }
             if subtype.contains("MONITORING") || subtype.contains("CCTV") { return "cam-watch" }
+            if subtype == "RED_LIGHT_CAMERA" || subtype == "TRAFFIC_LIGHT_CAMERA" { return "cam-redlight" }
             return "cam-speed"
         }
         if subtype == "HAZARD_ON_ROAD_LANE_CLOSED" { return "waze-lane-closed" }

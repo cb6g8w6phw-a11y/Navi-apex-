@@ -56,6 +56,7 @@ public struct WazeAlert: Hashable, Sendable, Identifiable {
         switch subtype {
         case "POLICE_HIDING": return "Hidden police"
         case "POLICE_WITH_MOBILE_CAMERA", "POLICE_MOBILE_CAMERA": return "Mobile speed camera"
+        case "RED_LIGHT_CAMERA", "TRAFFIC_LIGHT_CAMERA": return "Red-light camera"
         case "ACCIDENT_MAJOR": return "Major crash"
         case "ACCIDENT_MINOR": return "Minor crash"
         case "HAZARD_ON_ROAD_POT_HOLE": return "Pothole"

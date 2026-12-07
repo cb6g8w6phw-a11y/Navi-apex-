@@ -101,7 +101,7 @@ final class RouteRibbonRenderer: MKOverlayRenderer {
         let total = ribbon.total
         guard total > 1 else { return }
 
-        let routeYellow = UIColor(hex: 0xFFD166)
+        let routeCyan = UIColor(hex: 0x45DDF2)
         let routeWidth: CGFloat = 4.0
         let progress = ribbon.live ? min(max(ribbon.traveled, 0), total) : 0
         if progress > 1 {
@@ -111,7 +111,7 @@ final class RouteRibbonRenderer: MKOverlayRenderer {
         let remainingStart = ribbon.live ? progress : 0
         let remaining = max(0, total - remainingStart)
         if remaining > 1 {
-            stroke(ribbon, remainingStart, total, routeYellow, routeWidth, 1, zoomScale, context)
+            stroke(ribbon, remainingStart, total, routeCyan, routeWidth, 1, zoomScale, context)
         }
 
         // Paint only real traffic spans. The previous 12-metre loop repeatedly searched
@@ -131,13 +131,13 @@ final class RouteRibbonRenderer: MKOverlayRenderer {
                 let fadeInEnd = min(b, a + fade)
                 let fadeOutStart = max(fadeInEnd, b - fade)
                 if fadeInEnd > a + 0.5 {
-                    stroke(ribbon, a, fadeInEnd, mix(routeYellow, target, 0.55), routeWidth, 1, zoomScale, context)
+                    stroke(ribbon, a, fadeInEnd, mix(routeCyan, target, 0.55), routeWidth, 1, zoomScale, context)
                 }
                 if fadeOutStart > fadeInEnd + 0.5 {
                     stroke(ribbon, fadeInEnd, fadeOutStart, target, routeWidth, 1, zoomScale, context)
                 }
                 if b > fadeOutStart + 0.5 {
-                    stroke(ribbon, fadeOutStart, b, mix(routeYellow, target, 0.55), routeWidth, 1, zoomScale, context)
+                    stroke(ribbon, fadeOutStart, b, mix(routeCyan, target, 0.55), routeWidth, 1, zoomScale, context)
                 }
             }
         }
@@ -151,7 +151,7 @@ final class RouteRibbonRenderer: MKOverlayRenderer {
                 let b = pulseStart + band * Double(index + 1) / Double(nineFlowSlices)
                 let position = (Double(index) + 0.5) / Double(nineFlowSlices)
                 let glow = 1 - abs(position - 0.5) * 2
-                let color = mix(routeYellow, UIColor.white, CGFloat(0.16 + glow * 0.72))
+                let color = mix(routeCyan, UIColor.white, CGFloat(0.16 + glow * 0.72))
                 stroke(ribbon, a, b, color, routeWidth, 0.92, zoomScale, context)
             }
         }
