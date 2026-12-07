@@ -778,7 +778,9 @@ struct VelaMapView: UIViewRepresentable {
             let shown = all.values.filter { s.cameraEnabled($0.kind) }
             let anns: [KiteAnnotation] = shown.map { c in
                 let a = KiteAnnotation(layer: .camera, id: "cam\(c.id)", coordinate: coord(c.location))
-                a.icon = CameraTypeCatalog.definition(for: c.kind).iconResource
+                // Use the original police marker artwork for all camera categories.
+                // Keep the actual camera kind on the model for filtering and detail cards.
+                a.icon = "waze-police"
                 return a
             }
             replaceAnnotations(&cameraAnns, anns, map)
