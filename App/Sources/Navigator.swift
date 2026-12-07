@@ -726,7 +726,6 @@ final class Navigator: ObservableObject {
         cameraAhead = CameraAlert(kind: cam.kind, meters: ahead, startMeters: max(ahead, 1), limitKmh: limit)
 
         let settings = AppSettings.shared
-        guard settings.cameraWarnings else { return }
         // Waze speed-camera rule: visual warning always; sound only when the measured speed is
         // above the posted limit. Red-light/combined and other enforcement cameras alert normally.
         let soundEligible: Bool
@@ -741,10 +740,10 @@ final class Navigator: ObservableObject {
         if settings.cameraHapticAlerts && ![.dummy, .plate, .watch].contains(cam.kind) {
             Haptics.warning()
         }
-        guard settings.cameraSoundAlerts, soundEligible else { return }
-        chime()
+        guard soundEligible else { return }
+        if settings.cameraSoundAlerts { chime() }
         let repeatRun = Date().timeIntervalSince(cameraSpokenAt) < 150 && limit == cameraSpokenLimit
-        if !repeatRun {
+        if settings.cameraWarnings && !repeatRun {
             let title = CameraTypeCatalog.definition(for: cam.kind).title
             let detail = limit.map { ", ograniczenie \(Fmt.spokenSpeed($0))" } ?? ""
             speak("\(title) przed tobą" + detail + ".")
