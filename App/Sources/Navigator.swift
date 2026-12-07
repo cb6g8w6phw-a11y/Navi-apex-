@@ -737,7 +737,7 @@ final class Navigator: ObservableObject {
         case .dummy, .plate, .watch:
             soundEligible = false
         }
-        if settings.cameraHapticAlerts && ![.dummy, .plate, .watch].contains(cam.kind) {
+        if soundEligible && settings.cameraHapticAlerts && ![.dummy, .plate, .watch].contains(cam.kind) {
             Haptics.warning()
         }
         guard soundEligible else { return }
@@ -816,7 +816,6 @@ final class Navigator: ObservableObject {
         wazeAhead = WazeAhead(alert: next.alert, meters: ahead, startMeters: max(ahead, 1))
         wazeWarned += 1
         if let cameraKind = next.alert.cameraKind {
-            if s.cameraHapticAlerts && ![.dummy, .plate, .watch].contains(cameraKind) { Haptics.warning() }
             let cameraLimit = next.alert.reportDescription.flatMap { text -> Double? in
                 guard let range = text.range(of: #"(?i)limit:\s*(\d+(?:[.,]\d+)?)\s*km/h"#, options: .regularExpression) else { return nil }
                 let value = String(text[range]).replacingOccurrences(of: #"(?i)limit:\s*"#, with: "", options: .regularExpression)
