@@ -634,7 +634,7 @@ final class Navigator: ObservableObject {
             self.routeSignals = lights
         }
         guard route.mode == .drive else { return }
-        let speed = s.speedCameras, plate = s.plateCameras
+        let speed = true, plate = true
         fullRoadData = false
         matchedLimits = false
         matchedWays = []
@@ -659,7 +659,7 @@ final class Navigator: ObservableObject {
         func useKnown() async {
             let known = await Task.detached(priority: .userInitiated) { () -> (cams: [(camera: RoadCamera, along: Double)], limits: [SpeedLimit], signals: [LatLng]) in
                 let k = RoadCache.shared.along(line)
-                let cams = CameraAlerts.project(k.cameras.filter { $0.kind == .speed ? speed : plate }, on: line)
+                let cams = CameraAlerts.project(k.cameras, on: line)
                 return (cams, k.ways.isEmpty ? [] : Overpass.speedLimits(k.ways, on: line), k.signals)
             }.value
             // Only while the whole route's live answer hasn't come in yet.
@@ -701,7 +701,8 @@ final class Navigator: ObservableObject {
 
     private func checkCameras(_ p: RouteTracker.Progress) {
         guard !demoAlerts else { return }
-        let meters = routeCameras.map(\.along)
+        let enabledCameras = routeCameras.filter { AppSettings.shared.cameraEnabled($0.camera.kind) }
+        let meters = enabledCameras.map(\.along)
         if let ahead = cameraAhead {
             // Keep the card up, counting down, until the camera is passed.
             if let next = meters.first(where: { $0 > p.alongMeters }), next - p.alongMeters < CameraAlerts.maxLead {
@@ -712,28 +713,44 @@ final class Navigator: ObservableObject {
                 cameraAhead = nil
             }
         }
-        let spoken = Set(routeCameras.indices.filter { spokenCameras.contains(routeCameras[$0].camera.id) })
+        let spoken = Set(enabledCameras.indices.filter { spokenCameras.contains(enabledCameras[$0].camera.id) })
         guard let i = CameraAlerts.due(cameraMeters: meters, traveled: p.alongMeters, speedMps: speedMps, spoken: spoken) else { return }
-        // Cameras close together are one warning: OSM often maps one per direction, or a pole and its
-        // sign, and the A33 at Redbridge got three warnings in ten seconds.
-        for (j, m) in meters.enumerated() where m >= meters[i] && m - meters[i] < 200 { spokenCameras.insert(routeCameras[j].camera.id) }
-        let cam = routeCameras[i].camera
-        let ahead = meters[i] - p.alongMeters
-        let limit = cam.kind == .speed ? (cam.maxspeedKmh ?? route.speedLimit(at: meters[i])) : nil
-        cameraAhead = CameraAlert(kind: cam.kind, meters: ahead, startMeters: max(ahead, 1), limitKmh: limit)
-        // Spoken for speed cameras only: number plate cameras are everywhere in Britain, and
-        // saying each one would bury the turns. Those get the card alone.
-        // A run of cameras (a smart motorway's gantries, every mile or so) is said once: after
-        // that, the next ones at the same limit within a couple of minutes get the card and the chime.
-        let repeatRun = Date().timeIntervalSince(cameraSpokenAt) < 150 && limit == cameraSpokenLimit
-        if AppSettings.shared.cameraWarnings, cam.kind == .speed {
-            chime()
-            if !repeatRun {
-                speak((cam.average ? "Odcinkowy pomiar prędkości" : "Fotoradar") + (limit.map { ", ograniczenie \(Fmt.spokenSpeed($0))." } ?? "."))
-            }
-            cameraSpokenAt = Date()
-            cameraSpokenLimit = limit
+        // Nearby devices on the same pole/gantry are one warning, not a burst of repeated alerts.
+        for (j, m) in meters.enumerated() where m >= meters[i] && m - meters[i] < 200 {
+            spokenCameras.insert(enabledCameras[j].camera.id)
         }
+        let cam = enabledCameras[i].camera
+        let ahead = meters[i] - p.alongMeters
+        let limit = [.speed, .average, .combined].contains(cam.kind)
+            ? (cam.maxspeedKmh ?? route.speedLimit(at: meters[i])) : nil
+        cameraAhead = CameraAlert(kind: cam.kind, meters: ahead, startMeters: max(ahead, 1), limitKmh: limit)
+
+        let settings = AppSettings.shared
+        guard settings.cameraWarnings else { return }
+        // Waze speed-camera rule: visual warning always; sound only when the measured speed is
+        // above the posted limit. Red-light/combined and other enforcement cameras alert normally.
+        let soundEligible: Bool
+        switch cam.kind {
+        case .speed:
+            soundEligible = limit.map { speedMps * 3.6 > $0 } ?? false
+        case .average, .redLight, .combined, .mobilePhone, .busLane, .seatBelt:
+            soundEligible = true
+        case .dummy, .plate, .watch:
+            soundEligible = false
+        }
+        if settings.cameraHapticAlerts && ![.dummy, .plate, .watch].contains(cam.kind) {
+            Haptics.warning()
+        }
+        guard settings.cameraSoundAlerts, soundEligible else { return }
+        chime()
+        let repeatRun = Date().timeIntervalSince(cameraSpokenAt) < 150 && limit == cameraSpokenLimit
+        if !repeatRun {
+            let title = CameraTypeCatalog.definition(for: cam.kind).title
+            let detail = limit.map { ", ograniczenie \(Fmt.spokenSpeed($0))" } ?? ""
+            speak("\(title) przed tobą" + detail + ".")
+        }
+        cameraSpokenAt = Date()
+        cameraSpokenLimit = limit
     }
 
     /** Live Waze reports along the route; asked again every 90 seconds, since they come and go. */
