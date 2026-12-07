@@ -174,21 +174,27 @@ struct WeatherBall: View {
     var body: some View {
         if let r = weather.reading {
             Button(action: action) {
-                HStack(spacing: 6) {
+                HStack(spacing: 10) {
                     Image(systemName: WeatherNow.symbol(r))
                         .symbolRenderingMode(.multicolor)
-                        .font(.system(size: 14, weight: .semibold))
-                    Text("\(Int(r.temperature.rounded()))°")
-                        .font(.system(size: 12, weight: .bold))
-                        .monospacedDigit()
-                    Text(WeatherNow.condition(r, wind: weather.detail?.wind))
-                        .font(.system(size: 11, weight: .semibold))
-                        .lineLimit(1)
+                        .font(.system(size: 25, weight: .bold))
+                        .frame(width: 34, height: 34)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(Int(r.temperature.rounded()))°C")
+                            .font(.system(size: 21, weight: .heavy, design: .rounded))
+                            .monospacedDigit()
+                        Text(WeatherNow.condition(r, wind: weather.detail?.wind))
+                            .font(.system(size: 11, weight: .semibold))
+                            .lineLimit(1)
+                            .foregroundColor(Color(hex: 0xC5D0DC))
+                    }
                 }
                 .fixedSize(horizontal: true, vertical: false)
-                .padding(.horizontal, 10)
-                .frame(height: 34)
-                .glassButton(Capsule(style: .continuous))
+                .padding(.horizontal, 13)
+                .frame(height: 66)
+                .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color(hex: 0x07111D).opacity(0.96)))
+                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color(hex: 0x50627D).opacity(0.85), lineWidth: 1.2))
+                .shadow(color: .black.opacity(0.28), radius: 14, y: 5)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Weather")
