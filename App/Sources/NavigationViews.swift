@@ -446,6 +446,11 @@ struct InstructionBanner: View {
             if let parts = Self.split(Self.headline(m)) { return parts.1 }
             return Self.headline(m)
         }()
+        let laneAdvice = m.flatMap { maneuver -> (lanes: [Lane], words: String)? in
+            guard let distance = nav.progress?.distanceToNext,
+                  distance > 0, distance <= 1_400 else { return nil }
+            return LaneGuide.lanes(for: maneuver, leftTraffic: leftTraffic)
+        }
         Button {
             Haptics.select()
             withAnimation(KiteMotion.bounce) { expanded.toggle() }
@@ -476,6 +481,10 @@ struct InstructionBanner: View {
                     Image(systemName: expanded ? "chevron.up" : "chevron.down")
                         .font(.system(size: 10, weight: .bold))
                         .foregroundColor(.secondary.opacity(0.8))
+                }
+                if let laneAdvice {
+                    LaneGuidanceStrip(lanes: laneAdvice.lanes, words: laneAdvice.words)
+                        .transition(.move(edge: .top).combined(with: .opacity))
                 }
                 if expanded {
                     HStack(alignment: .center, spacing: 8) {
@@ -568,6 +577,84 @@ struct InstructionBanner: View {
         case 3: return "\(n)rd"
         default: return "\(n)th"
         }
+    }
+}
+
+/** Compact lane-by-lane guidance shown before the next driving maneuver. */
+private struct LaneGuidanceStrip: View {
+    let lanes: [Lane]
+    let words: String
+
+    private var localizedWords: String {
+        switch words.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "right lane": return L.t("Prawy pas", "Rechte Spur", "Right lane")
+        case "left lane": return L.t("Lewy pas", "Linke Spur", "Left lane")
+        case "middle lane": return L.t("Środkowy pas", "Mittlere Spur", "Middle lane")
+        case "right 2 lanes": return L.t("Dwa prawe pasy", "Die zwei rechten Spuren", "Right two lanes")
+        case "left 2 lanes": return L.t("Dwa lewe pasy", "Die zwei linken Spuren", "Left two lanes")
+        case "middle lanes": return L.t("Środkowe pasy", "Mittlere Spuren", "Middle lanes")
+        default: return words
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "road.lanes")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundColor(Vela.accent)
+            if lanes.isEmpty {
+                Text(localizedWords)
+                    .font(.system(size: 12, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            } else {
+                HStack(spacing: 4) {
+                    ForEach(lanes.indices, id: \\.self) { laneIndex in
+                        let lane = lanes[laneIndex]
+                        VStack(spacing: 2) {
+                            HStack(spacing: 1) {
+                                ForEach(lane.indications.indices, id: \\.self) { indicationIndex in
+                                    let indication = lane.indications[indicationIndex]
+                                    Image(systemName: Self.symbol(for: indication))
+                                        .font(.system(size: 11, weight: .heavy))
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .frame(width: 29, height: 29)
+                        .foregroundColor(lane.valid ? .white : .secondary.opacity(0.55))
+                        .background {
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(lane.valid ? Vela.accent : Vela.chip(.dark).opacity(0.72))
+                        }
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .strokeBorder(lane.valid ? Vela.accent.opacity(0.95) : Vela.muted(.dark).opacity(0.22), lineWidth: 0.8)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(L.t("Wybierz pas", "Spur wählen", "Choose lane"))
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(Vela.accent)
+                    .lineLimit(1)
+            }
+        }
+        .padding(.leading, 40)
+        .padding(.top, 1)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(lanes.isEmpty ? localizedWords : L.t("Wybierz zaznaczony pas", "Die markierte Spur wählen", "Choose the highlighted lane"))
+    }
+
+    private static func symbol(for raw: String) -> String {
+        let value = raw.lowercased().replacingOccurrences(of: "_", with: " ")
+        if value.contains("uturn") { return "arrow.uturn.left" }
+        if value.contains("sharp left") { return "arrow.turn.down.left" }
+        if value.contains("sharp right") { return "arrow.turn.down.right" }
+        if value.contains("slight left") || value == "left" { return "arrow.turn.up.left" }
+        if value.contains("slight right") || value == "right" { return "arrow.turn.up.right" }
+        if value.contains("merge") { return "arrow.merge" }
+        return "arrow.up"
     }
 }
 
