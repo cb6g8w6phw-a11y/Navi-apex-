@@ -92,11 +92,21 @@ enum MapIcons {
         }
     }
 
-    /// Fixed speed camera paired with a traffic-light symbol, matching the familiar Waze-style warning.
-    static func speedCamera() -> UIImage { cameraWithTrafficLight(cameraColor: UIColor(hex: 0x087F9B)) }
+    /// Waze-style combined speed + red-light camera badge, sampled from the user's exact reference screenshot.
+    /// Keep the camera tile and three-light signal as one asset so map pins and detail cards match.
+    private static let wazeCombinedCamera: UIImage? = {
+        let encoded = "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"
+        guard let data = Data(base64Encoded: encoded), let image = UIImage(data: data, scale: 1.5) else { return nil }
+        return image.withRenderingMode(.alwaysOriginal)
+    }()
 
-    /// Camera specifically mapped as a red-light enforcement device.
-    static func redLightCamera() -> UIImage { cameraWithTrafficLight(cameraColor: UIColor(hex: 0x087F9B)) }
+    static func speedCamera() -> UIImage {
+        wazeCombinedCamera ?? cameraWithTrafficLight(cameraColor: UIColor(hex: 0x087F9B))
+    }
+
+    static func redLightCamera() -> UIImage {
+        wazeCombinedCamera ?? cameraWithTrafficLight(cameraColor: UIColor(hex: 0x087F9B))
+    }
 
     private static func cameraWithTrafficLight(cameraColor: UIColor) -> UIImage {
         let size = CGSize(width: 42, height: 34)
