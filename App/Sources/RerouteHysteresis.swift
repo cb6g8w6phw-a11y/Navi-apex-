@@ -14,7 +14,7 @@ struct RerouteHysteresis {
             consecutiveFixes = 0
         }
         lastTimestamp = max(lastTimestamp, timestamp)
-        return consecutiveFixes >= 3
+        return consecutiveFixes >= 2
     }
 
     mutating func resetStreak() {

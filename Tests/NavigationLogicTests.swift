@@ -56,15 +56,13 @@ final class NavigationLogicTests: XCTestCase {
         XCTAssertEqual(CameraAlerts.due(cameraMeters: [200], traveled: 0, speedMps: 20, spoken: []), 0)
     }
 
-    func testRerouteRequiresThreeConsecutiveFreshOffRouteFixes() {
+    func testRerouteRequiresTwoConsecutiveFreshOffRouteFixes() {
         var gate = RerouteHysteresis()
         XCTAssertFalse(gate.record(isOffRoute: true, offsetMeters: 80, thresholdMeters: 40, timestamp: 1))
-        XCTAssertFalse(gate.record(isOffRoute: true, offsetMeters: 85, thresholdMeters: 40, timestamp: 2))
-        XCTAssertTrue(gate.record(isOffRoute: true, offsetMeters: 90, thresholdMeters: 40, timestamp: 3))
+        XCTAssertTrue(gate.record(isOffRoute: true, offsetMeters: 85, thresholdMeters: 40, timestamp: 2))
 
         // One trusted fix on the road breaks the streak.
         XCTAssertFalse(gate.record(isOffRoute: false, offsetMeters: 5, thresholdMeters: 40, timestamp: 4))
         XCTAssertFalse(gate.record(isOffRoute: true, offsetMeters: 80, thresholdMeters: 40, timestamp: 5))
-        XCTAssertFalse(gate.record(isOffRoute: true, offsetMeters: 80, thresholdMeters: 40, timestamp: 6))
     }
 }
