@@ -529,11 +529,14 @@ struct VelaMapView: UIViewRepresentable {
         /** One Apple map. Switching to walking or cycling must not rebuild it. */
         private func configure(_ map: MKMapView, navigating: Bool) {
             let s = model.settings
-            let key = "\(s.satellite)\(navigating)\(s.traffic)"
+            let routePreview = model.directions != nil
+            let key = "\(s.satellite)\(navigating)\(routePreview)\(s.traffic)"
             guard key != lastConfigKey else { return }
             lastConfigKey = key
             map.selectableMapFeatures = [.pointsOfInterest]
-            let poi: MKPointOfInterestFilter = navigating ? .excludingAll : .includingAll
+            // Native POI labels crowd route-time badges during planning; keep the map clean
+            // while previewing a route, as we already do during active navigation.
+            let poi: MKPointOfInterestFilter = (navigating || routePreview) ? .excludingAll : .includingAll
             if s.satellite {
                 let c = MKHybridMapConfiguration(elevationStyle: .realistic)
                 c.showsTraffic = s.traffic && !navigating
@@ -1114,17 +1117,36 @@ struct VelaMapView: UIViewRepresentable {
             guard geomId != lastBubbleKey else { return }
             lastBubbleKey = geomId
             var bubbles: [KiteAnnotation] = []
+            // Avoid placing ETA badges on top of nearby map markers and labels.
+            let occupied = map.annotations.compactMap { item -> CGPoint? in
+                guard let annotation = item as? KiteAnnotation,
+                      annotation.layer != .bubble,
+                      annotation.layer != .puck,
+                      annotation.layer != .turnHead,
+                      annotation.layer != .chevron else { return nil }
+                return map.convert(annotation.coordinate, toPointTo: map)
+            }
+            var placed: [CGPoint] = []
             for (i, route) in d.current.enumerated() {
                 let others = d.current.enumerated().filter { $0.offset != i }.map(\.element.polyline)
                 let c = Geo.cumulative(route.polyline)
                 let len = c.last ?? 0
-                var spot = Geo.point(along: route.polyline, meters: len * 0.5, cumulative: c)
-                for f in stride(from: 0.5, through: 0.9, by: 0.1) {
-                    let p = Geo.point(along: route.polyline, meters: len * f, cumulative: c)
-                    let shared = others.contains { o in o.contains { $0.distance(to: p) < 120 } }
-                    if !shared { spot = p; break }
+                let candidates = stride(from: 0.30, through: 0.85, by: 0.05).compactMap { fraction -> (LatLng, CGPoint)? in
+                    let point = Geo.point(along: route.polyline, meters: len * fraction, cumulative: c)
+                    let shared = others.contains { line in line.contains { $0.distance(to: point) < 120 } }
+                    guard !shared else { return nil }
+                    let coordinate = coord(point)
+                    return (point, map.convert(coordinate, toPointTo: map))
                 }
-                let b = KiteAnnotation(layer: .bubble, id: "bubble\(i)", coordinate: coord(spot))
+                let spot = candidates.max { lhs, rhs in
+                    func clearance(_ point: CGPoint) -> CGFloat {
+                        (occupied + placed).map { hypot($0.x - point.x, $0.y - point.y) }.min() ?? 500
+                    }
+                    return clearance(lhs.1) < clearance(rhs.1)
+                }?.0 ?? Geo.point(along: route.polyline, meters: len * 0.5, cumulative: c)
+                let coordinate = coord(spot)
+                placed.append(map.convert(coordinate, toPointTo: map))
+                let b = KiteAnnotation(layer: .bubble, id: "bubble\(i)", coordinate: coordinate)
                 b.label = Fmt.duration(route.durationSeconds)
                 b.routeSelected = route.id == r.id
                 b.routeIndex = i
