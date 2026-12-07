@@ -28,16 +28,16 @@ public enum CameraTypeCatalog {
     }
 
     public static let all: [Definition] = [
-        .init(kind: .speed, title: "Fotoradar stacjonarny", settingKey: "speedCameras", iconResource: "camera-speed", hasVisualAlert: true, hasAudioAlert: true),
-        .init(kind: .average, title: "Odcinkowy pomiar prędkości", settingKey: "averageSpeedCameras", iconResource: "camera-average-speed", hasVisualAlert: true, hasAudioAlert: true),
-        .init(kind: .redLight, title: "Fotoradar na czerwonym świetle", settingKey: "redLightCameras", iconResource: "camera-red-light", hasVisualAlert: true, hasAudioAlert: true),
-        .init(kind: .combined, title: "Fotoradar prędkości i czerwonego światła", settingKey: "speedCameras+redLightCameras", iconResource: "camera-speed-red-light", hasVisualAlert: true, hasAudioAlert: true),
-        .init(kind: .dummy, title: "Kamera pozorna", settingKey: "dummyCameras", iconResource: "camera-dummy", hasVisualAlert: true, hasAudioAlert: false),
-        .init(kind: .mobilePhone, title: "Kamera wykrywająca telefon", settingKey: "mobilePhoneCameras", iconResource: "camera-mobile-phone", hasVisualAlert: true, hasAudioAlert: true),
-        .init(kind: .busLane, title: "Kamera pasa autobusowego", settingKey: "busLaneCameras", iconResource: "camera-bus-lane", hasVisualAlert: true, hasAudioAlert: true),
-        .init(kind: .seatBelt, title: "Kamera kontroli pasów", settingKey: "seatBeltCameras", iconResource: "camera-seat-belt", hasVisualAlert: true, hasAudioAlert: true),
-        .init(kind: .plate, title: "Czytnik tablic rejestracyjnych", settingKey: "plateCameras", iconResource: "camera-plate-reader", hasVisualAlert: true, hasAudioAlert: false),
-        .init(kind: .watch, title: "Monitoring drogowy", settingKey: "watchCameras", iconResource: "camera-monitoring", hasVisualAlert: true, hasAudioAlert: false)
+        .init(kind: .speed, title: "Fotoradar stacjonarny", settingKey: "speedCameras", iconResource: "waze-police", hasVisualAlert: true, hasAudioAlert: true),
+        .init(kind: .average, title: "Odcinkowy pomiar prędkości", settingKey: "averageSpeedCameras", iconResource: "waze-police", hasVisualAlert: true, hasAudioAlert: true),
+        .init(kind: .redLight, title: "Fotoradar na czerwonym świetle", settingKey: "redLightCameras", iconResource: "waze-police", hasVisualAlert: true, hasAudioAlert: true),
+        .init(kind: .combined, title: "Fotoradar prędkości i czerwonego światła", settingKey: "speedCameras+redLightCameras", iconResource: "waze-police", hasVisualAlert: true, hasAudioAlert: true),
+        .init(kind: .dummy, title: "Kamera pozorna", settingKey: "dummyCameras", iconResource: "waze-police", hasVisualAlert: true, hasAudioAlert: false),
+        .init(kind: .mobilePhone, title: "Kamera wykrywająca telefon", settingKey: "mobilePhoneCameras", iconResource: "waze-police", hasVisualAlert: true, hasAudioAlert: true),
+        .init(kind: .busLane, title: "Kamera pasa autobusowego", settingKey: "busLaneCameras", iconResource: "waze-police", hasVisualAlert: true, hasAudioAlert: true),
+        .init(kind: .seatBelt, title: "Kamera kontroli pasów", settingKey: "seatBeltCameras", iconResource: "waze-police", hasVisualAlert: true, hasAudioAlert: true),
+        .init(kind: .plate, title: "Czytnik tablic rejestracyjnych", settingKey: "plateCameras", iconResource: "waze-police", hasVisualAlert: true, hasAudioAlert: false),
+        .init(kind: .watch, title: "Monitoring drogowy", settingKey: "watchCameras", iconResource: "waze-police", hasVisualAlert: true, hasAudioAlert: false)
     ]
 
     public static func definition(for kind: RoadCamera.Kind) -> Definition {
