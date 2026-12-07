@@ -39,42 +39,6 @@ final class KiteAnnotation: NSObject, MKAnnotation {
     }
 }
 
-final class CameraClusterAnnotationView: MKAnnotationView {
-    private let countLabel = UILabel()
-
-    override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
-        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
-        // Compact count bubble for dense fixed-camera groups when the map is zoomed out.
-        frame = CGRect(x: 0, y: 0, width: 28, height: 28)
-        bounds = CGRect(x: 0, y: 0, width: 28, height: 28)
-        backgroundColor = UIColor(hex: 0x12313B)
-        layer.cornerRadius = 14
-        layer.borderWidth = 1.4
-        layer.borderColor = UIColor(hex: 0x45DDF2).cgColor
-        layer.shadowColor = UIColor.black.cgColor
-        layer.shadowOpacity = 0.18
-        layer.shadowRadius = 3
-        layer.shadowOffset = CGSize(width: 0, height: 1)
-        countLabel.frame = bounds
-        countLabel.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        countLabel.textAlignment = .center
-        countLabel.textColor = .white
-        countLabel.font = .systemFont(ofSize: 10, weight: .bold)
-        addSubview(countLabel)
-        canShowCallout = false
-        collisionMode = .circle
-        displayPriority = .required
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    func configure(_ cluster: MKClusterAnnotation) {
-        let count = cluster.memberAnnotations.count
-        countLabel.text = count > 99 ? "99+" : "\(count)"
-        accessibilityLabel = "\(count) kamer drogowych"
-    }
-}
-
 final class KiteAnnotationView: MKAnnotationView {
     private let label = UILabel()
 
@@ -95,11 +59,10 @@ final class KiteAnnotationView: MKAnnotationView {
         isEnabled = a.tappable
         label.isHidden = true
         alpha = CGFloat(a.opacity)
-        // OSM fixed cameras and Waze fixed-camera reports share a cluster;
-        // mobile police reports stay separate and keep their own icon.
-        let isFixedCamera = a.layer == .camera || (a.layer == .waze && a.icon.hasPrefix("cam-"))
-        clusteringIdentifier = isFixedCamera ? "fixed-road-cameras" : nil
-        collisionMode = isFixedCamera ? .circle : .none
+        // Keep every fixed camera and Waze camera marker individually visible.
+        // Never collapse nearby cameras into a numbered MapKit cluster.
+        clusteringIdentifier = nil
+        collisionMode = .none
 
         if a.layer == .bubble {
             image = Self.pill(a.label, selected: a.routeSelected)
@@ -163,7 +126,7 @@ final class KiteAnnotationView: MKAnnotationView {
     /** Keep road markers legible at every map zoom without rebuilding their images. */
     func applyZoomScale(_ zoomLevel: Double) {
         guard let a = annotation as? KiteAnnotation else { return }
-        let base = CGFloat(min(1.34, max(0.88, 0.90 + (zoomLevel - 10) * 0.055)))
+        let base = CGFloat(min(1.08, max(0.72, 0.76 + (zoomLevel - 10) * 0.035)))
         let scale: CGFloat
         switch a.layer {
         case .camera:
@@ -1441,28 +1404,11 @@ struct VelaMapView: UIViewRepresentable {
             guard Date().timeIntervalSince(pinDroppedAt) > 1 else { return }
             if annotation is MKUserLocation { return }
             if model.nav != nil {
-                guard annotation is MKClusterAnnotation ||
-                      ((annotation as? KiteAnnotation).map { $0.layer == .waze || $0.layer == .roadEvent || $0.layer == .camera } ?? false) else { return }
+                guard (annotation as? KiteAnnotation).map { $0.layer == .waze || $0.layer == .roadEvent || $0.layer == .camera } ?? false else { return }
             }
             if model.directions != nil, Date().timeIntervalSince(lastPickAt) < 0.5 { return }
             lastPickAt = Date()
             map.deselectAnnotation(annotation, animated: false)
-            if let cluster = annotation as? MKClusterAnnotation {
-                let members = cluster.memberAnnotations
-                guard !members.isEmpty else { return }
-                let latitudes = members.map { $0.coordinate.latitude }
-                let longitudes = members.map { $0.coordinate.longitude }
-                let center = CLLocationCoordinate2D(
-                    latitude: (latitudes.min()! + latitudes.max()!) / 2,
-                    longitude: (longitudes.min()! + longitudes.max()!) / 2
-                )
-                let span = MKCoordinateSpan(
-                    latitudeDelta: max(0.004, (latitudes.max()! - latitudes.min()!) * 1.5),
-                    longitudeDelta: max(0.004, (longitudes.max()! - longitudes.min()!) * 1.5)
-                )
-                map.setRegion(MKCoordinateRegion(center: center, span: span), animated: true)
-                return
-            }
             if model.nav == nil, let pin = annotation as? KiteAnnotation {
                 switch pin.layer {
                 case .waze, .camera, .fuel, .roadEvent:
@@ -1598,14 +1544,6 @@ struct VelaMapView: UIViewRepresentable {
         // MARK: Map delegate
 
         func mapView(_ map: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
-            if let cluster = annotation as? MKClusterAnnotation {
-                let id = "fixed-camera-cluster"
-                let view = (map.dequeueReusableAnnotationView(withIdentifier: id) as? CameraClusterAnnotationView)
-                    ?? CameraClusterAnnotationView(annotation: cluster, reuseIdentifier: id)
-                view.annotation = cluster
-                view.configure(cluster)
-                return view
-            }
             guard let a = annotation as? KiteAnnotation else { return nil }
             let id = "kite-\(a.layer)"
             let v = (map.dequeueReusableAnnotationView(withIdentifier: id) as? KiteAnnotationView)
