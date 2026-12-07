@@ -387,11 +387,9 @@ struct SettingsView: View {
     private var camerasPage: some View {
         Form {
             Section("Alerty kamer") {
-                Toggle(isOn: $settings.cameraWarnings) { SettingLabel("Włącz ostrzeżenia o kamerach", icon: "bell.badge.fill", color: 0x4FB3FF) }
-                Toggle(isOn: $settings.cameraSoundAlerts) { SettingLabel("Alerty dźwiękowe", icon: "speaker.wave.2.fill", color: 0x4FB3FF) }
-                    .disabled(!settings.cameraWarnings)
+                Toggle(isOn: $settings.cameraWarnings) { SettingLabel("Komunikaty głosowe o kamerach", icon: "waveform", color: 0x4FB3FF) }
+                Toggle(isOn: $settings.cameraSoundAlerts) { SettingLabel("Sygnał dźwiękowy", icon: "speaker.wave.2.fill", color: 0x4FB3FF) }
                 Toggle(isOn: $settings.cameraHapticAlerts) { SettingLabel("Wibracje przy kamerach", icon: "iphone.radiowaves.left.and.right", color: 0x4FB3FF) }
-                    .disabled(!settings.cameraWarnings)
                 Toggle(isOn: $settings.speedingAlert) { SettingLabel("Powiadom, gdy przekraczam prędkość", icon: "gauge.with.dots.needle.67percent", color: 0xEA580C) }
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
