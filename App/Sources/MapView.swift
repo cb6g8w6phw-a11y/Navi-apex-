@@ -768,20 +768,10 @@ struct VelaMapView: UIViewRepresentable {
             guard gates[0] else { replaceAnnotations(&cameraAnns, [], map); return }
             var all = cameras
             for camera in routePreviewCameras.values { all[camera.id] = camera }
-            let shown = all.values.filter { c in
-                switch c.kind {
-                case .speed: return s.speedCameras
-                case .plate: return s.plateCameras
-                case .watch: return s.watchCameras
-                }
-            }
+            let shown = all.values.filter { s.cameraEnabled($0.kind) }
             let anns: [KiteAnnotation] = shown.map { c in
                 let a = KiteAnnotation(layer: .camera, id: "cam\(c.id)", coordinate: coord(c.location))
-                switch c.kind {
-                case .speed: a.icon = "cam-speed"
-                case .plate: a.icon = "cam-plate"
-                case .watch: a.icon = "cam-watch"
-                }
+                a.icon = CameraTypeCatalog.definition(for: c.kind).iconResource
                 return a
             }
             replaceAnnotations(&cameraAnns, anns, map)
@@ -1325,17 +1315,17 @@ struct VelaMapView: UIViewRepresentable {
                 routePreviewCameras = [:]
                 return
             }
-            guard settings.speedCameras || settings.plateCameras else {
+            guard settings.speedCameras || settings.plateCameras || settings.redLightCameras || settings.averageSpeedCameras || settings.dummyCameras || settings.mobilePhoneCameras || settings.busLaneCameras || settings.seatBeltCameras else {
                 routeCameraRequestKey = "\(route.id)-off"
                 routePreviewCameras = [:]
                 renderCameras(map)
                 return
             }
-            let key = "\(route.id)-\(settings.speedCameras)-\(settings.plateCameras)"
+            let key = "\(route.id)-camera-types-v2"
             guard key != routeCameraRequestKey, routeCameraFetch == nil else { return }
             routeCameraRequestKey = key
             let line = route.polyline
-            let speed = settings.speedCameras, plate = settings.plateCameras
+            let speed = true, plate = true
             routeCameraFetch = Task { [weak self, weak map] in
                 let found = await Overpass.alongRoute(line, speed: speed, plate: plate, limits: false)
                 guard let self else { return }
@@ -1351,13 +1341,13 @@ struct VelaMapView: UIViewRepresentable {
         /** Ask Overpass for the cameras in view, a few 0.1° cells at a time, each cell once. */
         func loadCameras(_ map: MKMapView) {
             let s = model.settings
-            guard s.speedCameras || s.plateCameras || s.watchCameras, map.zoomLevel >= 12, cameraFetch == nil else { return }
+            guard s.speedCameras || s.plateCameras || s.watchCameras || s.redLightCameras || s.averageSpeedCameras || s.dummyCameras || s.mobilePhoneCameras || s.busLaneCameras || s.seatBeltCameras, map.zoomLevel >= 12, cameraFetch == nil else { return }
             let b = map.visibleCoordinateBounds
             let cell = 0.1
             let y0 = Int(floor(b.sw.latitude / cell)), y1 = Int(floor(b.ne.latitude / cell))
             let x0 = Int(floor(b.sw.longitude / cell)), x1 = Int(floor(b.ne.longitude / cell))
             guard (y1 - y0 + 1) * (x1 - x0 + 1) <= 12 else { return }
-            let stamp = s.watchCameras ? "w" : ""
+            let stamp = "camera-types-v2-\(s.watchCameras)"
             var missing: [(Int, Int)] = []
             for y in y0...y1 { for x in x0...x1 where !cameraCells.contains("\(y),\(x)\(stamp)") { missing.append((y, x)) } }
             guard !missing.isEmpty else { return }
