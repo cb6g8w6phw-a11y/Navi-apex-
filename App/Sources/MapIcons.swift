@@ -34,7 +34,8 @@ enum MapIcons {
         let key = name == "puck" ? "puck-\(dark)" : name
         if let hit = cache[key] { return hit }
         let img: UIImage?
-        if let k = kinds.first(where: { $0.name == name }) {
+        if let asset = UIImage(named: name) { img = asset.withRenderingMode(.alwaysOriginal) }
+        else if let k = kinds.first(where: { $0.name == name }) {
             img = dot(k.symbol, UIColor(hex: k.color))
         } else if name.hasPrefix("waze-"), let k = WazeAlert.Kind(rawValue: String(name.dropFirst(5))) {
             img = waze(k)
@@ -44,10 +45,16 @@ enum MapIcons {
             case "pin-selected": img = selectedPin()
             case "pin-origin": img = originDot()
             case "puck": img = puck(dark: dark)
-            case "cam-speed": img = speedCamera()
-            case "cam-redlight": img = redLightCamera()
-            case "cam-plate": img = plateCamera()
-            case "cam-watch": img = watchCamera()
+            case "cam-speed", "camera-speed": img = speedCamera()
+            case "cam-redlight", "camera-red-light": img = redLightCamera()
+            case "camera-average-speed": img = speedCamera()
+            case "camera-speed-red-light": img = redLightCamera()
+            case "camera-dummy": img = watchCamera()
+            case "camera-mobile-phone": img = speedCamera()
+            case "camera-bus-lane": img = speedCamera()
+            case "camera-seat-belt": img = speedCamera()
+            case "camera-plate-reader", "cam-plate": img = plateCamera()
+            case "camera-monitoring", "cam-watch": img = watchCamera()
             case "traffic-light": img = trafficLight()
             case "turn-head": img = turnHead()
             case "fuel": img = dot("fuelpump.fill", UIColor(hex: 0x2563EB))
