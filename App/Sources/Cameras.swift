@@ -36,7 +36,7 @@ public enum CameraTypeCatalog {
         .init(kind: .mobilePhone, title: "Kamera wykrywająca telefon", settingKey: "mobilePhoneCameras", iconResource: "waze-police", hasVisualAlert: true, hasAudioAlert: true),
         .init(kind: .busLane, title: "Kamera pasa autobusowego", settingKey: "busLaneCameras", iconResource: "waze-police", hasVisualAlert: true, hasAudioAlert: true),
         .init(kind: .seatBelt, title: "Kamera kontroli pasów", settingKey: "seatBeltCameras", iconResource: "waze-police", hasVisualAlert: true, hasAudioAlert: true),
-        .init(kind: .plate, title: "Czytnik tablic rejestracyjnych", settingKey: "plateCameras", iconResource: "waze-police", hasVisualAlert: true, hasAudioAlert: false),
+        .init(kind: .plate, title: "Czytnik tablic rejestracyjnych", settingKey: "plateCameras", iconResource: "camera-plate-reader", hasVisualAlert: true, hasAudioAlert: false),
         .init(kind: .watch, title: "Monitoring drogowy", settingKey: "watchCameras", iconResource: "waze-police", hasVisualAlert: true, hasAudioAlert: false)
     ]
 
