@@ -337,7 +337,8 @@ final class AppSettings: ObservableObject {
 
     /** Whether this report should show and warn: a wanted kind, and not too old. */
     func shows(_ a: WazeAlert) -> Bool {
-        wants(a.kind) && (wazeMaxAge == 0 || Date().timeIntervalSince(a.reportedAt) <= Double(wazeMaxAge) * 60)
+        wants(a.kind) && (a.cameraKind.map { cameraEnabled($0) } ?? true)
+            && (wazeMaxAge == 0 || Date().timeIntervalSince(a.reportedAt) <= Double(wazeMaxAge) * 60)
     }
 
     func isSaved(_ p: Place) -> Bool { saved.contains { $0.id == p.id } }
