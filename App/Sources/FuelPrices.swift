@@ -305,9 +305,16 @@ struct FuelChip: View {
                 Image(systemName: "fuelpump.fill").font(.system(size: 12)).foregroundColor(Color(hex: 0x16A34A))
                 Text("\(station.priceText) €").font(.system(size: 14, weight: .bold)).monospacedDigit()
                 Text([station.title, meters.map { Fmt.distance($0) }].compactMap { $0 }.joined(separator: " · "))
-                    .font(.system(size: 12, weight: .medium)).foregroundColor(.secondary).lineLimit(1)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: 118, alignment: .leading)
             }
-            .padding(.horizontal, 11).frame(height: 30)
+            .padding(.horizontal, 11)
+            .frame(maxWidth: 214)
+            .frame(height: 30)
+            .clipped()
             .glassButton(Capsule())
         }
         .buttonStyle(.plain)
