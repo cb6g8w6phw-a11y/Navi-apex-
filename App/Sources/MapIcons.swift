@@ -201,8 +201,11 @@ enum MapIcons {
     /** One icon name for the map and report cards, including camera subtypes. */
     static func wazeIconName(_ alert: WazeAlert) -> String {
         let subtype = alert.subtype.uppercased()
-        // Restore the original Waze police shield for every fixed-camera report.
+        // Keep the distinctive plate-reader scanner badge; other fixed cameras use the police shield.
         // Camera subtype remains intact for details, filtering and alert behavior.
+        if alert.cameraKind == .plate {
+            return "camera-plate-reader"
+        }
         if alert.cameraKind != nil {
             return "waze-police"
         }
