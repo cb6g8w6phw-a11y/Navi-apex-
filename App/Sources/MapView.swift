@@ -1480,10 +1480,17 @@ struct VelaMapView: UIViewRepresentable {
                     }
                     model.wazeInfo = alert
                 case .camera:
-                    guard let numeric = Int64(a.id.dropFirst(3)), let camera = cameras[numeric] else { return }
+                    guard let numeric = Int64(a.id.dropFirst(3)), let camera = cameras[numeric] ?? routePreviewCameras[numeric] else { return }
                     let subtype: String
                     switch camera.kind {
-                    case .speed: subtype = camera.average ? "AVERAGE_SPEED_CAMERA" : "SPEED_CAMERA"
+                    case .speed: subtype = "SPEED_CAMERA"
+                    case .average: subtype = "AVERAGE_SPEED_CAMERA"
+                    case .redLight: subtype = "RED_LIGHT_CAMERA"
+                    case .combined: subtype = "SPEED_RED_LIGHT_CAMERA"
+                    case .dummy: subtype = "DUMMY_CAMERA"
+                    case .mobilePhone: subtype = "MOBILE_PHONE_CAMERA"
+                    case .busLane: subtype = "BUS_LANE_CAMERA"
+                    case .seatBelt: subtype = "SEAT_BELT_CAMERA"
                     case .plate: subtype = "PLATE_READER"
                     case .watch: subtype = "ROAD_MONITORING"
                     }
