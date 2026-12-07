@@ -819,8 +819,8 @@ final class Navigator: ObservableObject {
         if let cameraKind = next.alert.cameraKind {
             if s.cameraHapticAlerts && ![.dummy, .plate, .watch].contains(cameraKind) { Haptics.warning() }
             let cameraLimit = next.alert.reportDescription.flatMap { text -> Double? in
-                guard let range = text.range(of: #"(?i)limit:\\s*(\\d+(?:[.,]\\d+)?)\\s*km/h"#, options: .regularExpression) else { return nil }
-                let value = String(text[range]).replacingOccurrences(of: #"(?i)limit:\\s*"#, with: "", options: .regularExpression)
+                guard let range = text.range(of: #"(?i)limit:\s*(\d+(?:[.,]\d+)?)\s*km/h"#, options: .regularExpression) else { return nil }
+                let value = String(text[range]).replacingOccurrences(of: #"(?i)limit:\s*"#, with: "", options: .regularExpression)
                     .replacingOccurrences(of: "km/h", with: "").replacingOccurrences(of: ",", with: ".")
                 return Double(value)
             }
