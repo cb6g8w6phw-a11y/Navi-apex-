@@ -101,8 +101,9 @@ final class RoadNameOverlay: NSObject, MKOverlay {
 final class RoadNameRenderer: MKOverlayRenderer {
     override func draw(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) {
         guard let road = overlay as? RoadNameOverlay, road.path.count >= 2 else { return }
-        var points = road.path.map {
-            point(for: MKMapPoint(CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng)))
+        var points = road.path.map { coordinate in
+            let mapPoint = MKMapPoint(CLLocationCoordinate2D(latitude: coordinate.lat, longitude: coordinate.lng))
+            return self.point(for: mapPoint)
         }
         guard points.count >= 2 else { return }
         if points.count >= 2 {
@@ -130,10 +131,13 @@ final class RoadNameRenderer: MKOverlayRenderer {
             let d = min(max(distance, 0), total)
             var i = 1
             while i < distances.count - 1 && distances[i] < d { i += 1 }
-            let span = max(0.001, distances[i] - distances[i - 1])
-            let f = (d - distances[i - 1]) / span
-            return CGPoint(x: points[i - 1].x + (points[i].x - points[i - 1].x) * f,
-                           y: points[i - 1].y + (points[i].y - points[i - 1].y) * f)
+            let start = points[i - 1]
+            let end = points[i]
+            let span = max(CGFloat(0.001), distances[i] - distances[i - 1])
+            let fraction = (d - distances[i - 1]) / span
+            let x = start.x + (end.x - start.x) * fraction
+            let y = start.y + (end.y - start.y) * fraction
+            return CGPoint(x: x, y: y)
         }
 
         var cursor = (total - textWidth) / 2
