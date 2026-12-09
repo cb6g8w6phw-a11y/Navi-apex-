@@ -3,6 +3,7 @@ import SwiftUI
 struct MapScreen: View {
     @StateObject private var location = LocationService()
     @State private var followsUser = true
+    @State private var recenterToken = 0
     @State private var reports: [RoadReport] = []
     @State private var selectedReport: RoadReport?
 
@@ -11,6 +12,7 @@ struct MapScreen: View {
             MapLibreView(
                 location: location.location,
                 followsUser: followsUser,
+                recenterToken: recenterToken,
                 reports: reports,
                 onSelectReport: { selectedReport = $0 }
             )
@@ -23,6 +25,11 @@ struct MapScreen: View {
                     reportDetails(selectedReport)
                         .padding(.bottom, 12)
                 }
+                HStack {
+                    Spacer()
+                    locationButton
+                }
+                .padding(.bottom, 12)
                 bottomControls
             }
             .padding(.horizontal, 18)
@@ -103,24 +110,31 @@ struct MapScreen: View {
                     .foregroundStyle(.white.opacity(0.65))
             }
             Spacer(minLength: 0)
-            Button {
-                if location.authorizationStatus == .notDetermined {
-                    location.requestPermission()
-                } else {
-                    followsUser = true
-                }
-            } label: {
-                Image(systemName: "location.fill")
-                    .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(.black)
-                    .frame(width: 48, height: 48)
-                    .background(Color(red: 0.55, green: 0.95, blue: 0.78), in: Circle())
-            }
-            .accessibilityLabel("Wróć do mojej lokalizacji")
         }
         .padding(14)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(.white.opacity(0.13), lineWidth: 1))
+    }
+
+    private var locationButton: some View {
+        Button {
+            if location.authorizationStatus == .notDetermined {
+                location.requestPermission()
+            }
+            followsUser = true
+            recenterToken += 1
+        } label: {
+            Image(systemName: "location.fill")
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(.black)
+                .frame(width: 44, height: 44)
+                .background(Color(red: 0.55, green: 0.95, blue: 0.78), in: Circle())
+                .overlay(Circle().stroke(.white.opacity(0.7), lineWidth: 1))
+                .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Wróć do mojej lokalizacji")
+        .accessibilityHint("Wyśrodkuj mapę na aktualnej pozycji GPS")
     }
 
     private var locationStatusText: String {

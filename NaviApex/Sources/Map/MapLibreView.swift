@@ -5,6 +5,7 @@ import SwiftUI
 struct MapLibreView: UIViewRepresentable {
     let location: CLLocation?
     let followsUser: Bool
+    let recenterToken: Int
     let reports: [RoadReport]
     let onSelectReport: (RoadReport) -> Void
 
@@ -32,6 +33,12 @@ struct MapLibreView: UIViewRepresentable {
     func updateUIView(_ mapView: MLNMapView, context: Context) {
         context.coordinator.onSelectReport = onSelectReport
         updateReportAnnotations(on: mapView, coordinator: context.coordinator)
+        let requestedRecenter = recenterToken != context.coordinator.lastRecenterToken
+        if requestedRecenter {
+            context.coordinator.lastRecenterToken = recenterToken
+            context.coordinator.lastCenteredLocation = nil
+        }
+
         if followsUser != context.coordinator.wasFollowingUser {
             context.coordinator.wasFollowingUser = followsUser
             if followsUser {
@@ -42,7 +49,9 @@ struct MapLibreView: UIViewRepresentable {
         guard followsUser, let location else { return }
 
         let shouldCenter: Bool
-        if let previous = context.coordinator.lastCenteredLocation {
+        if requestedRecenter {
+            shouldCenter = true
+        } else if let previous = context.coordinator.lastCenteredLocation {
             shouldCenter = location.distance(from: previous) > 15
         } else {
             shouldCenter = true
@@ -84,6 +93,7 @@ struct MapLibreView: UIViewRepresentable {
     final class Coordinator: NSObject, MLNMapViewDelegate {
         var lastCenteredLocation: CLLocation?
         var wasFollowingUser = true
+        var lastRecenterToken = 0
         var reportAnnotations: [UUID: RoadReportAnnotation] = [:]
         var onSelectReport: ((RoadReport) -> Void)?
 
