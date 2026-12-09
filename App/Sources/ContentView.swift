@@ -11,6 +11,7 @@ struct ContentView: View {
     @Environment(\.horizontalSizeClass) private var hClass
     @Environment(\.verticalSizeClass) private var vClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @Namespace private var dockMotion
     @State private var screen: CGSize = .zero
     @State private var pageBackdropVisible = false
@@ -230,6 +231,9 @@ struct ContentView: View {
         }
         .environment(\.sidePanel, panel)
         .onAppear { model.sideInset = panel }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active { model.applicationDidBecomeActive() }
+        }
         .onChange(of: panel) { model.sideInset = $0 }
         .onChange(of: model.tab) { tab in
             if tab != .map {

@@ -37,6 +37,23 @@ public final class RouteTracker {
         total = cum.last ?? 0
     }
 
+    /// Re-anchor progress to a fresh GPS fix after the app has been suspended.
+    /// Unlike normal updates this deliberately allows progress to jump forward to the
+    /// segment actually beneath the vehicle, instead of replaying the old route history.
+    public func rebase(to fix: LatLng, timestamp: Date = Date()) {
+        let line = route.polyline
+        guard line.count >= 2 else { return }
+        let best = nearest(fix, from: 0, to: line.count - 2)
+        let along = min(total, max(0, cum[best.seg] + best.t * (cum[best.seg + 1] - cum[best.seg])))
+        segment = best.seg
+        lastAlong = along
+        smoothAlong = along
+        lastUpdateAt = timestamp
+        hasAcceptedFix = true
+        offCount = 0
+        wrongWayCount = 0
+    }
+
     /**
      * [heading] is the way the car is moving (degrees from north), only when it's moving fast enough
      * for the phone's compass course to mean something.
