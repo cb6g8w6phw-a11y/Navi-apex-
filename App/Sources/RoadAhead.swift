@@ -105,7 +105,11 @@ final class RoadNameRenderer: MKOverlayRenderer {
             point(for: MKMapPoint(CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng)))
         }
         guard points.count >= 2 else { return }
-        if let first = points.first, let last = points.last, last.x < first.x { points.reverse() }
+        if points.count >= 2 {
+            let first = points[0], second = points[1]
+            let angle = atan2(second.y - first.y, second.x - first.x)
+            if angle > .pi / 2 || angle < -.pi / 2 { points.reverse() }
+        }
         var distances = [CGFloat](repeating: 0, count: points.count)
         for i in 1..<points.count {
             distances[i] = distances[i - 1] + hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y)
@@ -117,7 +121,7 @@ final class RoadNameRenderer: MKOverlayRenderer {
             .font: font, .foregroundColor: UIColor.white,
             .strokeColor: UIColor.black.withAlphaComponent(0.9), .strokeWidth: -3.2
         ]
-        let letters = Array(road.name).map(String.init)
+        let letters = Array(road.name).map { String($0) }
         let widths = letters.map { CGFloat(($0 as NSString).size(withAttributes: [.font: font]).width) }
         let textWidth = widths.reduce(0, +)
         guard textWidth + 18 <= total else { return }
