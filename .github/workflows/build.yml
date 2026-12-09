@@ -33,31 +33,31 @@ jobs:
       - name: Build iPhone Simulator
         run: |
           set -o pipefail
-          xcodebuild \\
-            -project NaviApex.xcodeproj \\
-            -scheme NaviApex \\
-            -configuration Debug \\
-            -destination 'generic/platform=iOS Simulator' \\
-            -derivedDataPath simulator-build \\
-            CODE_SIGNING_ALLOWED=NO \\
-            build > simulator.log 2>&1 \\
+          xcodebuild \
+            -project NaviApex.xcodeproj \
+            -scheme NaviApex \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath simulator-build \
+            CODE_SIGNING_ALLOWED=NO \
+            build > simulator.log 2>&1 \
             || { grep -E "error:" simulator.log | tail -n 60; tail -n 40 simulator.log; exit 1; }
           tail -n 5 simulator.log
 
       - name: Build iPhone device
         run: |
           set -o pipefail
-          xcodebuild \\
-            -project NaviApex.xcodeproj \\
-            -scheme NaviApex \\
-            -configuration Release \\
-            -sdk iphoneos \\
-            -destination 'generic/platform=iOS' \\
-            -derivedDataPath build \\
-            CODE_SIGNING_ALLOWED=NO \\
-            CODE_SIGNING_REQUIRED=NO \\
-            CODE_SIGN_IDENTITY="" \\
-            build > device.log 2>&1 \\
+          xcodebuild \
+            -project NaviApex.xcodeproj \
+            -scheme NaviApex \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build > device.log 2>&1 \
             || { grep -E "error:" device.log | tail -n 60; tail -n 40 device.log; exit 1; }
           tail -n 5 device.log
 
