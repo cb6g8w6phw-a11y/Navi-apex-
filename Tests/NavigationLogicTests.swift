@@ -33,6 +33,34 @@ final class NavigationLogicTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(route?.polyline.count ?? 0, 2)
     }
 
+    func testRoadAheadFollowsTheCurrentRoadAndKeepsTheRequestedDistance() {
+        let line = [
+            LatLng(52.0000, 13.0000), LatLng(52.0000, 13.0010),
+            LatLng(52.0000, 13.0020), LatLng(52.0005, 13.0030)
+        ]
+        let here = Geo.point(along: line, meters: 20)
+        let path = RoadAhead.path(lines: [line], here: here,
+                                  heading: Geo.bearing(line[0], line[1]), from: 30, to: 150)
+        XCTAssertNotNil(path)
+        XCTAssertEqual(Geo.length(path ?? []), 120, accuracy: 3)
+    }
+
+    func testRoadAheadReversesGeometryWhenDrivingAgainstItsStoredDirection() {
+        let line = [LatLng(52.0000, 13.0000), LatLng(52.0000, 13.0010), LatLng(52.0000, 13.0020)]
+        let here = Geo.point(along: line, meters: 120)
+        let path = RoadAhead.path(lines: [line], here: here,
+                                  heading: Geo.bearing(line[2], line[1]), from: 20, to: 100)
+        XCTAssertNotNil(path)
+        XCTAssertLessThan(path?.last?.lng ?? 99, path?.first?.lng ?? 0)
+    }
+
+    func testRoadAheadRejectsRoadsThatAreTooFarAway() {
+        let line = [LatLng(52.0000, 13.0000), LatLng(52.0000, 13.0020)]
+        let path = RoadAhead.path(lines: [line], here: LatLng(52.0010, 13.0010),
+                                  heading: 90, from: 30, to: 150)
+        XCTAssertNil(path)
+    }
+
     func testPolishRouteSummaryReplacesEnglishConjunction() {
         XCTAssertEqual(polishRouteSummary("Przez A2 and A10"), "Przez A2 i A10")
         XCTAssertEqual(polishRouteSummary("Przez A2 AND A10"), "Przez A2 i A10")
