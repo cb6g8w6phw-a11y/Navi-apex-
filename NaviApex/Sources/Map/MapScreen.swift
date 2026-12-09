@@ -3,8 +3,11 @@ import SwiftUI
 struct MapScreen: View {
     @StateObject private var location = LocationService()
     @State private var followsUser = true
-    @State private var reports: [RoadReport] = []
+    @State private var reports: [RoadReport] = MapScreen.loadSavedReports()
     @State private var selectedReport: RoadReport?
+    @State private var isAddingReport = false
+    @State private var newReportType: RoadReportType = .hazard
+    @State private var newReportDetails = ""
 
     var body: some View {
         ZStack {
@@ -32,6 +35,11 @@ struct MapScreen: View {
         .background(Color.black)
         .onAppear { location.start() }
         .onDisappear { location.stop() }
+        .sheet(isPresented: $isAddingReport) {
+            addReportSheet
+                .presentationDetents([.medium])
+                .presentationDragIndicator(.visible)
+        }
     }
 
     private var header: some View {
@@ -102,7 +110,19 @@ struct MapScreen: View {
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.white.opacity(0.65))
             }
-            Spacer()
+            Button {
+                newReportType = .hazard
+                newReportDetails = ""
+                isAddingReport = true
+            } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 46, height: 46)
+                    .background(.white.opacity(0.14), in: Circle())
+            }
+            .disabled(location.location == nil || location.location!.horizontalAccuracy < 0 || location.location!.horizontalAccuracy > 100)
+            .accessibilityLabel("Dodaj zgłoszenie drogowe")
             Button {
                 if location.authorizationStatus == .notDetermined {
                     location.requestPermission()
@@ -121,6 +141,71 @@ struct MapScreen: View {
         .padding(14)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(.white.opacity(0.13), lineWidth: 1))
+    }
+
+
+    private var addReportSheet: some View {
+        NavigationStack {
+            Form {
+                Section("Rodzaj zgłoszenia") {
+                    Picker("Zdarzenie", selection: $newReportType) {
+                        ForEach(RoadReportType.allCases) { type in
+                            Text(type.displayName).tag(type)
+                        }
+                    }
+                }
+                Section("Szczegóły (opcjonalnie)") {
+                    TextField("Np. przeszkoda na prawym pasie", text: $newReportDetails, axis: .vertical)
+                        .lineLimit(2...4)
+                }
+                Section {
+                    Label("Lokalizacja zostanie pobrana z aktualnej pozycji GPS.", systemImage: "location.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle("Nowe zgłoszenie")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Anuluj") { isAddingReport = false }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Dodaj") { saveNewReport() }
+                        .disabled(location.location == nil)
+                }
+            }
+        }
+    }
+
+    private func saveNewReport() {
+        guard let currentLocation = location.location,
+              currentLocation.horizontalAccuracy >= 0,
+              currentLocation.horizontalAccuracy <= 100 else { return }
+
+        let report = RoadReport(
+            type: newReportType,
+            latitude: currentLocation.coordinate.latitude,
+            longitude: currentLocation.coordinate.longitude,
+            source: .community,
+            details: newReportDetails.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? nil
+                : newReportDetails.trimmingCharacters(in: .whitespacesAndNewlines)
+        )
+        reports.append(report)
+        if let data = try? JSONEncoder().encode(reports) {
+            UserDefaults.standard.set(data, forKey: "naviApex.roadReports")
+        }
+        selectedReport = report
+        isAddingReport = false
+    }
+
+    private static func loadSavedReports() -> [RoadReport] {
+        guard let data = UserDefaults.standard.data(forKey: "naviApex.roadReports"),
+              let saved = try? JSONDecoder().decode([RoadReport].self, from: data) else {
+            return []
+        }
+        return saved
     }
 
     private var locationStatusText: String {
