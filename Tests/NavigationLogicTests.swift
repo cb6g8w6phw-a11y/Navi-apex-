@@ -2,6 +2,50 @@ import XCTest
 @testable import Navapp
 
 final class NavigationLogicTests: XCTestCase {
+    private func appendLE(_ value: UInt32, to data: inout Data) {
+        data.append(UInt8(value & 0xFF))
+        data.append(UInt8((value >> 8) & 0xFF))
+        data.append(UInt8((value >> 16) & 0xFF))
+        data.append(UInt8((value >> 24) & 0xFF))
+    }
+
+    private func wazeCameraTables(tile: UInt32, records: Data) -> Data {
+        var tables = Array(repeating: Data(), count: 46)
+        tables[25] = records
+        var header = Data()
+        appendLE(tile, to: &header)
+        appendLE(0, to: &header)
+        appendLE(1_793_783_731, to: &header)
+        tables[26] = header
+
+        var body = Data()
+        var ends = Data()
+        for table in tables {
+            if !table.isEmpty {
+                while body.count % 4 != 0 { body.append(0) }
+                body.append(table)
+            }
+            appendLE(UInt32(body.count), to: &ends)
+        }
+        var plain = Data()
+        appendLE(UInt32(tables.count), to: &plain)
+        appendLE(2, to: &plain)
+        plain.append(ends)
+        plain.append(body)
+        return plain
+    }
+
+    private func wazeCameraRecord(lng: Int32, lat: Int32, kind: UInt8, limit: UInt8, number: UInt16) -> Data {
+        var data = Data()
+        appendLE(UInt32(bitPattern: lng), to: &data)
+        appendLE(UInt32(bitPattern: lat), to: &data)
+        data.append(contentsOf: [0, 0, kind, limit])
+        data.append(UInt8(number & 0xFF))
+        data.append(UInt8((number >> 8) & 0xFF))
+        data.append(contentsOf: [0, 0])
+        return data
+    }
+
     func testOfflineOSMRouterFindsRouteOnSmallGraph() async {
         let xml = """
         <?xml version="1.0" encoding="UTF-8"?>
@@ -78,6 +122,23 @@ final class NavigationLogicTests: XCTestCase {
         XCTAssertEqual(CameraTypeCatalog.definition(for: .combined).iconResource, "camera-speed-red-light")
         XCTAssertEqual(MapIcons.wazeIconName(WazeAlert(id: "red", kind: .police, subtype: "RED_LIGHT_CAMERA", location: LatLng(52, 13))), "cam-redlight")
         XCTAssertEqual(MapIcons.wazeIconName(WazeAlert(id: "both", kind: .police, subtype: "SPEED_RED_LIGHT_CAMERA", location: LatLng(52, 13))), "camera-speed-red-light")
+    }
+
+    func testWazeTilesImportRedLightCamerasFromWazeData() {
+        let speed = wazeCameraRecord(lng: -1_380_306, lat: 50_949_469, kind: 2, limit: 112, number: 10)
+        let redLight = wazeCameraRecord(lng: -1_380_304, lat: 50_949_472, kind: 3, limit: 0, number: 11)
+        var records = speed
+        records.append(redLight)
+        let tables = wazeCameraTables(tile: 321_512_094, records: records)
+
+        let cameras = WazeCameras.parseTables(tables)
+        XCTAssertEqual(cameras?.count, 2)
+        XCTAssertEqual(cameras?.map(\.kind), [.speed, .redLight])
+        XCTAssertEqual(cameras?[0].location.lng ?? 0, -1.380306, accuracy: 0.000001)
+        XCTAssertEqual(cameras?[1].location.lng ?? 0, -1.380304, accuracy: 0.000001)
+        XCTAssertEqual(cameras?[1].location.lat ?? 0, 50.949472, accuracy: 0.000001)
+        XCTAssertEqual(cameras?[1].maxspeedKmh, nil)
+        XCTAssertTrue(cameras?.allSatisfy { WazeCameras.isWaze($0) } ?? false)
     }
 
     func testCameraAlertLeadDistanceScalesWithSpeedAndIsBounded() {

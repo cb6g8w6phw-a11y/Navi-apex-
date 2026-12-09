@@ -160,14 +160,26 @@ public actor WazeCameras {
     public static func merge(base: [RoadCamera], waze: [RoadCamera]) -> [RoadCamera] {
         guard !waze.isEmpty else { return base }
         var output = base
-        let mapped = base.filter { $0.kind == .speed && $0.id > 0 }
+        let mapped = base.filter { [.speed, .redLight, .combined].contains($0.kind) && $0.id > 0 }
         var added = base.filter { $0.id < 0 }
+        func sameEnforcement(_ lhs: RoadCamera.Kind, _ rhs: RoadCamera.Kind) -> Bool {
+            if lhs == rhs { return true }
+            if lhs == .combined { return rhs == .speed || rhs == .redLight }
+            if rhs == .combined { return lhs == .speed || lhs == .redLight }
+            return false
+        }
         for camera in waze {
             if output.contains(where: { $0.id == camera.id }) { continue }
-            if mapped.contains(where: { abs($0.location.lat - camera.location.lat) < 0.001 &&
-                $0.location.distance(to: camera.location) < 60 }) { continue }
-            if added.contains(where: { abs($0.location.lat - camera.location.lat) < 0.001 &&
-                $0.location.distance(to: camera.location) < 12 }) { continue }
+            if mapped.contains(where: { existing in
+                sameEnforcement(existing.kind, camera.kind) &&
+                abs(existing.location.lat - camera.location.lat) < 0.001 &&
+                existing.location.distance(to: camera.location) < 60
+            }) { continue }
+            if added.contains(where: { existing in
+                sameEnforcement(existing.kind, camera.kind) &&
+                abs(existing.location.lat - camera.location.lat) < 0.001 &&
+                existing.location.distance(to: camera.location) < 12
+            }) { continue }
             added.append(camera)
             output.append(camera)
         }
@@ -218,7 +230,9 @@ public actor WazeCameras {
         return parseTables(unpacked)
     }
 
-    private static func parseTables(_ bytes: Data) -> [RoadCamera]? {
+    // Waze table 25 camera record kinds observed in Kite's Waze tile fixture:
+    // 2 = speed camera, 3 = red-light camera. Keep unknown kinds out rather than guessing.
+    static func parseTables(_ bytes: Data) -> [RoadCamera]? {
         let tableCount = Int(u32(bytes, 0))
         let bits = Int(u32(bytes, 4))
         guard tableCount > 26, tableCount < 200, (0...15).contains(bits),
@@ -234,22 +248,30 @@ public actor WazeCameras {
         let header = table(26)
         guard header.count >= 4 else { return nil }
         let tile = Int(u32(header, 0))
-        let west = (tile / rows * 10_000 - 180_000_000) / 1_000_000
-        let south = (tile % rows * 10_000 - 90_000_000) / 1_000_000
+        let west = Double(tile / rows * 10_000 - 180_000_000) / 1_000_000
+        let south = Double(tile % rows * 10_000 - 90_000_000) / 1_000_000
         let records = table(25)
         var cameras: [RoadCamera] = []
         var offset = 0
         while offset + 16 <= records.count {
-            let lng = Double(u32(records, offset)) / 1_000_000
-            let lat = Double(u32(records, offset + 4)) / 1_000_000
-            let kind = records[offset + 10]
+            // Waze stores coordinates as signed millionths of a degree.
+            // Decode as Int32 so western and southern hemisphere positions remain negative.
+            let lng = Double(Int32(bitPattern: u32(records, offset))) / 1_000_000
+            let lat = Double(Int32(bitPattern: u32(records, offset + 4))) / 1_000_000
+            let rawKind = records[offset + 10]
             let limit = records[offset + 11]
             let number = Int(records[offset + 12]) | (Int(records[offset + 13]) << 8)
             offset += 16
-            guard kind == 2, lat >= Double(south) - 0.001, lat <= Double(south) + 0.011,
+            let cameraKind: RoadCamera.Kind
+            switch rawKind {
+            case 2: cameraKind = .speed
+            case 3: cameraKind = .redLight
+            default: continue
+            }
+            guard lat >= Double(south) - 0.001, lat <= Double(south) + 0.011,
                   lng >= Double(west) - 0.001, lng <= Double(west) + 0.011 else { continue }
             cameras.append(RoadCamera(id: -(Int64(tile) * 100_000 + Int64(number) + 1),
-                                      kind: .speed, location: LatLng(lat, lng),
+                                      kind: cameraKind, location: LatLng(lat, lng),
                                       maxspeedKmh: limit > 0 ? Double(limit) : nil))
         }
         return cameras
