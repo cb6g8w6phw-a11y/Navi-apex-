@@ -1353,7 +1353,7 @@ struct VelaMapView: UIViewRepresentable {
             let bounds = map.visibleCoordinateBounds
             let south = bounds.sw.latitude, west = bounds.sw.longitude
             let north = bounds.ne.latitude, east = bounds.ne.longitude
-            let key = [south, west, north, east].map { Int(($0 * 100).rounded()) }.map(String.init).joined(separator: ":")
+            let key = [south, west, north, east].map { Int(floor($0 * 100)) }.map(String.init).joined(separator: ":")
             guard key != lastWazeCameraViewportKey else { return }
             lastWazeCameraViewportKey = key
             let center = LatLng((south + north) / 2, (west + east) / 2)
@@ -1365,7 +1365,8 @@ struct VelaMapView: UIViewRepresentable {
                 self.wazeCameraFetch = nil
                 guard self.lastWazeCameraViewportKey == key, let map else { return }
                 if let found {
-                    for camera in found { self.cameras[camera.id] = camera }
+                    let merged = WazeCameras.merge(base: Array(self.cameras.values), waze: found)
+                    self.cameras = Dictionary(merged.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
                     self.lastCameraKey = ""
                     self.renderCameras(map)
                 }
