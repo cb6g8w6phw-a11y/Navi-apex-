@@ -43,8 +43,8 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
     /// Restarting the continuous service also recovers cleanly if iOS paused delivery.
     func refreshAfterForeground() {
         guard navigating,
-              manager.authorizationStatus == .authorizedWhenInUse ||
-              manager.authorizationStatus == .authorizedAlways else { return }
+              (manager.authorizationStatus == .authorizedWhenInUse ||
+               manager.authorizationStatus == .authorizedAlways) else { return }
         manager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
         manager.distanceFilter = kCLDistanceFilterNone
         manager.activityType = navigationMode == 0 ? .automotiveNavigation : .fitness
