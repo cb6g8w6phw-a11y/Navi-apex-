@@ -1,6 +1,6 @@
 import Foundation
 
-/// Requires three fresh, consecutive off-route GPS fixes before requesting a reroute.
+/// Requires two fresh, consecutive off-route GPS fixes before requesting a reroute.
 struct RerouteHysteresis {
     private(set) var consecutiveFixes = 0
     private var lastTimestamp: TimeInterval = 0
