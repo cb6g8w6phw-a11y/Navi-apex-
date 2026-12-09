@@ -552,10 +552,10 @@ public enum Directions {
                     let line = g[i].polyline
                     if let r = (await deadline(wait, { try? await OSRM.routeVia(line, mode: mode) })).flatMap({ $0 }) { vias[i] = r }
                 }
-                let plain: [Route] = {
-                    guard let osrmTask else { return [] }
-                    return (await deadline(wait, { try? await osrmTask.value })).flatMap { $0 } ?? []
-                }()
+                var plain: [Route] = []
+                if let osrmTask {
+                    plain = (await deadline(wait, { try? await osrmTask.value })).flatMap { $0 } ?? []
+                }
                 var spare = plain
                 for i in g.indices {
                     if var steps = StepMerge.adopt(vias[i].map { [$0] + plain } ?? plain, onto: g[i].polyline) {
