@@ -184,7 +184,7 @@ final class Navigator: ObservableObject {
         loadSchools()
         loadWaze()
         loadRoundabouts()
-        speak("Startuję trasę do \(destination.name). " + (first.map { "\($0.instruction)." } ?? ""))
+        if let first { speak(first.instruction, turnInstruction: true) }
         // That was the heads-up for the first step: don't say it again a moment later.
         if let f = first, f.alongMeters < 1500, let i = route.maneuvers.firstIndex(of: f) { spokenStage[i] = f.alongMeters < 100 ? 3 : f.alongMeters < 300 ? 2 : 1 }
     }
@@ -1373,25 +1373,25 @@ final class Navigator: ObservableObject {
             if m.leavesRoundabout, let r = route.maneuvers[..<i].last(where: { $0.type == .roundabout }),
                m.alongMeters - r.alongMeters < 150 { return }
             // The turn itself matters more than whatever is still being said.
-            speak(m.instruction, urgent: true)
+            speak(m.instruction, urgent: true, turnInstruction: true)
         } else if m.leavesRoundabout {
             // Already said with the roundabout ("take the 3rd exit"): only "exit" itself, as it comes up.
             return
         } else if d <= near && d > now + 30 && stage < 2 {
             spokenStage[i] = 2
             if let slip = slipWords(m, meters: d) {
-                speak(slip)
+                speak(slip, turnInstruction: true)
             } else {
                 let lane = LaneGuide.lanes(for: m, leftTraffic: Geo.drivesOnLeft(m.location)).map { ". \(L.t("Użyj", "Nimm", "Use")): \(Self.lanePolish($0.words))" } ?? ""
                 let words = m.type == .arrive ? destinationSide.map { L.t("cel jest po stronie \($0)", "Ziel liegt \($0)", "the destination is on the \($0)") } ?? m.instruction.lowercasedFirst
                     : m.instruction.lowercasedFirst
-                speak("\(L.t("Za", "In", "In")) \(Fmt.spokenDistance(d)), \(words)\(lane)")
+                speak("\(L.t("Za", "In", "In")) \(Fmt.spokenDistance(d)), \(words)\(lane)", turnInstruction: true)
             }
         } else if d <= far && d > near + 150 && stage < 1 && m.type != .arrive {
             spokenStage[i] = 1
             if onCall { return }
             if let slip = slipWords(m, meters: d) { speak(slip) }
-            else { speak("\(L.t("Za", "In", "In")) \(Fmt.spokenDistance(d)), \(m.instruction.lowercasedFirst)") }
+            else { speak("\(L.t("Za", "In", "In")) \(Fmt.spokenDistance(d)), \(m.instruction.lowercasedFirst)", turnInstruction: true) }
         } else if drive && d > 3000 && stage < 1 && !toldContinue.contains(i) && justPassed(p) {
             // A long way to the next turn, like after joining a motorway: say so once, the way
             // Google does ("Continue on M27 for 7 miles"), so a quiet stretch doesn't feel lost.
@@ -1490,7 +1490,7 @@ final class Navigator: ObservableObject {
             speak(continueWords(d))
         } else {
             spokenStage[i] = d <= near ? 2 : 1
-            speak("Za \(Fmt.spokenDistance(d)), \(m.instruction.lowercasedFirst)")
+            speak("Za \(Fmt.spokenDistance(d)), \(m.instruction.lowercasedFirst)", turnInstruction: true)
         }
     }
 
@@ -1565,8 +1565,10 @@ final class Navigator: ObservableObject {
         if let fix = lastFix { handle(fix) }
     }
 
-    private func speak(_ text: String, urgent: Bool = false) {
-        guard !muted, !stopped else { return }
+    private func speak(_ text: String, urgent: Bool = false, turnInstruction: Bool = false) {
+        // Navigation voice is deliberately limited to actual route maneuvers.
+        // Traffic lights, speed-limit changes, cameras, police, schools and status notes stay visual/haptic only.
+        guard turnInstruction, !muted, !stopped else { return }
         let said = SpokenText.forVoice(text)
         speechDone.hold()
         if speech.isSpeaking, urgent {
