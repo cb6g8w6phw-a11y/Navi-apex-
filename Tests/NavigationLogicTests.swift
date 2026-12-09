@@ -61,7 +61,8 @@ final class NavigationLogicTests: XCTestCase {
         XCTAssertFalse(gate.record(isOffRoute: true, offsetMeters: 80, thresholdMeters: 40, timestamp: 10))
         XCTAssertFalse(gate.record(isOffRoute: true, offsetMeters: 90, thresholdMeters: 40, timestamp: 10))
         XCTAssertFalse(gate.record(isOffRoute: true, offsetMeters: 90, thresholdMeters: 40, timestamp: 9))
-        XCTAssertTrue(gate.record(isOffRoute: true, offsetMeters: 90, thresholdMeters: 40, timestamp: 11))
+        XCTAssertFalse(gate.record(isOffRoute: true, offsetMeters: 90, thresholdMeters: 40, timestamp: 11))
+        XCTAssertTrue(gate.record(isOffRoute: true, offsetMeters: 90, thresholdMeters: 40, timestamp: 12))
     }
 
     func testRerouteStreakResetsAfterExplicitReset() {
