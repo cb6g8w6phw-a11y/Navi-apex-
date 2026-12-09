@@ -160,14 +160,26 @@ public actor WazeCameras {
     public static func merge(base: [RoadCamera], waze: [RoadCamera]) -> [RoadCamera] {
         guard !waze.isEmpty else { return base }
         var output = base
-        let mapped = base.filter { $0.kind == .speed && $0.id > 0 }
+        let mapped = base.filter { [.speed, .redLight, .combined].contains($0.kind) && $0.id > 0 }
         var added = base.filter { $0.id < 0 }
+        func sameEnforcement(_ lhs: RoadCamera.Kind, _ rhs: RoadCamera.Kind) -> Bool {
+            if lhs == rhs { return true }
+            if lhs == .combined { return rhs == .speed || rhs == .redLight }
+            if rhs == .combined { return lhs == .speed || lhs == .redLight }
+            return false
+        }
         for camera in waze {
             if output.contains(where: { $0.id == camera.id }) { continue }
-            if mapped.contains(where: { abs($0.location.lat - camera.location.lat) < 0.001 &&
-                $0.location.distance(to: camera.location) < 60 }) { continue }
-            if added.contains(where: { abs($0.location.lat - camera.location.lat) < 0.001 &&
-                $0.location.distance(to: camera.location) < 12 }) { continue }
+            if mapped.contains(where: { existing in
+                sameEnforcement(existing.kind, camera.kind) &&
+                abs(existing.location.lat - camera.location.lat) < 0.001 &&
+                existing.location.distance(to: camera.location) < 60
+            }) { continue }
+            if added.contains(where: { existing in
+                sameEnforcement(existing.kind, camera.kind) &&
+                abs(existing.location.lat - camera.location.lat) < 0.001 &&
+                existing.location.distance(to: camera.location) < 12
+            }) { continue }
             added.append(camera)
             output.append(camera)
         }
@@ -218,7 +230,9 @@ public actor WazeCameras {
         return parseTables(unpacked)
     }
 
-    private static func parseTables(_ bytes: Data) -> [RoadCamera]? {
+    // Waze table 25 camera record kinds observed in Kite's Waze tile fixture:
+    // 2 = speed camera, 3 = red-light camera. Keep unknown kinds out rather than guessing.
+    static func parseTables(_ bytes: Data) -> [RoadCamera]? {
         let tableCount = Int(u32(bytes, 0))
         let bits = Int(u32(bytes, 4))
         guard tableCount > 26, tableCount < 200, (0...15).contains(bits),
