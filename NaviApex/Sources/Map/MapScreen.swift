@@ -64,7 +64,7 @@ struct MapScreen: View {
                 .font(.system(size: 18, weight: .bold))
                 .foregroundStyle(.white)
                 .frame(width: 42, height: 42)
-                .background(report.type.markerColor, in: Circle())
+                .background(Color(uiColor: report.type.markerColor), in: Circle())
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(report.type.displayName)
