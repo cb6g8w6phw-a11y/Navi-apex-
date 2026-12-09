@@ -5,6 +5,8 @@ import SwiftUI
 struct MapLibreView: UIViewRepresentable {
     let location: CLLocation?
     let followsUser: Bool
+    let reports: [RoadReport]
+    let onSelectReport: (RoadReport) -> Void
 
     func makeCoordinator() -> Coordinator {
         Coordinator()
@@ -28,6 +30,8 @@ struct MapLibreView: UIViewRepresentable {
     }
 
     func updateUIView(_ mapView: MLNMapView, context: Context) {
+        context.coordinator.onSelectReport = onSelectReport
+        updateReportAnnotations(on: mapView, coordinator: context.coordinator)
         if followsUser != context.coordinator.wasFollowingUser {
             context.coordinator.wasFollowingUser = followsUser
             if followsUser {
@@ -53,8 +57,47 @@ struct MapLibreView: UIViewRepresentable {
         )
     }
 
+    private func updateReportAnnotations(on mapView: MLNMapView, coordinator: Coordinator) {
+        let incoming = Dictionary(uniqueKeysWithValues: reports.map { ($0.id, $0) })
+        let removedIDs = coordinator.reportAnnotations.keys.filter { id in
+            guard let existing = coordinator.reportAnnotations[id],
+                  let updated = incoming[id] else { return true }
+            return existing.report != updated
+        }
+        for id in removedIDs {
+            if let annotation = coordinator.reportAnnotations.removeValue(forKey: id) {
+                mapView.removeAnnotation(annotation)
+            }
+        }
+
+        let additions = reports
+            .filter { coordinator.reportAnnotations[$0.id] == nil }
+            .map(RoadReportAnnotation.init(report:))
+        for annotation in additions {
+            coordinator.reportAnnotations[annotation.report.id] = annotation
+        }
+        if !additions.isEmpty {
+            mapView.addAnnotations(additions)
+        }
+    }
+
     final class Coordinator: NSObject, MLNMapViewDelegate {
         var lastCenteredLocation: CLLocation?
         var wasFollowingUser = true
+        var reportAnnotations: [UUID: RoadReportAnnotation] = [:]
+        var onSelectReport: ((RoadReport) -> Void)?
+
+        func mapView(_ mapView: MLNMapView, viewFor annotation: MLNAnnotation) -> MLNAnnotationView? {
+            guard let report = annotation as? RoadReportAnnotation else { return nil }
+            let view = RoadReportAnnotationView(annotation: report, reuseIdentifier: "road-report-\\(report.report.type.rawValue)")
+            view.configure(for: report.report)
+            return view
+        }
+
+        func mapView(_ mapView: MLNMapView, didSelect annotation: MLNAnnotation) {
+            guard let report = annotation as? RoadReportAnnotation else { return }
+            onSelectReport?(report.report)
+            mapView.deselectAnnotation(annotation, animated: true)
+        }
     }
 }
