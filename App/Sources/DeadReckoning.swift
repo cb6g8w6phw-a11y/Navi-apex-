@@ -93,6 +93,13 @@ final class DeadReckoning {
         route = []
     }
 
+    /// Discard stale gyro/accelerometer drift and make the fresh foreground GPS fix
+    /// the new absolute anchor before sensor-assisted navigation resumes.
+    func reanchor(_ gps: CLLocation, route line: [LatLng]) -> ReckoningFix {
+        resetSensorState()
+        return fuse(gps, route: line)
+    }
+
     /// A GPS measurement. Motion keeps integrating on its own after this returns.
     func fuse(_ gps: CLLocation, route line: [LatLng]) -> ReckoningFix {
         if MindSettings.shared.resetAsked {

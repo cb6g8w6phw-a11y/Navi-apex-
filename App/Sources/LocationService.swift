@@ -39,6 +39,22 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
         }
     }
 
+    /// Reacquire a genuinely fresh GPS fix when navigation returns to the foreground.
+    /// Restarting the continuous service also recovers cleanly if iOS paused delivery.
+    func refreshAfterForeground() {
+        guard navigating,
+              manager.authorizationStatus == .authorizedWhenInUse ||
+              manager.authorizationStatus == .authorizedAlways else { return }
+        manager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
+        manager.distanceFilter = kCLDistanceFilterNone
+        manager.activityType = navigationMode == 0 ? .automotiveNavigation : .fitness
+        manager.pausesLocationUpdatesAutomatically = false
+        manager.allowsBackgroundLocationUpdates = true
+        manager.stopUpdatingLocation()
+        manager.startUpdatingLocation()
+        manager.requestLocation()
+    }
+
     /// Compass updates for the calibrate sheet. The system figure-eight dialog stays off; ours is the one.
     func setHeading(_ on: Bool) {
         if on {

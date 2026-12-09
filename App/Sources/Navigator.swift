@@ -280,6 +280,28 @@ final class Navigator: ObservableObject {
         return b.alongMeters - a.alongMeters < 300 ? b : nil
     }
 
+    /// Resume from a fresh foreground GPS fix. Reset sensor drift and globally re-match
+    /// route progress so the map never animates through the already-travelled background path.
+    func resumeFromForeground(_ raw: CLLocation) {
+        guard !couch, !arrived else { return }
+        let loc: CLLocation
+        if (route.mode == .drive || route.mode == .bike), MindSettings.shared.deadReckoning {
+            let fused = reckoning.reanchor(raw, route: route.polyline)
+            loc = fused.location
+            reckoningLabel = nil
+        } else {
+            reckoning.stop()
+            loc = raw
+            reckoningLabel = nil
+        }
+        tracker.rebase(to: LatLng(loc.coordinate.latitude, loc.coordinate.longitude), timestamp: loc.timestamp)
+        rerouteHysteresis.resetStreak()
+        lastSpeedAt = nil
+        filteredSpeedMps = loc.speed.isFinite ? max(0, loc.speed) : 0
+        speedMps = filteredSpeedMps
+        consume(loc, label: nil)
+    }
+
     func handle(_ raw: CLLocation) {
         guard !couch else { return }
         guard !arrived else { return }

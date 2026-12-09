@@ -177,6 +177,8 @@ final class AppModel: ObservableObject {
     private var navSub: AnyCancellable?
     private var lastPumpWatchAt = Date.distantPast
     private var lastPumpWatchLocation: CLLocation?
+    private var navigationResumePending = false
+    private var jumpNextNavPosition = false
 
     init() {
         location = LocationService()
@@ -828,6 +830,18 @@ final class AppModel: ObservableObject {
 
     // MARK: Navigation
 
+    /// Called when the app becomes active again. Do not feed queued background fixes
+    /// into the route matcher: wait for a fresh GPS measurement and re-anchor navigation.
+    func applicationDidBecomeActive() {
+        guard let n = nav, !n.isCouch else {
+            location.start()
+            return
+        }
+        navigationResumePending = true
+        jumpNextNavPosition = true
+        location.refreshAfterForeground()
+    }
+
     func startNavigation() {
         guard let d = directions, let route = d.route, !d.reversed else { return }
         let n = Navigator(route: route, destination: d.destination, stops: d.stops, settings: settings)
@@ -836,7 +850,10 @@ final class AppModel: ObservableObject {
         navSub = n.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         n.onPosition = { [weak self, weak n] loc in
             guard let self, let n, self.nav === n else { return }
-            if n.following { self.followCamera(n, loc, animated: true) }
+            if n.following {
+                self.followCamera(n, loc, animated: !self.jumpNextNavPosition)
+                self.jumpNextNavPosition = false
+            }
             self.updateSelectedReportProgress(along: n.progress?.alongMeters ?? 0)
             self.mapTick += 1
         }
@@ -867,6 +884,8 @@ final class AppModel: ObservableObject {
                 ))
             }
         }
+        navigationResumePending = false
+        jumpNextNavPosition = false
         nav?.stop()
         glide.stop()
         nav = nil
@@ -911,6 +930,16 @@ final class AppModel: ObservableObject {
             watchPump(loc)
         }
         guard let n = nav, !n.isCouch else { return }
+        if navigationResumePending {
+            // Core Location may first deliver a cached/batched point from before the app
+            // was backgrounded. Ignore it; only a current fix may reset the route position.
+            let age = Date().timeIntervalSince(loc.timestamp)
+            guard age >= -2, age <= 5, loc.horizontalAccuracy >= 0,
+                  loc.horizontalAccuracy <= 100 else { return }
+            navigationResumePending = false
+            n.resumeFromForeground(loc)
+            return
+        }
         n.handle(loc)
     }
 
