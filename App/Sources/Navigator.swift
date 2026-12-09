@@ -782,7 +782,8 @@ final class Navigator: ObservableObject {
         let soundEligible: Bool
         switch cam.kind {
         case .speed:
-            soundEligible = limit.map { speedMps * 3.6 > $0 } ?? false
+            // Announce every fixed speed camera, not only after exceeding the limit.
+            soundEligible = true
         case .average, .redLight, .combined, .mobilePhone, .busLane, .seatBelt:
             soundEligible = true
         case .dummy, .plate, .watch:
@@ -797,7 +798,7 @@ final class Navigator: ObservableObject {
         if settings.cameraWarnings && !repeatRun {
             let title = CameraTypeCatalog.definition(for: cam.kind).title
             let detail = limit.map { ", ograniczenie \(Fmt.spokenSpeed($0))" } ?? ""
-            speak("\(title) przed tobą" + detail + ".", safetyAlert: true)
+            speak("\(title) przed tobą, za \(Fmt.spokenDistance(ahead))" + detail + ".", safetyAlert: true)
         }
         cameraSpokenAt = Date()
         cameraSpokenLimit = limit
@@ -856,7 +857,8 @@ final class Navigator: ObservableObject {
         }
         guard s.wazeOn, speedMps >= CameraAlerts.movingFloor else { return }
         // A little earlier than a camera: police and crashes are worth more notice.
-        let lead = min(max(speedMps * 20, 250), 1200)
+        // Give the driver enough time to react to police, crashes and hazards.
+        let lead = min(max(speedMps * 45, 500), 3000)
         guard let next = routeWaze.first(where: {
             !spokenWaze.contains($0.alert.id) && s.shows($0.alert)
                 && $0.along > p.alongMeters && $0.along - p.alongMeters <= lead
@@ -875,7 +877,7 @@ final class Navigator: ObservableObject {
             }
             let audioEligible: Bool
             switch cameraKind {
-            case .speed: audioEligible = cameraLimit.map { speedMps * 3.6 > $0 } ?? false
+            case .speed: audioEligible = true
             case .dummy, .plate, .watch: audioEligible = false
             case .average, .redLight, .combined, .mobilePhone, .busLane, .seatBelt: audioEligible = true
             }
@@ -888,7 +890,7 @@ final class Navigator: ObservableObject {
             if s.wazeVoice {
                 chime()
                 // "Police reported ahead, in 400 yards."
-                speak("\(String(next.alert.spoken.dropLast())), za \(Fmt.spokenDistance(ahead)).")
+                speak("\(String(next.alert.spoken.dropLast())), za \(Fmt.spokenDistance(ahead)).", safetyAlert: true)
             }
         }
     }
@@ -1221,7 +1223,7 @@ final class Navigator: ObservableObject {
                 if meters > 80 { words += ", za \(Fmt.spokenDistance(meters))" }
                 if length >= 300 { words += ", przez \(Fmt.spokenDistance(length))" }
                 if let d = next.event.delayMinutes, d > 0 { words += ", około \(d) minut dłużej" }
-                speak(words + ".")
+                speak(words + ".", safetyAlert: true)
             }
         }
 
@@ -1390,7 +1392,7 @@ final class Navigator: ObservableObject {
         } else if d <= far && d > near + 150 && stage < 1 && m.type != .arrive {
             spokenStage[i] = 1
             if onCall { return }
-            if let slip = slipWords(m, meters: d) { speak(slip) }
+            if let slip = slipWords(m, meters: d) { speak(slip, turnInstruction: true) }
             else { speak("\(L.t("Za", "In", "In")) \(Fmt.spokenDistance(d)), \(m.instruction.lowercasedFirst)", turnInstruction: true) }
         } else if drive && d > 3000 && stage < 1 && !toldContinue.contains(i) && justPassed(p) {
             // A long way to the next turn, like after joining a motorway: say so once, the way
