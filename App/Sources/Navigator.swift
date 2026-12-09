@@ -412,7 +412,8 @@ final class Navigator: ObservableObject {
         // A poor accuracy reading must not inflate the departure corridor to hundreds of
         // metres. Sensor dead-reckoning can also confirm a departure once it is clearly away
         // from the old road; previously every sensor-labelled fix was excluded from rerouting.
-        let rerouteThreshold = max(38, min(70, loc.horizontalAccuracy * 1.15))
+        // Start checking for a wrong turn sooner, while keeping a GPS-noise safety margin.
+        let rerouteThreshold = max(32, min(55, loc.horizontalAccuracy * 1.10))
         if p.offsetMeters < 40 {
             joinedRoute = true
         }
@@ -424,9 +425,13 @@ final class Navigator: ObservableObject {
             thresholdMeters: rerouteThreshold,
             timestamp: fixTimestamp
         )
+        // A driver may leave the start road before the matcher has ever joined it.
+        // Permit an early reroute once clearly away from the planned line, instead of
+        // making the driver travel hundreds of metres on the wrong road.
+        let clearlyStartedElsewhere = p.offsetMeters > max(110, loc.horizontalAccuracy * 2.5)
         if canUseFixForReroute, p.offRoute, p.offsetMeters > rerouteThreshold, rerouteReady,
-           !rerouting, (joinedRoute || p.offsetMeters > 400),
-           Date().timeIntervalSince(lastReroute) > 3 {
+           !rerouting, (joinedRoute || clearlyStartedElsewhere),
+           Date().timeIntervalSince(lastReroute) > 1.5 {
             rerouteHysteresis.resetStreak()
             reroute(from: loc)
             return
