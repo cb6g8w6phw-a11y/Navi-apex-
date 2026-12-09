@@ -1,4 +1,5 @@
 name: Build Navi Apex iPhone app
+run-name: "Navi Apex v1.0.0 · Build #${{ github.run_number }}"
 
 on:
   push:
@@ -25,6 +26,10 @@ jobs:
           java-version: "17"
       - name: Install XcodeGen
         run: brew install xcodegen
+      - name: Set Navi Apex version in the app About screen
+        run: |
+          FILE=KiteUpstream/android/shared/src/commonMain/kotlin/app/kite/ui/Pages.kt
+          sed -i '' 's/Phone.appVersion.substringBefore(" (")/Phone.appVersion.replace(" (", " • Build ").replace(")", "")/g' "$FILE"
       - name: Build Kite shared engine for iOS
         run: |
           chmod +x KiteUpstream/.github/ios/shared-app.sh
@@ -93,5 +98,5 @@ jobs:
       - name: Upload .ipa
         uses: actions/upload-artifact@v4
         with:
-          name: Navi-Apex-${{ github.run_number }}
+          name: Navi-Apex-v1.0.0-build-${{ github.run_number }}
           path: Navi-Apex.ipa
