@@ -248,8 +248,8 @@ public actor WazeCameras {
         let header = table(26)
         guard header.count >= 4 else { return nil }
         let tile = Int(u32(header, 0))
-        let west = (tile / rows * 10_000 - 180_000_000) / 1_000_000
-        let south = (tile % rows * 10_000 - 90_000_000) / 1_000_000
+        let west = Double(tile / rows * 10_000 - 180_000_000) / 1_000_000
+        let south = Double(tile % rows * 10_000 - 90_000_000) / 1_000_000
         let records = table(25)
         var cameras: [RoadCamera] = []
         var offset = 0
