@@ -244,13 +244,20 @@ enum MapIcons {
     /** One icon name for the map and report cards, including camera subtypes. */
     static func wazeIconName(_ alert: WazeAlert) -> String {
         let subtype = alert.subtype.uppercased()
-        // Keep the distinctive plate-reader scanner badge; other fixed cameras use the police shield.
-        // Camera subtype remains intact for details, filtering and alert behavior.
-        if alert.cameraKind == .plate {
-            return "camera-plate-reader"
-        }
-        if alert.cameraKind != nil {
-            return "waze-police"
+        // Give fixed cameras their own Waze-style glyphs instead of disguising them as police reports.
+        // Red-light cameras must visibly include the traffic signal; combined cameras include both.
+        switch alert.cameraKind {
+        case .plate: return "camera-plate-reader"
+        case .redLight: return "cam-redlight"
+        case .combined: return "camera-speed-red-light"
+        case .average: return "camera-average-speed"
+        case .speed: return "cam-speed"
+        case .dummy: return "camera-dummy"
+        case .mobilePhone: return "camera-mobile-phone"
+        case .busLane: return "camera-bus-lane"
+        case .seatBelt: return "camera-seat-belt"
+        case .watch: return "camera-monitoring"
+        case nil: break
         }
         if subtype == "HAZARD_ON_ROAD_LANE_CLOSED" { return "waze-lane-closed" }
         if subtype.contains("CAR_STOPPED") { return "waze-car-shoulder" }

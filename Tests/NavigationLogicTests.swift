@@ -74,6 +74,10 @@ final class NavigationLogicTests: XCTestCase {
         XCTAssertEqual(CameraTypeCatalog.kind(enforcement: "mobile_phone"), .mobilePhone)
         XCTAssertEqual(CameraTypeCatalog.kind(enforcement: "seat_belt"), .seatBelt)
         XCTAssertEqual(CameraTypeCatalog.kind(enforcement: "dummy"), .dummy)
+        XCTAssertEqual(CameraTypeCatalog.definition(for: .redLight).iconResource, "cam-redlight")
+        XCTAssertEqual(CameraTypeCatalog.definition(for: .combined).iconResource, "camera-speed-red-light")
+        XCTAssertEqual(MapIcons.wazeIconName(WazeAlert(id: "red", kind: .police, subtype: "RED_LIGHT_CAMERA", location: LatLng(52, 13))), "cam-redlight")
+        XCTAssertEqual(MapIcons.wazeIconName(WazeAlert(id: "both", kind: .police, subtype: "SPEED_RED_LIGHT_CAMERA", location: LatLng(52, 13))), "camera-speed-red-light")
     }
 
     func testCameraAlertLeadDistanceScalesWithSpeedAndIsBounded() {
