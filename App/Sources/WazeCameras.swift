@@ -254,16 +254,24 @@ public actor WazeCameras {
         var cameras: [RoadCamera] = []
         var offset = 0
         while offset + 16 <= records.count {
-            let lng = Double(u32(records, offset)) / 1_000_000
-            let lat = Double(u32(records, offset + 4)) / 1_000_000
-            let kind = records[offset + 10]
+            // Waze stores coordinates as signed millionths of a degree.
+            // Decode as Int32 so western and southern hemisphere positions remain negative.
+            let lng = Double(Int32(bitPattern: u32(records, offset))) / 1_000_000
+            let lat = Double(Int32(bitPattern: u32(records, offset + 4))) / 1_000_000
+            let rawKind = records[offset + 10]
             let limit = records[offset + 11]
             let number = Int(records[offset + 12]) | (Int(records[offset + 13]) << 8)
             offset += 16
-            guard kind == 2, lat >= Double(south) - 0.001, lat <= Double(south) + 0.011,
+            let cameraKind: RoadCamera.Kind
+            switch rawKind {
+            case 2: cameraKind = .speed
+            case 3: cameraKind = .redLight
+            default: continue
+            }
+            guard lat >= Double(south) - 0.001, lat <= Double(south) + 0.011,
                   lng >= Double(west) - 0.001, lng <= Double(west) + 0.011 else { continue }
             cameras.append(RoadCamera(id: -(Int64(tile) * 100_000 + Int64(number) + 1),
-                                      kind: .speed, location: LatLng(lat, lng),
+                                      kind: cameraKind, location: LatLng(lat, lng),
                                       maxspeedKmh: limit > 0 ? Double(limit) : nil))
         }
         return cameras
