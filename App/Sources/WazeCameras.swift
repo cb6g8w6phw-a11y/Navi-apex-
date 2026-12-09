@@ -114,6 +114,48 @@ public actor WazeCameras {
         return known
     }
 
+    /// Fetch Waze camera tiles covering the visible map area (Kite Maps viewport flow).
+    /// The request is bounded to 80 tiles; cached tiles are reused for seven days.
+    public func inViewport(south: Double, west: Double, north: Double, east: Double,
+                           near: LatLng) async -> [RoadCamera]? {
+        guard AppSettings.shared.waze,
+              south.isFinite, west.isFinite, north.isFinite, east.isFinite,
+              south < north, west < east else { return [] }
+        loadDiskCacheIfNeeded()
+
+        let sw = tileID(LatLng(south, west))
+        let ne = tileID(LatLng(north, east))
+        let x0 = sw / Self.rows, x1 = ne / Self.rows
+        let y0 = sw % Self.rows, y1 = ne % Self.rows
+        guard x1 >= x0, y1 >= y0 else { return [] }
+        let count = (x1 - x0 + 1) * (y1 - y0 + 1)
+        guard count > 0, count <= 80 else { return [] }
+
+        var ids: [Int] = []
+        ids.reserveCapacity(count)
+        for x in x0...x1 {
+            for y in y0...y1 { ids.append(x * Self.rows + y) }
+        }
+
+        let now = Date()
+        for (id, tile) in tiles where now.timeIntervalSince(tile.fetchedAt) > cacheLifetime {
+            tiles[id] = nil
+        }
+        let missing = ids.filter { tiles[$0] == nil }
+        if !missing.isEmpty, let data = await WazeLive.shared.mapTiles(ids: missing, near: near) {
+            for (id, bytes) in data {
+                if let cameras = Self.parse(bytes) {
+                    tiles[id] = CachedTile(fetchedAt: now, cameras: cameras)
+                }
+            }
+            scheduleDiskSave()
+        }
+
+        let known = ids.flatMap { tiles[$0]?.cameras ?? [] }
+        if known.isEmpty && !missing.isEmpty { return nil }
+        return known
+    }
+
     /// Merge Waze's cameras with OSM. OSM wins within 60 m; Waze duplicates within 12 m collapse.
     public static func merge(base: [RoadCamera], waze: [RoadCamera]) -> [RoadCamera] {
         guard !waze.isEmpty else { return base }
