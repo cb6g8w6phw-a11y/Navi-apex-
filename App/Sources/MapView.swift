@@ -749,7 +749,7 @@ struct VelaMapView: UIViewRepresentable {
             let ahead = Geo.point(along: line, meters: min(Geo.length(line), progress.alongMeters + 12))
             let heading = Geo.bearing(back, ahead)
             let available = max(0, progress.distanceToNext - 18)
-            let path = RoadAhead.path(lines: [line], here: here, heading: heading, from: 30, to: min(200, available))
+            let path = KiteRoadAheadPath.path(lines: [line], here: here, heading: heading, from: 30, to: min(200, available))
             roadNameOverlay = path.map { RoadNameOverlay(name: road, path: $0) }
             overlaysDirty = true
         }

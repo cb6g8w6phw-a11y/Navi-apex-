@@ -1,8 +1,8 @@
 import MapKit
 import UIKit
 
-/** Faithful Swift port of Kite's RoadAhead geometry selection and direction logic. */
-enum RoadAhead {
+/** Faithful Swift port of Kite's KiteRoadAheadPath geometry selection and direction logic. */
+enum KiteRoadAheadPath {
     static func path(lines: [[LatLng]], here: LatLng, heading: Double,
                      from: Double = 40, to: Double = 200) -> [LatLng]? {
         guard from >= 0, to > from else { return nil }
