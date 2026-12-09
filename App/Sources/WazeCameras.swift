@@ -10,14 +10,51 @@ import Compression
  */
 public actor WazeCameras {
     public static let shared = WazeCameras()
-    private struct CachedTile {
+    private struct CachedTile: Codable {
         let fetchedAt: Date
         let cameras: [RoadCamera]
     }
+    private struct DiskCache: Codable { var tiles: [String: CachedTile] }
     private var tiles: [Int: CachedTile] = [:]
     private let cacheLifetime: TimeInterval = 7 * 24 * 60 * 60
+    private var cacheLoaded = false
+    private var saveTask: Task<Void, Never>?
 
     private init() {}
+
+    private var cacheURL: URL? {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("waze-camera-tiles.json")
+    }
+
+    private func loadDiskCacheIfNeeded() {
+        guard !cacheLoaded else { return }
+        cacheLoaded = true
+        guard let url = cacheURL, let data = try? Data(contentsOf: url),
+              let saved = try? JSONDecoder().decode(DiskCache.self, from: data) else { return }
+        let now = Date()
+        for (key, tile) in saved.tiles {
+            guard let id = Int(key) else { continue }
+            let age = now.timeIntervalSince(tile.fetchedAt)
+            if age >= 0, age < cacheLifetime { tiles[id] = tile }
+        }
+    }
+
+    private func scheduleDiskSave() {
+        saveTask?.cancel()
+        saveTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            guard !Task.isCancelled else { return }
+            await self?.saveDiskCache()
+        }
+    }
+
+    private func saveDiskCache() {
+        guard let url = cacheURL else { return }
+        let cache = DiskCache(tiles: Dictionary(uniqueKeysWithValues: tiles.map { (String($0.key), $0.value) }))
+        guard let data = try? JSONEncoder().encode(cache) else { return }
+        try? data.write(to: url, options: .atomic)
+    }
 
     private static let rows = 18_000
     private static let maxRouteTiles = 700
@@ -57,10 +94,11 @@ public actor WazeCameras {
     /// an empty list means the feed answered but no additional cameras were found.
     public func alongRoute(_ line: [LatLng], near: LatLng) async -> [RoadCamera]? {
         guard line.count >= 2, AppSettings.shared.waze else { return [] }
+        loadDiskCacheIfNeeded()
         let ids = tileIDs(line)
         let now = Date()
-        for (id, tile) in tiles where now.timeIntervalSince(tile.fetchedAt) > cacheLifetime {
-            tiles[id] = nil
+        for (id, tile) in tiles {
+            if now.timeIntervalSince(tile.fetchedAt) > cacheLifetime { tiles[id] = nil }
         }
         let missing = ids.filter { tiles[$0] == nil }
         if !missing.isEmpty, let data = await WazeLive.shared.mapTiles(ids: missing, near: near) {
@@ -69,6 +107,7 @@ public actor WazeCameras {
                     tiles[id] = CachedTile(fetchedAt: now, cameras: cameras)
                 }
             }
+            scheduleDiskSave()
         }
         let known = ids.flatMap { tiles[$0]?.cameras ?? [] }
         if known.isEmpty && !missing.isEmpty { return nil }
