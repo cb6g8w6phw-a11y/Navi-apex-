@@ -448,6 +448,8 @@ struct VelaMapView: UIViewRepresentable {
         private var lockedRouteId = ""
         private var lockedLines: [StyledLine] = []
         private var ribbon: RouteRibbon?
+        private var roadNameOverlay: RoadNameOverlay?
+        private var lastRoadNameKey = ""
         private var waveLink: CADisplayLink?
         private var wavePump: WavePump?
 
@@ -495,6 +497,8 @@ struct VelaMapView: UIViewRepresentable {
             hasher.combine(model.selected?.id)
             hasher.combine(model.results.map(\.id))
             hasher.combine(model.nav?.route.id)
+            hasher.combine(model.nav?.currentRoad)
+            hasher.combine(Int((model.nav?.progress?.alongMeters ?? 0) / 25))
             hasher.combine(model.directions?.route?.id)
             hasher.combine(model.directions?.current.map(\.id))
             hasher.combine(model.directions?.selected)
@@ -604,6 +608,7 @@ struct VelaMapView: UIViewRepresentable {
             gates = [z >= 7, z >= 14, z >= 10, z >= 9]
             renderResults(map)
             renderRoutes(map)
+            renderRoadName(map)
             renderCameras(map)
             renderSignals(map)
             renderWaze(map)
@@ -676,6 +681,7 @@ struct VelaMapView: UIViewRepresentable {
             }
             // The animated ribbon is the sole selected-route overlay in preview and navigation.
             if let ribbon { ordered.append(ribbon) }
+            if let roadNameOverlay { ordered.append(roadNameOverlay) }
             for item in arrowLines {
                 styles[ObjectIdentifier(item.line)] = item.style
                 ordered.append(item.line)
@@ -716,6 +722,37 @@ struct VelaMapView: UIViewRepresentable {
         }
 
         private func coord(_ p: LatLng) -> CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: p.lat, longitude: p.lng) }
+
+        /** Draw the current road name on the road geometry, following bends like Kite's RoadAhead. */
+        private func renderRoadName(_ map: MKMapView) {
+            guard let nav = model.nav, nav.following, !nav.arrived,
+                  let road = nav.currentRoad,
+                  let progress = nav.progress,
+                  nav.route.polyline.count >= 2 else {
+                lastRoadNameKey = ""
+                if roadNameOverlay != nil {
+                    roadNameOverlay = nil
+                    overlaysDirty = true
+                }
+                return
+            }
+
+            // Refresh only after a meaningful movement; route geometry itself is immutable.
+            let bucket = Int(progress.alongMeters / 25)
+            let key = "\(nav.route.id.uuidString)|\(road)|\(bucket)"
+            guard key != lastRoadNameKey else { return }
+            lastRoadNameKey = key
+
+            let line = nav.route.polyline
+            let here = Geo.point(along: line, meters: progress.alongMeters)
+            let back = Geo.point(along: line, meters: max(0, progress.alongMeters - 6))
+            let ahead = Geo.point(along: line, meters: min(Geo.length(line), progress.alongMeters + 12))
+            let heading = Geo.bearing(back, ahead)
+            let available = max(0, progress.distanceToNext - 18)
+            let path = RoadAhead.path(lines: [line], here: here, heading: heading, from: 30, to: min(200, available))
+            roadNameOverlay = path.map { RoadNameOverlay(name: road, path: $0) }
+            overlaysDirty = true
+        }
 
         private func renderMine(_ map: MKMapView) {
             let s = model.settings
@@ -1642,6 +1679,9 @@ struct VelaMapView: UIViewRepresentable {
         func mapView(_ map: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             if overlay is RouteRibbon {
                 return RouteRibbonRenderer(overlay: overlay)
+            }
+            if overlay is RoadNameOverlay {
+                return RoadNameRenderer(overlay: overlay)
             }
             if let line = overlay as? MKPolyline {
                 // A missing style entry must never make an active MKPolyline invisible.
