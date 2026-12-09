@@ -8,7 +8,7 @@ Zasada: własna logika nawigacji i własny interfejs; sprawdzone biblioteki wyko
 
 | Obszar | Wybór | Odpowiedzialność |
 |---|---|---|
-| Aplikacja | Swift 6, SwiftUI | Ekrany, stan aplikacji, nawigacja po ekranach |
+| Aplikacja | Swift 6 toolchain (Swift 5 language mode for the initial compatibility baseline), SwiftUI | Ekrany, stan aplikacji, nawigacja po ekranach |
 | Renderowanie mapy | MapLibre Native for iOS | Mapa wektorowa, style, warstwy, kamera, symbole |
 | Dane geograficzne | OpenStreetMap + dostawca kafli/wektorów | Drogi, ulice, miejsca; wymagane atrybucje i zgodność z licencjami |
 | Wyznaczanie tras | Valhalla za własnym API | Trasy samochodowe, piesze i rowerowe, manewry, warianty |
