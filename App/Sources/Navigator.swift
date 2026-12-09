@@ -797,7 +797,7 @@ final class Navigator: ObservableObject {
         if settings.cameraWarnings && !repeatRun {
             let title = CameraTypeCatalog.definition(for: cam.kind).title
             let detail = limit.map { ", ograniczenie \(Fmt.spokenSpeed($0))" } ?? ""
-            speak("\(title) przed tobą" + detail + ".")
+            speak("\(title) przed tobą" + detail + ".", safetyAlert: true)
         }
         cameraSpokenAt = Date()
         cameraSpokenLimit = limit
@@ -881,7 +881,7 @@ final class Navigator: ObservableObject {
             }
             if s.cameraWarnings && s.cameraSoundAlerts && s.wazeVoice && audioEligible {
                 chime()
-                speak("\(String(next.alert.spoken.dropLast())), za \(Fmt.spokenDistance(ahead)).")
+                speak("\(String(next.alert.spoken.dropLast())), za \(Fmt.spokenDistance(ahead)).", safetyAlert: true)
             }
         } else {
             Haptics.warning()
@@ -912,7 +912,7 @@ final class Navigator: ObservableObject {
         if PoliceRisk.level(score) == .high, was != .high, s.wazeVoice, Date().timeIntervalSince(riskSpokenAt) > 600,
            live == 0 || PoliceRisk.level(PoliceRisk.score(ahead: ahead, past: riskPast ?? [], live: 0)) == .high {
             riskSpokenAt = Date()
-            speak("Przed tobą miejsce, gdzie często stoi policja.")
+            speak("Przed tobą miejsce, gdzie często stoi policja.", safetyAlert: true)
         }
     }
 
@@ -936,7 +936,7 @@ final class Navigator: ObservableObject {
                 self.spokenAircraft.insert(a.id)
                 Haptics.warning()
                 self.chime()
-                self.speak("\(a.title) w pobliżu.")
+                self.speak("\(a.title) w pobliżu.", safetyAlert: true)
             }
         }
     }
@@ -949,7 +949,7 @@ final class Navigator: ObservableObject {
         if let entry = zoneEntry, entry.index != inside {
             zoneEntry = nil
             averageCheck = nil
-            if AppSettings.shared.cameraWarnings && AppSettings.shared.cameraSoundAlerts { speak("Koniec odcinkowego pomiaru prędkości.") }
+            if AppSettings.shared.cameraWarnings && AppSettings.shared.cameraSoundAlerts { speak("Koniec odcinkowego pomiaru prędkości.", safetyAlert: true) }
         }
         guard let i = inside else { return }
         let z = zones[i]
@@ -960,7 +960,7 @@ final class Navigator: ObservableObject {
             if settings.cameraHapticAlerts { Haptics.warning() }
             if settings.cameraWarnings && settings.cameraSoundAlerts {
                 chime()
-                speak("Odcinkowy pomiar przez \(Fmt.spokenDistance(z.endMeters - at))" + (limit.map { ", ograniczenie \(Fmt.spokenSpeed($0))." } ?? "."))
+                speak("Odcinkowy pomiar przez \(Fmt.spokenDistance(z.endMeters - at))" + (limit.map { ", ograniczenie \(Fmt.spokenSpeed($0))." } ?? "."), safetyAlert: true)
             }
         }
         guard let entry = zoneEntry else { return }
@@ -1565,10 +1565,9 @@ final class Navigator: ObservableObject {
         if let fix = lastFix { handle(fix) }
     }
 
-    private func speak(_ text: String, urgent: Bool = false, turnInstruction: Bool = false) {
-        // Navigation voice is deliberately limited to actual route maneuvers.
-        // Traffic lights, speed-limit changes, cameras, police, schools and status notes stay visual/haptic only.
-        guard turnInstruction, !muted, !stopped else { return }
+    private func speak(_ text: String, urgent: Bool = false, turnInstruction: Bool = false, safetyAlert: Bool = false) {
+        // Speak route maneuvers and useful road-safety alerts only. Routine status and traffic-light/limit notes stay silent.
+        guard (turnInstruction || safetyAlert), !muted, !stopped else { return }
         let said = SpokenText.forVoice(text)
         speechDone.hold()
         if speech.isSpeaking, urgent {
