@@ -19,8 +19,8 @@ struct MapLibreView: UIViewRepresentable {
         mapView.showsUserLocation = true
         mapView.userTrackingMode = .none
         mapView.setCenter(
-            CLLocationCoordinate2D(latitude: 52.13, longitude: 11.62),
-            zoomLevel: 5.5,
+            CLLocationCoordinate2D(latitude: 51.1657, longitude: 10.4515),
+            zoomLevel: 5.2,
             animated: false
         )
         mapView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -28,6 +28,13 @@ struct MapLibreView: UIViewRepresentable {
     }
 
     func updateUIView(_ mapView: MLNMapView, context: Context) {
+        if followsUser != context.coordinator.wasFollowingUser {
+            context.coordinator.wasFollowingUser = followsUser
+            if followsUser {
+                context.coordinator.lastCenteredLocation = nil
+            }
+        }
+
         guard followsUser, let location else { return }
 
         let shouldCenter: Bool
@@ -48,5 +55,6 @@ struct MapLibreView: UIViewRepresentable {
 
     final class Coordinator: NSObject, MLNMapViewDelegate {
         var lastCenteredLocation: CLLocation?
+        var wasFollowingUser = true
     }
 }
