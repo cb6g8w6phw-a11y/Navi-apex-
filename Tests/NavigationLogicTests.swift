@@ -56,6 +56,21 @@ final class NavigationLogicTests: XCTestCase {
         XCTAssertEqual(CameraAlerts.due(cameraMeters: [200], traveled: 0, speedMps: 20, spoken: []), 0)
     }
 
+    func testRerouteIgnoresDuplicateOrStaleGPSFixes() {
+        var gate = RerouteHysteresis()
+        XCTAssertFalse(gate.record(isOffRoute: true, offsetMeters: 80, thresholdMeters: 40, timestamp: 10))
+        XCTAssertFalse(gate.record(isOffRoute: true, offsetMeters: 90, thresholdMeters: 40, timestamp: 10))
+        XCTAssertFalse(gate.record(isOffRoute: true, offsetMeters: 90, thresholdMeters: 40, timestamp: 9))
+        XCTAssertTrue(gate.record(isOffRoute: true, offsetMeters: 90, thresholdMeters: 40, timestamp: 11))
+    }
+
+    func testRerouteStreakResetsAfterExplicitReset() {
+        var gate = RerouteHysteresis()
+        XCTAssertFalse(gate.record(isOffRoute: true, offsetMeters: 80, thresholdMeters: 40, timestamp: 1))
+        gate.resetStreak()
+        XCTAssertFalse(gate.record(isOffRoute: true, offsetMeters: 80, thresholdMeters: 40, timestamp: 2))
+    }
+
     func testRerouteRequiresTwoConsecutiveFreshOffRouteFixes() {
         var gate = RerouteHysteresis()
         XCTAssertFalse(gate.record(isOffRoute: true, offsetMeters: 80, thresholdMeters: 40, timestamp: 1))
