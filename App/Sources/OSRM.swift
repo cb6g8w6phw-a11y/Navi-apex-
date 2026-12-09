@@ -512,7 +512,13 @@ public enum Directions {
         }
         // Ask both at once: Google's route knows traffic, OSRM's steps read better (Vela puts
         // the open router's turn-by-turn on Google's line the same way).
-        let osrmTask = Task { try await OSRM.route(from: a, to: b, mode: mode, via: via, heading: heading) }
+        // OSRM's public profile does not expose reliable motorway/toll avoidance.
+        // Never let its unfiltered geometry silently replace a Google route when either
+        // restriction is active; use the local OSM graph as the filtered fallback instead.
+        let requiresAvoidance = mode == .drive && (avoidHighways || avoidTolls)
+        let osrmTask: Task<[Route], Error>? = requiresAvoidance
+            ? nil
+            : Task { try await OSRM.route(from: a, to: b, mode: mode, via: via, heading: heading) }
         var err: String?
         if useGoogle { do {
             var g = try await GoogleClient.shared.directions(from: a, to: b, mode: mode,
@@ -546,7 +552,10 @@ public enum Directions {
                     let line = g[i].polyline
                     if let r = (await deadline(wait, { try? await OSRM.routeVia(line, mode: mode) })).flatMap({ $0 }) { vias[i] = r }
                 }
-                let plain: [Route] = (await deadline(wait, { try? await osrmTask.value })).flatMap { $0 } ?? []
+                var plain: [Route] = []
+                if let osrmTask {
+                    plain = (await deadline(wait, { try? await osrmTask.value })).flatMap { $0 } ?? []
+                }
                 var spare = plain
                 for i in g.indices {
                     if var steps = StepMerge.adopt(vias[i].map { [$0] + plain } ?? plain, onto: g[i].polyline) {
@@ -581,6 +590,7 @@ public enum Directions {
         } catch {
             err = error.localizedDescription
         } }
+        if let osrmTask {
         do {
             let o = try await osrmTask.value
             if !o.isEmpty {
@@ -593,9 +603,15 @@ public enum Directions {
         } catch {
             err = error.localizedDescription
         }
-        // Last resort: use the local OSM graph only after every online router failed.
+        }
+        // Last resort: use the local OSM graph only after every eligible online router failed.
+        // With motorway/toll avoidance active, this is the only safe fallback: plain OSRM
+        // routes are deliberately not returned because they may violate the selected filters.
         if let local = await OfflineOSMRouter.shared.route(from: a, to: b, mode: mode, via: via, avoidHighways: avoidHighways, avoidTolls: avoidTolls) {
             return Result(routes: [local])
+        }
+        if requiresAvoidance {
+            return Result(routes: [], error: "Nie udało się znaleźć trasy spełniającej wybrane ograniczenia. Spróbuj wyłączyć jedną z opcji lub ponów próbę.")
         }
         return Result(routes: [], error: err ?? "Nie znaleziono trasy.")
     }
