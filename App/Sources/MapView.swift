@@ -474,6 +474,8 @@ struct VelaMapView: UIViewRepresentable {
         private var routeCameraFetch: Task<Void, Never>?
         private var cameraCells: Set<String> = []
         private var cameraFetch: Task<Void, Never>?
+        private var wazeCameraFetch: Task<Void, Never>?
+        private var lastWazeCameraViewportKey = ""
         private var railFetch: Task<Void, Never>?
         /** Live Waze reports for the box last asked about, and when. */
         private var wazeAlerts: [WazeAlert] = []
@@ -1343,6 +1345,33 @@ struct VelaMapView: UIViewRepresentable {
             }
         }
 
+        /** Load Waze's fixed speed cameras for the visible viewport, not only along a route. */
+        func loadWazeCameras(_ map: MKMapView) {
+            let settings = model.settings
+            guard settings.speedCameras, AppSettings.shared.waze,
+                  map.zoomLevel >= 9, wazeCameraFetch == nil else { return }
+            let bounds = map.visibleCoordinateBounds
+            let south = bounds.sw.latitude, west = bounds.sw.longitude
+            let north = bounds.ne.latitude, east = bounds.ne.longitude
+            let key = [south, west, north, east].map { Int(($0 * 100).rounded()) }.map(String.init).joined(separator: ":")
+            guard key != lastWazeCameraViewportKey else { return }
+            lastWazeCameraViewportKey = key
+            let center = LatLng((south + north) / 2, (west + east) / 2)
+            wazeCameraFetch = Task { [weak self, weak map] in
+                let found = await WazeCameras.shared.inViewport(
+                    south: south, west: west, north: north, east: east, near: center
+                )
+                guard let self else { return }
+                self.wazeCameraFetch = nil
+                guard self.lastWazeCameraViewportKey == key, let map else { return }
+                if let found {
+                    for camera in found { self.cameras[camera.id] = camera }
+                    self.lastCameraKey = ""
+                    self.renderCameras(map)
+                }
+            }
+        }
+
         /** Ask Overpass for the cameras in view, a few 0.1° cells at a time, each cell once. */
         func loadCameras(_ map: MKMapView) {
             let s = model.settings
@@ -1748,6 +1777,7 @@ struct VelaMapView: UIViewRepresentable {
             // Outside navigation, reconcile the viewport after the user's gesture settles.
             render(map)
             loadCameras(map)
+            loadWazeCameras(map)
             loadWaze(map)
             loadRoadEvents(map)
             loadFuel(map)
