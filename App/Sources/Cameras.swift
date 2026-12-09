@@ -12,6 +12,44 @@ public struct RoadCamera: Hashable, Codable, Sendable, Identifiable {
     public var maxspeedKmh: Double?
     /** One of a pair or chain timing average speed (how Britain usually maps them). */
     public var average = false
+    /// Compass bearings (degrees clockwise from north) this fixed camera checks; nil means both directions.
+    public var directions: [Double]?
+
+    /// True when the vehicle's travel heading is within 100° of any mapped camera direction.
+    public func checks(heading: Double) -> Bool {
+        guard let directions, !directions.isEmpty else { return true }
+        return directions.contains { bearing in
+            let delta = abs((bearing - heading).truncatingRemainder(dividingBy: 360))
+            return min(delta, 360 - delta) <= 100
+        }
+    }
+
+    /// OSM direction tags: compass points, degrees, multiple bearings, or a range.
+    static func mappedBearings(_ raw: String?) -> [Double]? {
+        guard let raw else { return nil }
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if value.isEmpty || ["both", "forward", "backward", "northbound", "southbound", "eastbound", "westbound"].contains(value) {
+            switch value {
+            case "northbound": return [0]
+            case "eastbound": return [90]
+            case "southbound": return [180]
+            case "westbound": return [270]
+            default: return nil
+            }
+        }
+        let compass: [String: Double] = ["n":0,"ne":45,"e":90,"se":135,"s":180,"sw":225,"w":270,"nw":315]
+        let parts = value.split(whereSeparator: { $0 == ";" || $0 == "," || $0 == "|" })
+        let values = parts.compactMap { part -> Double? in
+            let token = part.trimmingCharacters(in: .whitespaces)
+            if let bearing = compass[token] { return bearing }
+            if token.contains("-") {
+                let ends = token.split(separator: "-").compactMap { Double($0) }
+                if ends.count == 2 { return (ends[0] + ends[1]) / 2 }
+            }
+            return Double(token).map { ($0.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360) }
+        }
+        return values.isEmpty ? nil : values
+    }
 }
 
 
@@ -495,7 +533,8 @@ public enum Overpass {
             cameras[id] = RoadCamera(id: id, kind: kind, location: point,
                                      operatorName: kind == .speed ? nil : (tags["operator"] ?? tags["manufacturer"]),
                                      maxspeedKmh: (kind == .speed || kind == .average || kind == .combined) ? britishLimit(maxspeedKmh(tags["maxspeed"]), at: point) : nil,
-                                     average: kind == .average || (kind == .speed && tags["enforcement"] == "average_speed"))
+                                     average: kind == .average || (kind == .speed && tags["enforcement"] == "average_speed"),
+                                     directions: kind == .plate ? nil : RoadCamera.mappedBearings(tags["direction"]))
         }
 
         // OSM maps red-light enforcement as an enforcement=traffic_signals relation.
@@ -602,7 +641,13 @@ public enum CameraAlerts {
         var out: [(RoadCamera, Double)] = []
         for c in cams {
             let p = Geo.project(c.location, on: line, cumulative: cum)
-            if p.offset <= maxOffset { out.append((c, p.along)) }
+            guard p.offset <= maxOffset else { continue }
+            // Compare the camera's mapped enforcement direction with the route's local heading.
+            // A camera facing the opposite carriageway must not trigger a warning for this lane.
+            let before = Geo.point(along: line, meters: max(0, p.along - 8), cumulative: cum)
+            let after = Geo.point(along: line, meters: min(cum.last ?? p.along, p.along + 8), cumulative: cum)
+            let heading = Geo.bearing(before, after)
+            if c.checks(heading: heading) { out.append((c, p.along)) }
         }
         return out.sorted { $0.1 < $1.1 }
     }
