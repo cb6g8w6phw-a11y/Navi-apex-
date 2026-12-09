@@ -95,6 +95,11 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
             .max(by: { $0.timestamp < $1.timestamp }) else { return }
         Task { @MainActor in
             guard self.last == nil || loc.timestamp >= self.last!.timestamp else { return }
+            // During navigation, stale batched fixes make the puck and turn distance trail
+            // behind the real car. Ignore fixes older than five seconds; tunnel dead-reckoning
+            // continues independently until a fresh GPS measurement arrives.
+            let age = Date().timeIntervalSince(loc.timestamp)
+            guard !self.navigating || (age >= -2 && age <= 5) else { return }
             self.last = loc
             self.onUpdate?(loc)
         }
