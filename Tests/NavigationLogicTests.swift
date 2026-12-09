@@ -138,7 +138,7 @@ final class NavigationLogicTests: XCTestCase {
         XCTAssertEqual(cameras?[1].location.lng ?? 0, -1.380304, accuracy: 0.000001)
         XCTAssertEqual(cameras?[1].location.lat ?? 0, 50.949472, accuracy: 0.000001)
         XCTAssertEqual(cameras?[1].maxspeedKmh, nil)
-        XCTAssertTrue(cameras?.allSatisfy { WazeCameras.isWaze($0) } ?? false)
+        XCTAssertTrue(cameras?.allSatisfy { $0.id < 0 } ?? false)
     }
 
     func testCameraAlertLeadDistanceScalesWithSpeedAndIsBounded() {
