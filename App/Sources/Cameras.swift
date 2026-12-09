@@ -68,8 +68,8 @@ public enum CameraTypeCatalog {
     public static let all: [Definition] = [
         .init(kind: .speed, title: "Fotoradar stacjonarny", settingKey: "speedCameras", iconResource: "waze-police", hasVisualAlert: true, hasAudioAlert: true),
         .init(kind: .average, title: "Odcinkowy pomiar prędkości", settingKey: "averageSpeedCameras", iconResource: "waze-police", hasVisualAlert: true, hasAudioAlert: true),
-        .init(kind: .redLight, title: "Fotoradar na czerwonym świetle", settingKey: "redLightCameras", iconResource: "waze-police", hasVisualAlert: true, hasAudioAlert: true),
-        .init(kind: .combined, title: "Fotoradar prędkości i czerwonego światła", settingKey: "speedCameras+redLightCameras", iconResource: "waze-police", hasVisualAlert: true, hasAudioAlert: true),
+        .init(kind: .redLight, title: "Fotoradar na czerwonym świetle", settingKey: "redLightCameras", iconResource: "cam-redlight", hasVisualAlert: true, hasAudioAlert: true),
+        .init(kind: .combined, title: "Fotoradar prędkości i czerwonego światła", settingKey: "speedCameras+redLightCameras", iconResource: "camera-speed-red-light", hasVisualAlert: true, hasAudioAlert: true),
         .init(kind: .dummy, title: "Kamera pozorna", settingKey: "dummyCameras", iconResource: "waze-police", hasVisualAlert: true, hasAudioAlert: false),
         .init(kind: .mobilePhone, title: "Kamera wykrywająca telefon", settingKey: "mobilePhoneCameras", iconResource: "waze-police", hasVisualAlert: true, hasAudioAlert: true),
         .init(kind: .busLane, title: "Kamera pasa autobusowego", settingKey: "busLaneCameras", iconResource: "waze-police", hasVisualAlert: true, hasAudioAlert: true),
