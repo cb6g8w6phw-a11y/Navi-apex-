@@ -96,8 +96,8 @@ struct MapScreen: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(location.location == nil ? "Łączenie z GPS" : "GPS aktywny")
                     .font(.system(size: 13, weight: .semibold))
-                Text(location.location.map {
-                    "Dokładność ±\\(Int($0.horizontalAccuracy)) m"
+                Text(location.location.map { currentLocation in
+                    "Dokładność ±\(Int(currentLocation.horizontalAccuracy)) m"
                 } ?? locationStatusText)
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.white.opacity(0.65))
