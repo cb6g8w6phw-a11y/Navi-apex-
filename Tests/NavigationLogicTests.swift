@@ -127,7 +127,9 @@ final class NavigationLogicTests: XCTestCase {
     func testWazeTilesImportRedLightCamerasFromWazeData() {
         let speed = wazeCameraRecord(lng: -1_380_306, lat: 50_949_469, kind: 2, limit: 112, number: 10)
         let redLight = wazeCameraRecord(lng: -1_380_304, lat: 50_949_472, kind: 3, limit: 0, number: 11)
-        let tables = wazeCameraTables(tile: 321_512_094, records: speed + redLight)
+        var records = speed
+        records.append(redLight)
+        let tables = wazeCameraTables(tile: 321_512_094, records: records)
 
         let cameras = WazeCameras.parseTables(tables)
         XCTAssertEqual(cameras?.count, 2)
