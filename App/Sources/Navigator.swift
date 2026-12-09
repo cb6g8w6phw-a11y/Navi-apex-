@@ -715,6 +715,11 @@ final class Navigator: ObservableObject {
             }
         }
         Task {
+            // Ask Kite's Waze camera tiles in parallel with OSM. OSM remains the base source;
+            // Waze only adds cameras that are missing there, with nearby duplicates removed.
+            let here = self.lastFix.map { LatLng($0.coordinate.latitude, $0.coordinate.longitude) } ?? line[0]
+            async let wazeCameraAnswer = WazeCameras.shared.alongRoute(line, near: here)
+
             // With the limits from the road matcher, Overpass is only asked for cameras and lights.
             let limits = !(await matcher.value)
             // The public Overpass servers are sometimes busy: try again a couple of times.
@@ -723,12 +728,20 @@ final class Navigator: ObservableObject {
                 try? await Task.sleep(nanoseconds: 20_000_000_000)
                 result = await Overpass.alongRoute(line, speed: speed, plate: plate, limits: limits)
             }
-            guard let found = result, self.route.id == id else { return }
-            self.fullRoadData = true
-            self.routeCameras = self.onOurSide(CameraAlerts.project(found.cameras, on: line))
-            if !self.matchedLimits { self.route.speedLimits = Overpass.speedLimits(found.ways, on: line) }
-            self.zones = CameraAlerts.merge(found.zones, CameraAlerts.averageZones(self.routeCameras))
-            if !found.signals.isEmpty { self.routeSignals = found.signals }
+            let wazeCameras = await wazeCameraAnswer ?? []
+            guard self.route.id == id else { return }
+            let osmCameras = result?.cameras ?? []
+            let mergedCameras = WazeCameras.merge(base: osmCameras, waze: wazeCameras)
+            if result != nil { self.fullRoadData = true }
+            if !wazeCameras.isEmpty {
+                RoadCache.shared.add(ways: [], cameras: wazeCameras, signals: [])
+            }
+            self.routeCameras = self.onOurSide(CameraAlerts.project(mergedCameras, on: line))
+            if let found = result {
+                if !self.matchedLimits { self.route.speedLimits = Overpass.speedLimits(found.ways, on: line) }
+                self.zones = CameraAlerts.merge(found.zones, CameraAlerts.averageZones(self.routeCameras))
+                if !found.signals.isEmpty { self.routeSignals = found.signals }
+            }
         }
     }
 
