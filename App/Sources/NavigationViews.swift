@@ -152,15 +152,7 @@ struct NavigationOverlay: View {
                 }
                 .padding(.bottom, 34)
                 Spacer(minLength: 8)
-                if nav.following, !nav.arrived, !chipShowing, let road = nav.currentRoad {
-                    Text(road)
-                        .font(.system(size: 16, weight: .bold))
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                        .padding(.horizontal, 14).frame(height: 36)
-                        .foregroundColor(.white)
-                        .background(Capsule().fill(Color(hex: 0x0F172A).opacity(0.92)))
-                        .overlay(Capsule().strokeBorder(Vela.accent.opacity(0.8), lineWidth: 1.5))
-                }
+                // The road name is rendered directly along the road geometry by RoadAhead.
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 8) {
                     MapFab(icon: "location.north.fill", tint: Vela.accent, size: 48) {
