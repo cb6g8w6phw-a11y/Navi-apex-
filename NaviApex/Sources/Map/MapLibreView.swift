@@ -89,7 +89,7 @@ struct MapLibreView: UIViewRepresentable {
 
         func mapView(_ mapView: MLNMapView, viewFor annotation: MLNAnnotation) -> MLNAnnotationView? {
             guard let report = annotation as? RoadReportAnnotation else { return nil }
-            let view = RoadReportAnnotationView(annotation: report, reuseIdentifier: "road-report-\\(report.report.type.rawValue)")
+            let view = RoadReportAnnotationView(annotation: report, reuseIdentifier: "road-report-\(report.report.type.rawValue)")
             view.configure(for: report.report)
             return view
         }

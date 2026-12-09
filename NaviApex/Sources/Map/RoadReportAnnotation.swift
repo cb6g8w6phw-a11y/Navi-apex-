@@ -53,7 +53,7 @@ final class RoadReportAnnotationView: MLNAnnotationView {
     }
 }
 
-private extension RoadReportType {
+extension RoadReportType {
     var displayName: String {
         switch self {
         case .speedCamera: "Fotoradar"
@@ -91,6 +91,16 @@ private extension RoadReportType {
             UIColor(red: 0.98, green: 0.72, blue: 0.12, alpha: 1)
         case .roadworks:
             UIColor(red: 0.88, green: 0.48, blue: 0.12, alpha: 1)
+        }
+    }
+}
+
+extension RoadReportSource {
+    var displayName: String {
+        switch self {
+        case .community: "społeczność"
+        case .official: "źródło oficjalne"
+        case .imported: "import"
         }
     }
 }

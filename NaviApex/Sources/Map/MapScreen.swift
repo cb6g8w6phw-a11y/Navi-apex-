@@ -3,18 +3,26 @@ import SwiftUI
 struct MapScreen: View {
     @StateObject private var location = LocationService()
     @State private var followsUser = true
+    @State private var reports: [RoadReport] = []
+    @State private var selectedReport: RoadReport?
 
     var body: some View {
         ZStack {
             MapLibreView(
                 location: location.location,
-                followsUser: followsUser
+                followsUser: followsUser,
+                reports: reports,
+                onSelectReport: { selectedReport = $0 }
             )
             .ignoresSafeArea()
 
             VStack(spacing: 0) {
                 header
                 Spacer()
+                if let selectedReport {
+                    reportDetails(selectedReport)
+                        .padding(.bottom, 12)
+                }
                 bottomControls
             }
             .padding(.horizontal, 18)
@@ -22,12 +30,8 @@ struct MapScreen: View {
             .padding(.bottom, 22)
         }
         .background(Color.black)
-        .onAppear {
-            location.start()
-        }
-        .onDisappear {
-            location.stop()
-        }
+        .onAppear { location.start() }
+        .onDisappear { location.stop() }
     }
 
     private var header: some View {
@@ -52,6 +56,39 @@ struct MapScreen: View {
         .padding(.vertical, 12)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(.white.opacity(0.13), lineWidth: 1))
+    }
+
+    private func reportDetails(_ report: RoadReport) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: report.type.symbolName)
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 42, height: 42)
+                .background(report.type.markerColor, in: Circle())
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(report.type.displayName)
+                    .font(.system(size: 14, weight: .bold))
+                Text(report.details ?? "Zgłoszenie • \(report.source.displayName) • \(report.updatedAt.formatted(date: .omitted, time: .shortened))")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.68))
+                    .lineLimit(2)
+            }
+            Spacer()
+            Button {
+                selectedReport = nil
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .frame(width: 30, height: 30)
+                    .background(.white.opacity(0.12), in: Circle())
+            }
+            .accessibilityLabel("Zamknij szczegóły zgłoszenia")
+        }
+        .padding(13)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(.white.opacity(0.13), lineWidth: 1))
     }
 
     private var bottomControls: some View {
