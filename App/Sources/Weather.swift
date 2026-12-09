@@ -280,23 +280,22 @@ struct WeatherMiniBadge: View {
     var body: some View {
         if let reading = weather.reading {
             let wind = weather.detail?.wind
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 WeatherBadgeIcon(reading: reading, wind: wind)
+                    .frame(width: 22, height: 22)
                 Text("\(Int(reading.temperature.rounded()))°")
-                    .font(.system(size: 12, weight: .bold))
+                    .font(.system(size: 11, weight: .bold))
                     .monospacedDigit()
                     .foregroundColor(Color(hex: 0xF3F6FA))
                 Text(WeatherNow.condition(reading, wind: wind))
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: 9, weight: .semibold))
                     .foregroundColor(Color(hex: 0xD5DFE9))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.68)
-                    .allowsTightening(true)
-                    .layoutPriority(-1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
+            .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, 9)
-            .frame(maxWidth: 184, alignment: .trailing)
-            .frame(height: 38)
+            .frame(height: 34)
             .background(Capsule().fill(Color(hex: 0x111B27).opacity(0.96)))
             .overlay(Capsule().stroke(Color.white.opacity(0.10), lineWidth: 1))
             .shadow(color: .black.opacity(0.18), radius: 7, y: 2)

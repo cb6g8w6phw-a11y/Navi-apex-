@@ -343,6 +343,8 @@ struct TripHeader: View {
                     .padding(.horizontal, 16)
                 if !d.transit, let route = d.route {
                     if route.mode == .drive {
+                        RoutePreferenceChips(model: model)
+                            .padding(.horizontal, 13)
                         RouteWazeSummary(route: route, model: model)
                             .padding(.horizontal, 13)
                     }
@@ -380,6 +382,43 @@ struct TripHeader: View {
             }
             .padding(.bottom, 7)
         }
+    }
+}
+
+
+/** Two quick route filters, kept beside route comparison rather than hidden in Settings. */
+private struct RoutePreferenceChips: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject private var settings = AppSettings.shared
+
+    var body: some View {
+        HStack(spacing: 8) {
+            option("road.lanes", "Unikaj autostrad", isOn: settings.avoidHighways) {
+                settings.avoidHighways.toggle()
+                model.reloadRoutes()
+            }
+            option("sterlingsign.circle", "Unikaj płatnych", isOn: settings.avoidTolls) {
+                settings.avoidTolls.toggle()
+                model.reloadRoutes()
+            }
+        }
+    }
+
+    private func option(_ icon: String, _ title: String, isOn: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: icon).font(.system(size: 11, weight: .bold))
+                Text(title).font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .foregroundColor(isOn ? Color(hex: 0x071A1B) : Color(hex: 0xD5DFE9))
+            .padding(.horizontal, 10)
+            .frame(height: 30)
+            .background(Capsule().fill(isOn ? Color(hex: 0x75D9C7) : Color(hex: 0x1B2938)))
+            .overlay(Capsule().stroke(isOn ? Color(hex: 0x75D9C7) : Color.white.opacity(0.09), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityValue(isOn ? "Włączone" : "Wyłączone")
     }
 }
 
