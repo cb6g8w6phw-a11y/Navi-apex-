@@ -61,10 +61,10 @@ final class KiteAnnotationView: MKAnnotationView {
         isEnabled = a.tappable
         label.isHidden = true
         alpha = CGFloat(a.opacity)
-        // At city scale, nearby fixed cameras collapse into a count badge.
-        // Zooming in automatically restores every individual camera marker.
-        clusteringIdentifier = a.clusterableCamera && zoomLevel < 13 ? "fixed-road-cameras" : nil
-        collisionMode = a.clusterableCamera ? .circle : .none
+        // Camera markers must remain individually visible at every zoom level.
+        // Do not let MapKit replace nearby cameras with a count cluster.
+        clusteringIdentifier = nil
+        collisionMode = .none
 
         if a.layer == .bubble {
             image = Self.pill(a.label, selected: a.routeSelected)
@@ -128,8 +128,9 @@ final class KiteAnnotationView: MKAnnotationView {
     /** Keep road markers legible at every map zoom without rebuilding their images. */
     func applyZoomScale(_ zoomLevel: Double) {
         guard let a = annotation as? KiteAnnotation else { return }
-        clusteringIdentifier = a.clusterableCamera && zoomLevel < 13 ? "fixed-road-cameras" : nil
-        collisionMode = a.clusterableCamera ? .circle : .none
+        // Keep individual camera markers visible while zoom changes.
+        clusteringIdentifier = nil
+        collisionMode = .none
         let base = CGFloat(min(1.08, max(0.72, 0.76 + (zoomLevel - 10) * 0.035)))
         let scale: CGFloat
         switch a.layer {
