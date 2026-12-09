@@ -6,6 +6,7 @@ enum RoadReportType: String, Codable, CaseIterable, Identifiable {
     case averageSpeedCamera
     case mobileSpeedCamera
     case police
+    case policeAircraft
     case accident
     case hazard
     case roadworks
