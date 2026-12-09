@@ -1,0 +1,3 @@
+[submodule "KiteUpstream"]
+	path = KiteUpstream
+	url = https://github.com/MatteoFX1/kite-maps.git
