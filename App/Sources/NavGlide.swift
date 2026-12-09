@@ -42,7 +42,6 @@ final class NavGlide: NSObject {
     private var fixCourse: Double = -1
     private var onRoute = false
     private var lineRouteID: UUID?
-    private var lineGeometryHash: Int?
     private var line: [LatLng] = []
     private var cum: [Double] = []
     private var targetAcross: Double = 600
@@ -63,16 +62,10 @@ final class NavGlide: NSObject {
         nav = n
         let p = n.progress
         let poly = n.route.polyline
-        var geometryHasher = Hasher()
-        geometryHasher.combine(poly.count)
-        for point in poly {
-            geometryHasher.combine(point.lat.bitPattern)
-            geometryHasher.combine(point.lng.bitPattern)
-        }
-        let geometryHash = geometryHasher.finalize()
-        if lineRouteID != n.route.id || lineGeometryHash != geometryHash {
+        // Route geometry is immutable for a route UUID. Rebuild cumulative distances
+        // only when the route changes, never hash every point on every GPS callback.
+        if lineRouteID != n.route.id {
             lineRouteID = n.route.id
-            lineGeometryHash = geometryHash
             line = poly
             cum = Geo.cumulative(poly)
             shownAlong = nil
@@ -84,7 +77,7 @@ final class NavGlide: NSObject {
         fixAt = CACurrentMediaTime()
         fixAlong = p?.alongMeters ?? 0
         fixCoord = loc.coordinate
-        fixSpeed = loc.speed > 0.5 ? loc.speed : 0
+        fixSpeed = n.speedMps.isFinite && n.speedMps > 0.5 ? n.speedMps : 0
         fixCourse = loc.course >= 0 && loc.speed > 2 ? loc.course : -1
         fixBearing = fixCourse >= 0 ? fixCourse : (p?.routeBearing ?? shownBearing)
         targetAcross = across
@@ -105,7 +98,6 @@ final class NavGlide: NSObject {
         shownAlong = nil
         shownCoord = nil
         lineRouteID = nil
-        lineGeometryHash = nil
         line = []
         cum = []
         lastFrame = 0
