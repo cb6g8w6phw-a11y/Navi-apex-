@@ -107,6 +107,59 @@ public actor WazeLive {
         return list
     }
 
+    /**
+     * Waze's own fixed-camera map tiles. Kite requests these through the same authenticated
+     * session used for live road reports; no second account or credential is created.
+     * The camera parser and tile cache live in WazeCameras.swift.
+     */
+    public func mapTiles(ids: [Int], near: LatLng) async -> [Int: Data]? {
+        guard !ids.isEmpty else { return [:] }
+        // Ensure that the Waze session exists and belongs to the region being queried.
+        let box = Self.box(around: near, meters: 1_500)
+        guard await alerts(boxes: [box], near: near) != nil,
+              let active = session else { return nil }
+
+        let host: String
+        switch Self.region(near) {
+        case "na": host = "ctilesgcs-am.waze.com"
+        case "il": host = "ctilesgcs-il.waze.com"
+        default: host = "ctilesgcs-row.waze.com"
+        }
+        let front = "https://\\(host)/TileServer/multi-get?reqtype=tileBatch&protocol=2&sessionid=\\(active.id)&cookie=\\(active.secret)&num=1&variation=PARTIAL_SIMPLIFICATION&t0="
+        let client = http
+        var output: [Int: Data] = [:]
+        for chunkStart in stride(from: 0, to: ids.count, by: 6) {
+            let chunk = Array(ids[chunkStart..<min(ids.count, chunkStart + 6)])
+            let fetched = await withTaskGroup(of: (Int, Data?).self) { group in
+                for tileID in chunk {
+                    group.addTask {
+                        guard let url = URL(string: front + String(tileID) + "&v0=0&p0=42") else { return (tileID, nil) }
+                        var request = URLRequest(url: url)
+                        request.setValue(Self.appVersion, forHTTPHeaderField: "User-Agent")
+                        request.setValue("Thu, 01 Jan 1970 00:00:00 GMT", forHTTPHeaderField: "if-modified-since")
+                        guard let (data, response) = try? await client.data(for: request),
+                              (response as? HTTPURLResponse)?.statusCode == 200 else { return (tileID, nil) }
+                        return (tileID, data)
+                    }
+                }
+                var values: [(Int, Data?)] = []
+                for await value in group { values.append(value) }
+                return values
+            }
+            let received = fetched.compactMap { id, data -> (Int, Data)? in
+                guard let data else { return nil }
+                return (id, data)
+            }
+            for (id, data) in received {
+                output[id] = data
+                Self.bytes += data.count
+            }
+            // If an entire batch is refused, stop instead of hammering the tile server.
+            if received.isEmpty { break }
+        }
+        return output.isEmpty ? nil : output
+    }
+
     /** Reports along a route: the line cut into pieces of about 10 km, one box each, plus a small box around [here]. */
     public func alongRoute(_ line: [LatLng], here: LatLng) async -> [WazeAlert]? {
         guard line.count >= 2 else { return [] }
