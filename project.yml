@@ -16,6 +16,7 @@ targets:
     platform: iOS
     sources:
       - path: NaviApex/Sources
+      - path: App/Assets.xcassets
     dependencies:
       - package: MapLibre
         product: MapLibre
@@ -39,6 +40,7 @@ targets:
         PRODUCT_NAME: NaviApex
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
