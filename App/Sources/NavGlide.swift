@@ -32,6 +32,13 @@ final class NavGlide: NSObject {
     private weak var nav: Navigator?
     private var link: CADisplayLink?
     private var lastFrame: CFTimeInterval = 0
+    // MapKit is substantially more expensive than Kite's MapLibre camera. Keep the
+    // puck at display rate, but cap camera transactions and ignore sub-pixel GPS jitter.
+    private var lastCameraAt: CFTimeInterval = 0
+    private var lastCameraCenter: CLLocationCoordinate2D?
+    private var lastCameraBearing: Double = 0
+    private var lastCameraDistance: Double = 0
+    private var lastCameraPitch: CGFloat = 0
 
     // The latest fix, as a target.
     private var fixAt: CFTimeInterval = 0
@@ -88,7 +95,11 @@ final class NavGlide: NSObject {
             shownAcross = across
         }
         start()
-        if jump { step(dt: 0) }
+        if jump {
+            lastCameraAt = 0
+            lastCameraCenter = nil
+            step(dt: 0)
+        }
     }
 
     func stop() {
@@ -101,6 +112,11 @@ final class NavGlide: NSObject {
         line = []
         cum = []
         lastFrame = 0
+        lastCameraAt = 0
+        lastCameraCenter = nil
+        lastCameraBearing = 0
+        lastCameraDistance = 0
+        lastCameraPitch = 0
         if let p = puck { map?.removeAnnotation(p) }
         puck = nil
     }
@@ -184,8 +200,27 @@ final class NavGlide: NSObject {
             let look = moved(coordNow, by: ahead, bearing: shownBearing)
             // Walking and cycling stay flat. A tilted camera shears a second map over the real one.
             let pitch: CGFloat = n.route.mode == .drive ? 50 : 0
-            let cam = MKMapCamera(lookingAtCenter: look, fromDistance: dist, pitch: pitch, heading: shownBearing)
-            map.setCamera(cam, animated: false)
+            let now = CACurrentMediaTime()
+            let previousCenter = lastCameraCenter
+            let centerDelta = previousCenter.map { distance($0, look) } ?? .infinity
+            var headingDelta = abs((shownBearing - lastCameraBearing).truncatingRemainder(dividingBy: 360))
+            headingDelta = min(headingDelta, 360 - headingDelta)
+            let cameraChanged = previousCenter == nil || centerDelta >= 0.25
+                || headingDelta >= 0.6
+                || abs(dist - lastCameraDistance) >= 2
+                || abs(pitch - lastCameraPitch) >= 0.5
+            // Updating MKMapView's camera every display frame forces MapKit to redo expensive
+            // camera/overlay work even when the car is stopped. Keep the vehicle interpolation
+            // at 60 Hz, but send camera changes at no more than 30 Hz and only for real movement.
+            if cameraChanged && (lastCameraAt == 0 || now - lastCameraAt >= 1.0 / 30.0) {
+                let cam = MKMapCamera(lookingAtCenter: look, fromDistance: dist, pitch: pitch, heading: shownBearing)
+                map.setCamera(cam, animated: false)
+                lastCameraAt = now
+                lastCameraCenter = look
+                lastCameraBearing = shownBearing
+                lastCameraDistance = dist
+                lastCameraPitch = pitch
+            }
         }
     }
 
