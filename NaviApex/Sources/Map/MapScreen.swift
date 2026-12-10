@@ -111,9 +111,9 @@ struct MapScreen: View {
             .padding(.top, 10)
             .padding(.bottom, 22)
 
-            if let routeDestination {
+            if let destinationForRoute = self.routeDestination {
                 RoutePreviewSheet(
-                    destination: routeDestination,
+                    destination: destinationForRoute,
                     origin: location.location,
                     onSelectRoute: { selectedRoute = $0 },
                     onClose: { routeDestination = nil }
