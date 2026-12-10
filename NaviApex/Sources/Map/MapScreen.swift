@@ -313,16 +313,27 @@ struct MapScreen: View {
         return merged
     }
 
+    private func reportCardSubtitle(_ report: RoadReport) -> String {
+        let time = report.updatedAt.formatted(date: .omitted, time: .shortened)
+        let source = report.source == .imported
+            ? "Waze • \\(report.confirmationCount) potwierdzeń"
+            : report.source.displayName
+        return [report.mapDisplayDetails, source, time]
+            .compactMap { $0 }
+            .filter { !$0.isEmpty }
+            .joined(separator: " • ")
+    }
+
     private func reportDetails(_ report: RoadReport) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: report.type.symbolName)
+            Image(systemName: report.mapSymbolName)
                 .font(.system(size: 17, weight: .bold))
                 .foregroundStyle(.white)
                 .frame(width: 42, height: 42)
                 .background(Color(uiColor: report.type.markerColor), in: Circle())
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(report.type.displayName)
+                Text(report.mapDisplayTitle)
                     .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(.white)
                 Text(report.details ?? "Zgłoszenie • \(report.source.displayName) • \(report.updatedAt.formatted(date: .omitted, time: .shortened))")

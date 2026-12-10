@@ -9,8 +9,8 @@ final class RoadReportAnnotation: NSObject, MLNAnnotation {
         CLLocationCoordinate2D(latitude: report.latitude, longitude: report.longitude)
     }
 
-    var title: String? { report.type.displayName }
-    var subtitle: String? { report.details }
+    var title: String? { report.mapDisplayTitle }
+    var subtitle: String? { report.mapDisplayDetails }
 
     init(report: RoadReport) {
         self.report = report
@@ -48,8 +48,8 @@ final class RoadReportAnnotationView: MLNAnnotationView {
 
     func configure(for report: RoadReport) {
         backgroundColor = report.type.markerColor
-        symbolView.image = UIImage(systemName: report.type.symbolName)
-        accessibilityLabel = report.type.displayName
+        symbolView.image = UIImage(systemName: report.mapSymbolName)
+        accessibilityLabel = report.mapDisplayTitle
     }
 }
 
@@ -102,5 +102,54 @@ extension RoadReportSource {
         case .official: "źródło oficjalne"
         case .imported: "import"
         }
+    }
+}
+
+
+extension RoadReport {
+    var mapDisplayTitle: String {
+        guard source == .imported,
+              let first = details?.components(separatedBy: " • ").first,
+              !first.isEmpty else {
+            return type.displayName
+        }
+        return first
+    }
+
+    var mapDisplayDetails: String? {
+        guard source == .imported else { return details }
+        let parts = details?.components(separatedBy: " • ") ?? []
+        let remainder = parts.dropFirst().filter { !$0.isEmpty }
+        return remainder.isEmpty ? "Zgłoszenie z Waze" : remainder.joined(separator: " • ")
+    }
+
+    var mapSymbolName: String {
+        guard source == .imported else { return type.symbolName }
+        let title = mapDisplayTitle.lowercased()
+        if title.contains("korek") || title.contains("zator") || title.contains("spowolnienie") {
+            return "car.2.fill"
+        }
+        if title.contains("mgła") || title.contains("pogoda") || title.contains("śliska") || title.contains("zalana") {
+            return "cloud.fill"
+        }
+        if title.contains("zamknięta") {
+            return "xmark.octagon.fill"
+        }
+        if title.contains("dziura") || title.contains("przeszkoda") || title.contains("zagrożenie") {
+            return "exclamationmark.triangle.fill"
+        }
+        if title.contains("roboty") {
+            return "cone.fill"
+        }
+        if title.contains("policja") || title.contains("patrol") || title.contains("kontrola") {
+            return "shield.lefthalf.filled"
+        }
+        if title.contains("wypadek") || title.contains("kolizja") || title.contains("auto na") {
+            return "car.fill"
+        }
+        if title.contains("fotoradar") || title.contains("pomiar prędkości") {
+            return "camera.fill"
+        }
+        return type.symbolName
     }
 }
