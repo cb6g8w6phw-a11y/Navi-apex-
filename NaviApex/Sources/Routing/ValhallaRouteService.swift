@@ -109,7 +109,7 @@ enum ValhallaRouteService {
                 )
             }
             return RouteOption(
-                id: "\(mode.rawValue)-\(index)",
+                id: "\(mode.rawValue)-\(index)-\(UUID().uuidString)",
                 distanceKilometers: (summary["length"] as? NSNumber)?.doubleValue ?? 0,
                 durationSeconds: (summary["time"] as? NSNumber)?.doubleValue ?? 0,
                 coordinates: coordinates,
