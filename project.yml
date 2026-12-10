@@ -3,12 +3,15 @@ name: NaviApex
 options:
   bundleIdPrefix: app.vela
   deploymentTarget:
-    iOS: "16.0"
+    iOS: "16.4"
 
 packages:
   MapLibre:
     url: https://github.com/maplibre/maplibre-gl-native-distribution
     from: 7.1.0
+  ValhallaMobile:
+    url: https://github.com/Rallista/valhalla-mobile
+    from: 0.6.6
 
 targets:
   NaviApex:
@@ -20,6 +23,8 @@ targets:
     dependencies:
       - package: MapLibre
         product: MapLibre
+      - package: ValhallaMobile
+        product: Valhalla
     info:
       path: NaviApex/Info.plist
       properties:
