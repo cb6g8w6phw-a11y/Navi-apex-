@@ -54,7 +54,6 @@ struct MapScreen: View {
                     locationButton
                 }
                 .padding(.bottom, 12)
-                bottomStatus
                 destinationSearch
             }
             .padding(.horizontal, 18)
@@ -195,74 +194,6 @@ struct MapScreen: View {
                 .fill(.ultraThinMaterial)
                 .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(.white.opacity(0.23), lineWidth: 1))
                 .shadow(color: .black.opacity(0.24), radius: 20, y: 8)
-        }
-    }
-
-    private var bottomStatus: some View {
-        HStack(spacing: 12) {
-            ZStack {
-                Circle()
-                    .fill(location.location == nil ? Color.orange.opacity(0.16) : ApexGlassPalette.accent.opacity(0.16))
-                    .frame(width: 42, height: 42)
-                Circle()
-                    .stroke(.white.opacity(0.12), lineWidth: 1)
-                    .frame(width: 42, height: 42)
-                Image(systemName: location.location == nil ? "location.slash.fill" : "location.fill")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(location.location == nil ? .orange : ApexGlassPalette.accentSoft)
-            }
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text(location.location == nil ? "Sygnał GPS" : "Pozycja ustalona")
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-                Text(location.location.map { currentLocation in
-                    "Dokładność ±\(Int(currentLocation.horizontalAccuracy)) m"
-                } ?? locationStatusText)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(ApexGlassPalette.textSecondary)
-                    .lineLimit(1)
-            }
-
-            Spacer(minLength: 5)
-
-            VStack(alignment: .trailing, spacing: 5) {
-                HStack(spacing: 5) {
-                    Circle()
-                        .fill(location.location == nil ? Color.orange : Color.green)
-                        .frame(width: 6, height: 6)
-                    Text(location.location == nil ? "SZUKAM" : "GPS LIVE")
-                        .font(.system(size: 9, weight: .heavy, design: .rounded))
-                        .tracking(0.9)
-                        .foregroundStyle(location.location == nil ? .orange : .green)
-                }
-                Text("NAVI APEX")
-                    .font(.system(size: 8, weight: .bold, design: .rounded))
-                    .tracking(1.2)
-                    .foregroundStyle(.white.opacity(0.38))
-            }
-        }
-        .padding(.horizontal, 15)
-        .padding(.vertical, 12)
-        .background {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(.ultraThinMaterial)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [.white.opacity(0.15), .white.opacity(0.035), .clear],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                }
-                .overlay {
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .stroke(.white.opacity(0.27), lineWidth: 1
-                        )
-                }
-                .shadow(color: .black.opacity(0.30), radius: 24, x: 0, y: 10)
         }
     }
 
