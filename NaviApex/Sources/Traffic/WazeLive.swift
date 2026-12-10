@@ -485,7 +485,9 @@ public actor WazeLive {
         return WazeAlert(id: id, kind: kind, subtype: sub, location: LatLng(lat, lng), street: street,
                          reportedAt: seconds > 0 ? Date(timeIntervalSince1970: Double(seconds)) : Date(),
                          thumbsUp: Int(report.first { $0.number == 9 }?.value ?? 0),
-                         heading: heading.flatMap { $0 >= 0 && $0 < 360 ? $0 : nil })
+                         reliability: Int(report.first { $0.number == 10 }?.value ?? 0),
+                         heading: heading.flatMap { $0 >= 0 && $0 < 360 ? $0 : nil },
+                         reportDescription: description)
     }
 
     /** Errors Waze sends inside a 200 answer. */
