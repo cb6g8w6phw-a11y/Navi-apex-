@@ -110,7 +110,21 @@ struct MapScreen: View {
             .padding(.horizontal, 18)
             .padding(.top, 10)
             .padding(.bottom, 22)
+
+            if let routeDestination {
+                RoutePreviewSheet(
+                    destination: routeDestination,
+                    origin: location.location,
+                    onSelectRoute: { selectedRoute = $0 },
+                    onClose: { routeDestination = nil }
+                )
+                .padding(.horizontal, 10)
+                .padding(.bottom, 8)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .zIndex(2)
+            }
         }
+        .animation(.spring(response: 0.42, dampingFraction: 0.88), value: routeDestination?.id)
         .background(Color.black)
         .onAppear { location.start() }
         .onChange(of: location.location?.coordinate.latitude) { _ in
@@ -129,11 +143,6 @@ struct MapScreen: View {
         }
         .onChange(of: searchOnlyOpenPlaces) { _ in
             if !searchQuery.isEmpty { scheduleDestinationSearch(for: searchQuery) }
-        }
-        .sheet(item: $routeDestination) { destination in
-            RoutePreviewSheet(destination: destination, origin: location.location) { route in
-                selectedRoute = route
-            }
         }
         .sheet(item: $activeFuelSheet, onDismiss: {
             if let currentLocation = location.location { loadMapFuelPrices(for: currentLocation) }
