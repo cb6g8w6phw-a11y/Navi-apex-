@@ -14,6 +14,7 @@ struct MapScreen: View {
     @State private var followsUser = true
     @State private var recenterToken = 0
     @State private var reports: [RoadReport] = []
+    @State private var wazeRefreshTask: Task<Void, Never>?
     @State private var selectedReport: RoadReport?
     @State private var activeFuelSheet: FuelSheet?
     @State private var fuelStations: [FuelStation] = []
@@ -130,11 +131,13 @@ struct MapScreen: View {
         .animation(.spring(response: 0.42, dampingFraction: 0.88), value: routeDestination?.id)
         .background(Color.black)
         .onAppear { location.start() }
+        .onChange(of: selectedRoute?.id) { _ in refreshWazeReportsForSelectedRoute() }
         .onChange(of: location.location?.coordinate.latitude) { _ in
             if let currentLocation = location.location { loadMapFuelPrices(for: currentLocation) }
         }
         .onDisappear {
             searchTask?.cancel()
+            wazeRefreshTask?.cancel()
             location.stop()
         }
         .onChange(of: isSearchFieldFocused) { focused in
@@ -240,6 +243,26 @@ struct MapScreen: View {
                         )
                 }
                 .shadow(color: .black.opacity(0.30), radius: 26, x: 0, y: 12)
+        }
+    }
+
+    private func refreshWazeReportsForSelectedRoute() {
+        wazeRefreshTask?.cancel()
+        guard let route = selectedRoute, let currentLocation = location.location else { return }
+        let line = route.coordinates.map { LatLng($0.latitude, $0.longitude) }
+        guard line.count > 1 else { return }
+        let here = LatLng(currentLocation.coordinate.latitude, currentLocation.coordinate.longitude)
+        wazeRefreshTask = Task {
+            while !Task.isCancelled {
+                if let alerts = await WazeLive.shared.alongRoute(line, here: here) {
+                    let imported = alerts.map(WazeRoadReportAdapter.makeReport)
+                    await MainActor.run {
+                        let local = reports.filter { $0.source != .imported }
+                        reports = local + imported
+                    }
+                }
+                try? await Task.sleep(nanoseconds: 120_000_000_000)
+            }
         }
     }
 

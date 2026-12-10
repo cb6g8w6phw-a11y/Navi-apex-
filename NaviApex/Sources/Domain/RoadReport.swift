@@ -30,6 +30,7 @@ struct RoadReport: Codable, Identifiable, Equatable {
     var source: RoadReportSource
     var details: String?
     var confirmationCount: Int
+    var externalID: String? = nil
 
     init(
         id: UUID = UUID(),
@@ -40,7 +41,8 @@ struct RoadReport: Codable, Identifiable, Equatable {
         updatedAt: Date = Date(),
         source: RoadReportSource,
         details: String? = nil,
-        confirmationCount: Int = 0
+        confirmationCount: Int = 0,
+        externalID: String? = nil
     ) {
         self.id = id
         self.type = type
@@ -51,6 +53,7 @@ struct RoadReport: Codable, Identifiable, Equatable {
         self.source = source
         self.details = details
         self.confirmationCount = max(0, confirmationCount)
+        self.externalID = externalID
     }
 
     func isFresh(maxAgeHours: Double, now: Date = Date()) -> Bool {
