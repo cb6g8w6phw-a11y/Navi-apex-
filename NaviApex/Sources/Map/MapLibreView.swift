@@ -94,6 +94,22 @@ struct MapLibreView: UIViewRepresentable {
         let line = MLNPolyline(coordinates: &coordinates, count: UInt(coordinates.count))
         coordinator.routePolyline = line
         mapView.addAnnotation(line)
+
+        let latitudes = coordinates.map(\.latitude)
+        let longitudes = coordinates.map(\.longitude)
+        guard let south = latitudes.min(),
+              let north = latitudes.max(),
+              let west = longitudes.min(),
+              let east = longitudes.max() else { return }
+        let bounds = MLNCoordinateBounds(
+            sw: CLLocationCoordinate2D(latitude: south, longitude: west),
+            ne: CLLocationCoordinate2D(latitude: north, longitude: east)
+        )
+        mapView.setVisibleCoordinateBounds(
+            bounds,
+            edgePadding: UIEdgeInsets(top: 115, left: 42, bottom: 340, right: 42),
+            animated: true
+        )
     }
 
     private func updateReportAnnotations(on mapView: MLNMapView, coordinator: Coordinator) {
