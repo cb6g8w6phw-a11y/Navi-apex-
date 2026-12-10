@@ -116,7 +116,6 @@ struct RoutePreviewSheet: View {
                             ForEach(routes) { route in
                                 Button {
                                     selectedRouteID = route.id
-                                    onSelectRoute(route)
                                 } label: {
                                     HStack(spacing: 11) {
                                         Image(systemName: route.id == routes.first?.id ? "bolt.fill" : "arrow.triangle.branch")
@@ -237,9 +236,6 @@ struct RoutePreviewSheet: View {
                     routes = result
                     selectedRouteID = result.first?.id
                     isLoading = false
-                    if let first = result.first {
-                        onSelectRoute(first)
-                    }
                 }
             } catch {
                 guard !Task.isCancelled else { return }
