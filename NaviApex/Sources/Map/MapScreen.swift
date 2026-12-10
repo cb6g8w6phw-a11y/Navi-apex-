@@ -381,7 +381,7 @@ struct MapScreen: View {
                             }
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Szukaj: \\(category.title)")
+                        .accessibilityLabel("Szukaj: \(category.title)")
                     }
                 }
                 .padding(.horizontal, 13)
@@ -410,7 +410,7 @@ struct MapScreen: View {
 
                     Menu {
                         Section("Maksymalna odległość") {
-                            ForEach([1, 3, 5, 10, 20, 50], id: \\.self) { radius in
+                            ForEach([1, 3, 5, 10, 20, 50], id: \.self) { radius in
                                 Button {
                                     searchRadiusKilometers = radius
                                 } label: {
@@ -487,7 +487,7 @@ struct MapScreen: View {
                                         }
                                         .font(.system(size: 9, weight: .bold, design: .rounded))
 
-                                        if let todayHours = result.openingHours?.first {
+                                        if let todayHours = result.todayOpeningHours {
                                             Text(todayHours)
                                                 .font(.system(size: 9, weight: .medium))
                                                 .foregroundStyle(ApexGlassPalette.textSecondary)
@@ -696,7 +696,7 @@ struct MapScreen: View {
                     .filter { $0.1 <= Double(searchRadiusKilometers) * 1000 }
                     .sorted { $0.1 < $1.1 }
                     .prefix(searchOnlyOpenPlaces ? 15 : 5)
-                    .map(\\.0)
+                    .map(\.0)
 
                 let detailed = await withTaskGroup(of: (Int, PlaceSearchResult).self) { group in
                     for (index, result) in nearby.enumerated() {
@@ -707,7 +707,7 @@ struct MapScreen: View {
                     }
                     var indexed: [(Int, PlaceSearchResult)] = []
                     for await item in group { indexed.append(item) }
-                    return indexed.sorted { $0.0 < $1.0 }.map(\\.1)
+                    return indexed.sorted { $0.0 < $1.0 }.map(\.1)
                 }
                 let visible = searchOnlyOpenPlaces
                     ? Array(detailed.filter { $0.isOpenNow == true }.prefix(5))
