@@ -253,17 +253,36 @@ struct MapScreen: View {
         guard line.count > 1 else { return }
         let here = LatLng(currentLocation.coordinate.latitude, currentLocation.coordinate.longitude)
         wazeRefreshTask = Task {
+            let tomTom = TomTomTrafficService()
             while !Task.isCancelled {
-                if let alerts = await WazeLive.shared.alongRoute(line, here: here) {
-                    let imported = alerts.map(WazeRoadReportAdapter.makeReport)
-                    await MainActor.run {
-                        let local = reports.filter { $0.source != .imported }
-                        reports = local + imported
-                    }
+                let current = location.location?.coordinate
+                let currentHere = current.map { LatLng($0.latitude, $0.longitude) } ?? here
+                async let wazeAlerts = WazeLive.shared.alongRoute(line, here: currentHere)
+                async let tomTomReports = tomTom.incidents(along: line)
+                let (alerts, tomTomItems) = await (wazeAlerts, tomTomReports)
+                let wazeReports = (alerts ?? []).map(WazeRoadReportAdapter.makeReport)
+                let combined = Self.mergeTrafficReports(wazeReports, tomTomItems)
+                await MainActor.run {
+                    let local = reports.filter { $0.source != .imported }
+                    reports = local + combined
                 }
                 try? await Task.sleep(nanoseconds: 120_000_000_000)
             }
         }
+    }
+
+    private static func mergeTrafficReports(_ waze: [RoadReport], _ tomTom: [RoadReport]) -> [RoadReport] {
+        var merged = waze
+        for candidate in tomTom {
+            let duplicate = merged.contains { existing in
+                guard existing.type == candidate.type || (existing.type == .hazard && candidate.type == .hazard) else { return false }
+                let a = CLLocation(latitude: existing.latitude, longitude: existing.longitude)
+                let b = CLLocation(latitude: candidate.latitude, longitude: candidate.longitude)
+                return a.distance(from: b) < 180
+            }
+            if !duplicate { merged.append(candidate) }
+        }
+        return merged
     }
 
     private func reportDetails(_ report: RoadReport) -> some View {
