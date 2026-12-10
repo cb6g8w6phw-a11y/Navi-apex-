@@ -9,6 +9,12 @@ struct MapScreen: View {
     @State private var activeFuelSheet: FuelSheet?
     @State private var fuelStations: [FuelStation] = []
     @State private var didAttemptMapFuelLoad = false
+    @State private var searchQuery = ""
+    @State private var searchResults: [PlaceSearchResult] = []
+    @State private var isSearching = false
+    @State private var searchError: String?
+    @State private var searchTask: Task<Void, Never>?
+    @State private var selectedDestination: PlaceSearchResult?
     @AppStorage("NaviApex.preferredFuelKind") private var preferredFuelRawValue = FuelKind.diesel.rawValue
     @AppStorage("NaviApex.mapFuelStationLimit") private var mapFuelStationLimit = 5
 
@@ -31,6 +37,7 @@ struct MapScreen: View {
                 fuelStations: fuelStations,
                 preferredFuelKind: preferredFuelKind,
                 maxFuelStationsToShow: mapFuelStationLimit,
+                destination: selectedDestination,
                 onSelectReport: { selectedReport = $0 }
             )
             .ignoresSafeArea()
@@ -48,6 +55,7 @@ struct MapScreen: View {
                 }
                 .padding(.bottom, 12)
                 bottomStatus
+                destinationSearch
             }
             .padding(.horizontal, 18)
             .padding(.top, 10)
@@ -58,7 +66,14 @@ struct MapScreen: View {
         .onChange(of: location.location?.coordinate.latitude) { _ in
             if let currentLocation = location.location { loadMapFuelPrices(for: currentLocation) }
         }
-        .onDisappear { location.stop() }
+        .onDisappear {
+            searchTask?.cancel()
+            location.stop()
+        }
+        .onChange(of: searchQuery) { newValue in
+            if selectedDestination?.title == newValue { return }
+            scheduleDestinationSearch(for: newValue)
+        }
         .sheet(item: $activeFuelSheet, onDismiss: {
             if let currentLocation = location.location { loadMapFuelPrices(for: currentLocation) }
         }) { sheet in
@@ -274,6 +289,179 @@ struct MapScreen: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Wróć do mojej lokalizacji")
         .accessibilityHint("Wyśrodkuj mapę na aktualnej pozycji GPS")
+    }
+
+    private var destinationSearch: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 11) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(ApexGlassPalette.accentSoft)
+
+                TextField("Dokąd jedziemy?", text: $searchQuery)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(.white)
+                    .textInputAutocapitalization(.words)
+                    .autocorrectionDisabled()
+                    .submitLabel(.search)
+
+                if isSearching {
+                    ProgressView()
+                        .tint(ApexGlassPalette.accentSoft)
+                } else if !searchQuery.isEmpty {
+                    Button {
+                        searchTask?.cancel()
+                        searchQuery = ""
+                        searchResults = []
+                        searchError = nil
+                        isSearching = false
+                        selectedDestination = nil
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 18))
+                            .foregroundStyle(.white.opacity(0.65))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Wyczyść wyszukiwanie")
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+
+            if !searchResults.isEmpty {
+                Rectangle()
+                    .fill(.white.opacity(0.13))
+                    .frame(height: 1)
+
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(searchResults) { result in
+                            Button {
+                                selectDestination(result)
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "mappin.and.ellipse")
+                                        .font(.system(size: 17, weight: .semibold))
+                                        .foregroundStyle(ApexGlassPalette.accentSoft)
+                                        .frame(width: 30)
+
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(result.title)
+                                            .font(.system(size: 14, weight: .semibold))
+                                            .foregroundStyle(.white)
+                                            .lineLimit(1)
+                                        Text(result.subtitle.isEmpty ? "OpenStreetMap" : result.subtitle)
+                                            .font(.system(size: 11, weight: .medium))
+                                            .foregroundStyle(ApexGlassPalette.textSecondary)
+                                            .lineLimit(2)
+                                    }
+                                    Spacer(minLength: 4)
+                                    Image(systemName: "arrow.up.left")
+                                        .font(.system(size: 11, weight: .bold))
+                                        .foregroundStyle(.white.opacity(0.45))
+                                }
+                                .padding(.horizontal, 15)
+                                .padding(.vertical, 11)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+
+                            if result.id != searchResults.last?.id {
+                                Rectangle()
+                                    .fill(.white.opacity(0.08))
+                                    .frame(height: 1)
+                                    .padding(.leading, 56)
+                            }
+                        }
+                    }
+                }
+                .frame(maxHeight: 230)
+            } else if let searchError {
+                HStack(spacing: 8) {
+                    Image(systemName: "info.circle")
+                    Text(searchError)
+                        .lineLimit(2)
+                }
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(ApexGlassPalette.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 12)
+            } else if searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).count < 3,
+                      !searchQuery.isEmpty,
+                      selectedDestination?.title != searchQuery {
+                Text("Wpisz co najmniej 3 znaki")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(ApexGlassPalette.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 12)
+            }
+        }
+        .background {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [.white.opacity(0.15), .white.opacity(0.035), .clear],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .stroke(.white.opacity(0.28), lineWidth: 1)
+                }
+                .shadow(color: .black.opacity(0.30), radius: 24, x: 0, y: 10)
+        }
+    }
+
+    private func scheduleDestinationSearch(for rawQuery: String) {
+        searchTask?.cancel()
+        searchResults = []
+        searchError = nil
+
+        let query = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard query.count >= 3 else {
+            isSearching = false
+            return
+        }
+
+        isSearching = true
+        searchTask = Task { @MainActor in
+            do {
+                try await Task.sleep(nanoseconds: 850_000_000)
+                guard !Task.isCancelled else { return }
+
+                let results = try await PhotonPlaceSearchService.search(query: query)
+                guard !Task.isCancelled,
+                      searchQuery.trimmingCharacters(in: .whitespacesAndNewlines) == query else { return }
+
+                searchResults = results
+                isSearching = false
+                searchError = results.isEmpty ? "Nie znaleziono pasujących miejsc." : nil
+            } catch is CancellationError {
+                // A newer query replaced this one.
+            } catch {
+                guard !Task.isCancelled,
+                      searchQuery.trimmingCharacters(in: .whitespacesAndNewlines) == query else { return }
+                isSearching = false
+                searchError = "Nie udało się pobrać wyników. Spróbuj ponownie."
+            }
+        }
+    }
+
+    private func selectDestination(_ destination: PlaceSearchResult) {
+        searchTask?.cancel()
+        selectedDestination = destination
+        searchQuery = destination.title
+        searchResults = []
+        searchError = nil
+        isSearching = false
+        followsUser = false
     }
 
     private func loadMapFuelPrices(for currentLocation: CLLocation) {

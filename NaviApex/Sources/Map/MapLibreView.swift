@@ -10,6 +10,7 @@ struct MapLibreView: UIViewRepresentable {
     let fuelStations: [FuelStation]
     let preferredFuelKind: FuelKind
     let maxFuelStationsToShow: Int
+    let destination: PlaceSearchResult?
     let onSelectReport: (RoadReport) -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -37,6 +38,7 @@ struct MapLibreView: UIViewRepresentable {
         context.coordinator.onSelectReport = onSelectReport
         updateReportAnnotations(on: mapView, coordinator: context.coordinator)
         updateFuelAnnotations(on: mapView, coordinator: context.coordinator)
+        updateDestinationAnnotation(destination, on: mapView, coordinator: context.coordinator)
         let requestedRecenter = recenterToken != context.coordinator.lastRecenterToken
         if requestedRecenter {
             context.coordinator.lastRecenterToken = recenterToken
@@ -94,6 +96,39 @@ struct MapLibreView: UIViewRepresentable {
         }
     }
 
+    private func updateDestinationAnnotation(
+        _ destination: PlaceSearchResult?,
+        on mapView: MLNMapView,
+        coordinator: Coordinator
+    ) {
+        guard let destination else {
+            if let annotation = coordinator.destinationAnnotation {
+                mapView.removeAnnotation(annotation)
+                coordinator.destinationAnnotation = nil
+            }
+            coordinator.lastDestinationID = nil
+            return
+        }
+
+        guard coordinator.lastDestinationID != destination.id else { return }
+
+        if let previous = coordinator.destinationAnnotation {
+            mapView.removeAnnotation(previous)
+        }
+
+        let annotation = MLNPointAnnotation()
+        annotation.coordinate = CLLocationCoordinate2D(
+            latitude: destination.latitude,
+            longitude: destination.longitude
+        )
+        annotation.title = destination.title
+        annotation.subtitle = destination.subtitle
+        coordinator.destinationAnnotation = annotation
+        coordinator.lastDestinationID = destination.id
+        mapView.addAnnotation(annotation)
+        mapView.setCenter(annotation.coordinate, zoomLevel: 15.5, animated: true)
+    }
+
     private func updateFuelAnnotations(on mapView: MLNMapView, coordinator: Coordinator) {
         let visibleStations = fuelStations
             .compactMap { station -> (FuelStation, FuelPrice)? in
@@ -129,6 +164,8 @@ struct MapLibreView: UIViewRepresentable {
         var lastRecenterToken = 0
         var reportAnnotations: [UUID: RoadReportAnnotation] = [:]
         var fuelAnnotations: [String: FuelStationAnnotation] = [:]
+        var destinationAnnotation: MLNPointAnnotation?
+        var lastDestinationID: String?
         var onSelectReport: ((RoadReport) -> Void)?
 
         func mapView(_ mapView: MLNMapView, viewFor annotation: MLNAnnotation) -> MLNAnnotationView? {
