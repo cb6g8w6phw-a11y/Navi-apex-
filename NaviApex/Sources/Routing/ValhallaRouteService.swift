@@ -15,11 +15,19 @@ enum RouteTravelMode: String, CaseIterable, Identifiable {
     }
 }
 
+struct RouteManeuver: Identifiable {
+    let id: String
+    let instruction: String
+    let distanceKilometers: Double
+    let durationSeconds: Double
+}
+
 struct RouteOption: Identifiable {
     let id: String
     let distanceKilometers: Double
     let durationSeconds: Double
     let coordinates: [CLLocationCoordinate2D]
+    let maneuvers: [RouteManeuver]
     let title: String
     var distanceText: String {
         distanceKilometers < 1 ? "\(Int((distanceKilometers * 1000).rounded())) m" : String(format: "%.1f km", distanceKilometers)
@@ -89,11 +97,23 @@ enum ValhallaRouteService {
                   let legs = trip["legs"] as? [[String: Any]] else { return nil }
             let coordinates = legs.compactMap { $0["shape"] as? String }.flatMap(decodePolyline6)
             guard coordinates.count > 1 else { return nil }
+            let maneuverObjects = legs.flatMap { $0["maneuvers"] as? [[String: Any]] ?? [] }
+            let maneuvers = maneuverObjects.enumerated().compactMap { maneuverIndex, maneuver -> RouteManeuver? in
+                guard let instruction = maneuver["instruction"] as? String,
+                      !instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+                return RouteManeuver(
+                    id: "\(mode.rawValue)-\(index)-\(maneuverIndex)",
+                    instruction: instruction,
+                    distanceKilometers: (maneuver["length"] as? NSNumber)?.doubleValue ?? 0,
+                    durationSeconds: (maneuver["time"] as? NSNumber)?.doubleValue ?? 0
+                )
+            }
             return RouteOption(
                 id: "\(mode.rawValue)-\(index)",
                 distanceKilometers: (summary["length"] as? NSNumber)?.doubleValue ?? 0,
                 durationSeconds: (summary["time"] as? NSNumber)?.doubleValue ?? 0,
                 coordinates: coordinates,
+                maneuvers: maneuvers,
                 title: index == 0 ? "Najszybsza" : "Alternatywa \(index)"
             )
         }
