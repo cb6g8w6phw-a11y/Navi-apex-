@@ -17,6 +17,7 @@ struct MapScreen: View {
     }
 
     private enum FuelSheet: String, Identifiable {
+        case vehicle
         case stations
         case settings
         var id: String { rawValue }
@@ -64,6 +65,9 @@ struct MapScreen: View {
             if let currentLocation = location.location { loadMapFuelPrices(for: currentLocation) }
         }) { sheet in
             switch sheet {
+            case .vehicle:
+                VehicleProfileView()
+                    .preferredColorScheme(.dark)
             case .stations:
                 FuelStationsView(locationService: location)
                     .preferredColorScheme(.dark)
@@ -118,6 +122,13 @@ struct MapScreen: View {
             }
 
             Spacer(minLength: 4)
+
+            ApexGlassIconButton(
+                systemName: "car.side.fill",
+                accessibilityTitle: "Profil samochodu"
+            ) {
+                activeFuelSheet = .vehicle
+            }
 
             ApexGlassIconButton(
                 systemName: "fuelpump.fill",
