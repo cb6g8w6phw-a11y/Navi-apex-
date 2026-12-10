@@ -62,8 +62,7 @@ enum ValhallaRouteService {
 
     static func calculate(from origin: CLLocationCoordinate2D, to destination: CLLocationCoordinate2D, mode: RouteTravelMode) async throws -> [RouteOption] {
         if mode == .car,
-           let savedKey = try? RoutingAPIKeyStore().load(),
-           let apiKey = savedKey,
+           let apiKey = try? RoutingAPIKeyStore().load(),
            !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return try await calculateOpenRouteService(from: origin, to: destination, apiKey: apiKey)
         }
