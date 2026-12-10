@@ -554,7 +554,7 @@ struct MapScreen: View {
                     .padding(.bottom, 5)
                 }
                 .frame(maxHeight: 250)
-            } else if searchQuery.isEmpty && !recentSearches.isEmpty {
+            } else if (searchQuery.isEmpty || selectedDestination?.title == searchQuery) && !recentSearches.isEmpty {
                 Rectangle()
                     .fill(.white.opacity(0.13))
                     .frame(height: 1)
