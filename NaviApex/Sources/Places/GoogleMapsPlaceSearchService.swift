@@ -70,15 +70,18 @@ enum GoogleMapsPlaceSearchService {
     }
 
     private static func fetchPage(query: String, center: CLLocationCoordinate2D, offset: Int) async throws -> [PlaceSearchResult] {
-        var pb = searchTemplate
-            .replacingOccurrences(of: "{QUERY}", with: query.replacingOccurrences(of: "!", with: " ").trimmingCharacters(in: .whitespaces))
+        let compactTemplate = searchTemplate
+            .components(separatedBy: .whitespacesAndNewlines)
+            .joined()
+        var pb = compactTemplate
+            .replacingOccurrences(of: "{QUERY}", with: query.replacingOccurrences(of: "!", with: " ").trimmingCharacters(in: .whitespacesAndNewlines))
             .replacingOccurrences(of: "{LNG}", with: String(center.longitude))
             .replacingOccurrences(of: "{LAT}", with: String(center.latitude))
         if offset > 0, let range = pb.range(of: "!7i20") {
             pb.replaceSubrange(range, with: "!7i20!8i\(offset)")
         }
         var components = URLComponents(string: searchEndpoint)!
-        components.queryItems = [
+        components.queryItems = (components.queryItems ?? []) + [
             URLQueryItem(name: "q", value: query),
             URLQueryItem(name: "pb", value: pb)
         ]
