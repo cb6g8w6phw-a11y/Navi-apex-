@@ -131,6 +131,13 @@ struct RoutePreviewSheet: View {
                                             Text("\(route.distanceText)  •  \(route.durationText)")
                                                 .font(.system(size: 11, weight: .medium))
                                                 .foregroundStyle(ApexGlassPalette.textSecondary)
+                                            if let firstManeuver = route.maneuvers.first {
+                                                Text(firstManeuver.instruction)
+                                                    .font(.system(size: 10, weight: .medium))
+                                                    .foregroundStyle(ApexGlassPalette.textSecondary.opacity(0.9))
+                                                    .lineLimit(2)
+                                                    .multilineTextAlignment(.leading)
+                                            }
                                         }
 
                                         Spacer()
