@@ -6,6 +6,7 @@ struct FuelSettingsView: View {
     @State private var isSaved: Bool
     @State private var message: String?
     @State private var errorMessage: String?
+    @AppStorage("NaviApex.preferredFuelKind") private var preferredFuelRawValue = FuelKind.diesel.rawValue
     private let keyStore = FuelAPIKeyStore()
 
     init() { _isSaved = State(initialValue: FuelAPIKeyStore().hasKey) }
@@ -17,6 +18,7 @@ struct FuelSettingsView: View {
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 18) {
                         intro
+                        preferredFuelSection
                         keySection
                         statusSection
                         informationSection
@@ -65,6 +67,25 @@ struct FuelSettingsView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 7)
+    }
+
+    private var preferredFuelSection: some View {
+        ApexGlassCard {
+            VStack(alignment: .leading, spacing: 13) {
+                sectionHeading("Paliwo na mapie", subtitle: "Wybierz cenę wyświetlaną przy stacjach", symbol: "fuelpump.fill")
+                Picker("Rodzaj paliwa", selection: $preferredFuelRawValue) {
+                    Text("Diesel").tag(FuelKind.diesel.rawValue)
+                    Text("Super E5").tag(FuelKind.e5.rawValue)
+                    Text("Super E10").tag(FuelKind.e10.rawValue)
+                }
+                .pickerStyle(.segmented)
+                .tint(ApexGlassPalette.accent)
+                Text("Na mapie pokażemy cenę wybranego paliwa. Stacje bez tej ceny nie będą oznaczane.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(ApexGlassPalette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 
     private var keySection: some View {

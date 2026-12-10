@@ -7,6 +7,8 @@ struct MapLibreView: UIViewRepresentable {
     let followsUser: Bool
     let recenterToken: Int
     let reports: [RoadReport]
+    let fuelStations: [FuelStation]
+    let preferredFuelKind: FuelKind
     let onSelectReport: (RoadReport) -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -33,6 +35,7 @@ struct MapLibreView: UIViewRepresentable {
     func updateUIView(_ mapView: MLNMapView, context: Context) {
         context.coordinator.onSelectReport = onSelectReport
         updateReportAnnotations(on: mapView, coordinator: context.coordinator)
+        updateFuelAnnotations(on: mapView, coordinator: context.coordinator)
         let requestedRecenter = recenterToken != context.coordinator.lastRecenterToken
         if requestedRecenter {
             context.coordinator.lastRecenterToken = recenterToken
@@ -90,14 +93,41 @@ struct MapLibreView: UIViewRepresentable {
         }
     }
 
+    private func updateFuelAnnotations(on mapView: MLNMapView, coordinator: Coordinator) {
+        let incoming = Dictionary(uniqueKeysWithValues: fuelStations.map { ($0.id, $0) })
+        let removedIDs = coordinator.fuelAnnotations.keys.filter { id in
+            guard let existing = coordinator.fuelAnnotations[id], let updated = incoming[id],
+                  let updatedPrice = updated.price(for: preferredFuelKind) else { return true }
+            return existing.station != updated || existing.fuelKind != preferredFuelKind || existing.price != updatedPrice
+        }
+        for id in removedIDs {
+            if let annotation = coordinator.fuelAnnotations.removeValue(forKey: id) {
+                mapView.removeAnnotation(annotation)
+            }
+        }
+        let additions = fuelStations.compactMap { station -> FuelStationAnnotation? in
+            guard coordinator.fuelAnnotations[station.id] == nil,
+                  station.price(for: preferredFuelKind) != nil else { return nil }
+            return FuelStationAnnotation(station: station, fuelKind: preferredFuelKind)
+        }
+        for annotation in additions { coordinator.fuelAnnotations[annotation.station.id] = annotation }
+        if !additions.isEmpty { mapView.addAnnotations(additions) }
+    }
+
     final class Coordinator: NSObject, MLNMapViewDelegate {
         var lastCenteredLocation: CLLocation?
         var wasFollowingUser = true
         var lastRecenterToken = 0
         var reportAnnotations: [UUID: RoadReportAnnotation] = [:]
+        var fuelAnnotations: [String: FuelStationAnnotation] = [:]
         var onSelectReport: ((RoadReport) -> Void)?
 
         func mapView(_ mapView: MLNMapView, viewFor annotation: MLNAnnotation) -> MLNAnnotationView? {
+            if let fuel = annotation as? FuelStationAnnotation {
+                let view = FuelStationAnnotationView(annotation: fuel, reuseIdentifier: "fuel-station-price")
+                view.configure(for: fuel)
+                return view
+            }
             guard let report = annotation as? RoadReportAnnotation else { return nil }
             let view = RoadReportAnnotationView(annotation: report, reuseIdentifier: "road-report-\(report.report.type.rawValue)")
             view.configure(for: report.report)

@@ -7,6 +7,13 @@ struct MapScreen: View {
     @State private var reports: [RoadReport] = []
     @State private var selectedReport: RoadReport?
     @State private var activeFuelSheet: FuelSheet?
+    @State private var fuelStations: [FuelStation] = []
+    @State private var didAttemptMapFuelLoad = false
+    @AppStorage("NaviApex.preferredFuelKind") private var preferredFuelRawValue = FuelKind.diesel.rawValue
+
+    private var preferredFuelKind: FuelKind {
+        FuelKind(rawValue: preferredFuelRawValue) ?? .diesel
+    }
 
     private enum FuelSheet: String, Identifiable {
         case stations
@@ -21,6 +28,8 @@ struct MapScreen: View {
                 followsUser: followsUser,
                 recenterToken: recenterToken,
                 reports: reports,
+                fuelStations: fuelStations,
+                preferredFuelKind: preferredFuelKind,
                 onSelectReport: { selectedReport = $0 }
             )
             .ignoresSafeArea()
@@ -45,8 +54,13 @@ struct MapScreen: View {
         }
         .background(Color.black)
         .onAppear { location.start() }
+        .onChange(of: location.location?.coordinate.latitude) { _ in
+            if let currentLocation = location.location { loadMapFuelPrices(for: currentLocation) }
+        }
         .onDisappear { location.stop() }
-        .sheet(item: $activeFuelSheet) { sheet in
+        .sheet(item: $activeFuelSheet, onDismiss: {
+            if let currentLocation = location.location { loadMapFuelPrices(for: currentLocation) }
+        }) { sheet in
             switch sheet {
             case .stations:
                 FuelStationsView(locationService: location)
@@ -270,6 +284,22 @@ struct MapScreen: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Wróć do mojej lokalizacji")
         .accessibilityHint("Wyśrodkuj mapę na aktualnej pozycji GPS")
+    }
+
+    private func loadMapFuelPrices(for currentLocation: CLLocation) {
+        guard !didAttemptMapFuelLoad, FuelAPIKeyStore().hasKey else { return }
+        didAttemptMapFuelLoad = true
+        Task {
+            do {
+                fuelStations = try await FuelSearchService().searchNearby(
+                    latitude: currentLocation.coordinate.latitude,
+                    longitude: currentLocation.coordinate.longitude,
+                    radiusKilometers: 10
+                )
+            } catch {
+                // Fuel prices are optional map data; GPS and the map remain usable if the API is unavailable.
+            }
+        }
     }
 
     private var locationStatusText: String {

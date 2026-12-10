@@ -7,6 +7,15 @@ enum FuelKind: String, Codable, CaseIterable, Identifiable {
     case lpg
 
     var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .diesel: "Diesel"
+        case .e5: "Super E5"
+        case .e10: "Super E10"
+        case .lpg: "LPG"
+        }
+    }
 }
 
 struct FuelPrice: Codable, Equatable, Identifiable {
