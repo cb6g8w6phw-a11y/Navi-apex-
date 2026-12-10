@@ -3,11 +3,10 @@ import Security
 
 enum FuelAPIKeyStoreError: LocalizedError {
     case keychainFailure(OSStatus)
-
     var errorDescription: String? {
         switch self {
         case .keychainFailure(let status):
-            return "Nie udało się zapisać klucza w Pęku kluczy (kod \(status))."
+            return "Nie udało się odczytać lub zapisać klucza w Pęku kluczy (kod \(status))."
         }
     }
 }
@@ -16,13 +15,20 @@ final class FuelAPIKeyStore {
     private let service = Bundle.main.bundleIdentifier ?? "app.vela.ios"
     private let account = "tankerkoenig-api-key"
 
-    var hasKey: Bool {
-        var query = baseQuery
-        query[kSecReturnData as String] = false
-        query[kSecMatchLimit as String] = kSecMatchLimitOne
+    var hasKey: Bool { (try? load()) != nil }
 
-        let status = SecItemCopyMatching(query as CFDictionary, nil)
-        return status == errSecSuccess
+    func load() throws -> String? {
+        var query = baseQuery
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess, let data = result as? Data,
+              let value = String(data: data, encoding: .utf8) else {
+            throw FuelAPIKeyStoreError.keychainFailure(status)
+        }
+        return value
     }
 
     func save(_ key: String) throws {
@@ -32,16 +38,11 @@ final class FuelAPIKeyStore {
             kSecValueData as String: data,
             kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         ]
-
         let updateStatus = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
-        if updateStatus == errSecSuccess {
-            return
-        }
-
+        if updateStatus == errSecSuccess { return }
         guard updateStatus == errSecItemNotFound else {
             throw FuelAPIKeyStoreError.keychainFailure(updateStatus)
         }
-
         var insertQuery = query
         attributes.forEach { insertQuery[$0.key] = $0.value }
         let addStatus = SecItemAdd(insertQuery as CFDictionary, nil)
