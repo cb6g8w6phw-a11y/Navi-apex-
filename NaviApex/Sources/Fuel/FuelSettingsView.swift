@@ -7,6 +7,7 @@ struct FuelSettingsView: View {
     @State private var message: String?
     @State private var errorMessage: String?
     @AppStorage("NaviApex.preferredFuelKind") private var preferredFuelRawValue = FuelKind.diesel.rawValue
+    @AppStorage("NaviApex.mapFuelStationLimit") private var mapFuelStationLimit = 5
     private let keyStore = FuelAPIKeyStore()
 
     init() { _isSaved = State(initialValue: FuelAPIKeyStore().hasKey) }
@@ -84,6 +85,26 @@ struct FuelSettingsView: View {
                     .font(.system(size: 11))
                     .foregroundStyle(ApexGlassPalette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
+                Rectangle().fill(.white.opacity(0.09)).frame(height: 1)
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Liczba stacji na mapie")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.white)
+                        Text("Pokazuj najtańsze stacje")
+                            .font(.system(size: 10))
+                            .foregroundStyle(ApexGlassPalette.textSecondary)
+                    }
+                    Spacer(minLength: 8)
+                    Picker("Liczba stacji", selection: $mapFuelStationLimit) {
+                        Text("3").tag(3)
+                        Text("5").tag(5)
+                        Text("10").tag(10)
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(width: 142)
+                    .tint(ApexGlassPalette.accent)
+                }
             }
         }
     }

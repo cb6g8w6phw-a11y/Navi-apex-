@@ -9,6 +9,7 @@ struct MapLibreView: UIViewRepresentable {
     let reports: [RoadReport]
     let fuelStations: [FuelStation]
     let preferredFuelKind: FuelKind
+    let maxFuelStationsToShow: Int
     let onSelectReport: (RoadReport) -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -94,7 +95,15 @@ struct MapLibreView: UIViewRepresentable {
     }
 
     private func updateFuelAnnotations(on mapView: MLNMapView, coordinator: Coordinator) {
-        let incoming = Dictionary(uniqueKeysWithValues: fuelStations.map { ($0.id, $0) })
+        let visibleStations = fuelStations
+            .compactMap { station -> (FuelStation, FuelPrice)? in
+                guard let price = station.price(for: preferredFuelKind) else { return nil }
+                return (station, price)
+            }
+            .sorted { $0.1.pricePerLiter < $1.1.pricePerLiter }
+            .prefix(max(0, maxFuelStationsToShow))
+            .map(\\.0)
+        let incoming = Dictionary(uniqueKeysWithValues: visibleStations.map { ($0.id, $0) })
         let removedIDs = coordinator.fuelAnnotations.keys.filter { id in
             guard let existing = coordinator.fuelAnnotations[id], let updated = incoming[id],
                   let updatedPrice = updated.price(for: preferredFuelKind) else { return true }
@@ -105,7 +114,7 @@ struct MapLibreView: UIViewRepresentable {
                 mapView.removeAnnotation(annotation)
             }
         }
-        let additions = fuelStations.compactMap { station -> FuelStationAnnotation? in
+        let additions = visibleStations.compactMap { station -> FuelStationAnnotation? in
             guard coordinator.fuelAnnotations[station.id] == nil,
                   station.price(for: preferredFuelKind) != nil else { return nil }
             return FuelStationAnnotation(station: station, fuelKind: preferredFuelKind)

@@ -10,6 +10,7 @@ struct MapScreen: View {
     @State private var fuelStations: [FuelStation] = []
     @State private var didAttemptMapFuelLoad = false
     @AppStorage("NaviApex.preferredFuelKind") private var preferredFuelRawValue = FuelKind.diesel.rawValue
+    @AppStorage("NaviApex.mapFuelStationLimit") private var mapFuelStationLimit = 5
 
     private var preferredFuelKind: FuelKind {
         FuelKind(rawValue: preferredFuelRawValue) ?? .diesel
@@ -30,6 +31,7 @@ struct MapScreen: View {
                 reports: reports,
                 fuelStations: fuelStations,
                 preferredFuelKind: preferredFuelKind,
+                maxFuelStationsToShow: mapFuelStationLimit,
                 onSelectReport: { selectedReport = $0 }
             )
             .ignoresSafeArea()
