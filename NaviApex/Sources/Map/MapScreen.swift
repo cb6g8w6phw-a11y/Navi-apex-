@@ -6,6 +6,7 @@ struct MapScreen: View {
     @State private var recenterToken = 0
     @State private var reports: [RoadReport] = []
     @State private var selectedReport: RoadReport?
+    @State private var showingFuelSettings = false
 
     var body: some View {
         ZStack {
@@ -39,6 +40,10 @@ struct MapScreen: View {
         .background(Color.black)
         .onAppear { location.start() }
         .onDisappear { location.stop() }
+        .sheet(isPresented: $showingFuelSettings) {
+            FuelSettingsView()
+                .preferredColorScheme(.dark)
+        }
     }
 
     private var header: some View {
@@ -52,12 +57,17 @@ struct MapScreen: View {
                     .foregroundStyle(.white.opacity(0.65))
             }
             Spacer()
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 18, weight: .semibold))
-                .frame(width: 46, height: 46)
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().stroke(.white.opacity(0.12), lineWidth: 1))
-                .accessibilityLabel("Szukaj")
+            Button {
+                showingFuelSettings = true
+            } label: {
+                Image(systemName: "gearshape.fill")
+                    .font(.system(size: 18, weight: .semibold))
+                    .frame(width: 46, height: 46)
+                    .background(.ultraThinMaterial, in: Circle())
+                    .overlay(Circle().stroke(.white.opacity(0.12), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Ustawienia cen paliw")
         }
         .padding(.horizontal, 15)
         .padding(.vertical, 12)
@@ -76,7 +86,7 @@ struct MapScreen: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(report.type.displayName)
                     .font(.system(size: 14, weight: .bold))
-                Text(report.details ?? "Zgłoszenie • \\(report.source.displayName) • \\(report.updatedAt.formatted(date: .omitted, time: .shortened))")
+                Text(report.details ?? "Zgłoszenie • \(report.source.displayName) • \(report.updatedAt.formatted(date: .omitted, time: .shortened))")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.white.opacity(0.68))
                     .lineLimit(2)
