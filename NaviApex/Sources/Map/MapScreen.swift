@@ -24,6 +24,8 @@ struct MapScreen: View {
     @State private var searchError: String?
     @State private var searchTask: Task<Void, Never>?
     @State private var selectedDestination: PlaceSearchResult?
+    @State private var routeDestination: RouteDestination?
+    @State private var selectedRoute: RouteOption?
     @AppStorage("NaviApex.recentDestinationSearches") private var recentSearchesData = "[]"
     @AppStorage("NaviApex.preferredFuelKind") private var preferredFuelRawValue = FuelKind.diesel.rawValue
     @AppStorage("NaviApex.mapFuelStationLimit") private var mapFuelStationLimit = 5
@@ -78,7 +80,14 @@ struct MapScreen: View {
                 preferredFuelKind: preferredFuelKind,
                 maxFuelStationsToShow: mapFuelStationLimit,
                 destination: selectedDestination,
-                onSelectReport: { selectedReport = $0 }
+                route: selectedRoute,
+                onSelectReport: { selectedReport = $0 },
+                onLongPressMap: { coordinate in
+                    followsUser = false
+                    selectedReport = nil
+                    selectedRoute = nil
+                    routeDestination = RouteDestination(coordinate: coordinate, title: "Punkt na mapie")
+                }
             )
             .ignoresSafeArea()
 
@@ -112,6 +121,11 @@ struct MapScreen: View {
         .onChange(of: searchQuery) { newValue in
             if selectedDestination?.title == newValue { return }
             scheduleDestinationSearch(for: newValue)
+        }
+        .sheet(item: $routeDestination) { destination in
+            RoutePreviewSheet(destination: destination, origin: location.location) { route in
+                selectedRoute = route
+            }
         }
         .sheet(item: $activeFuelSheet, onDismiss: {
             if let currentLocation = location.location { loadMapFuelPrices(for: currentLocation) }

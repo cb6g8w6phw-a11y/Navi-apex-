@@ -11,7 +11,9 @@ struct MapLibreView: UIViewRepresentable {
     let preferredFuelKind: FuelKind
     let maxFuelStationsToShow: Int
     let destination: PlaceSearchResult?
+    let route: RouteOption?
     let onSelectReport: (RoadReport) -> Void
+    let onLongPressMap: (CLLocationCoordinate2D) -> Void
 
     func makeCoordinator() -> Coordinator {
         Coordinator()
@@ -31,11 +33,19 @@ struct MapLibreView: UIViewRepresentable {
             animated: false
         )
         mapView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        let longPress = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleLongPress(_:)))
+        longPress.minimumPressDuration = 0.55
+        longPress.allowableMovement = 14
+        longPress.cancelsTouchesInView = false
+        longPress.delegate = context.coordinator
+        mapView.addGestureRecognizer(longPress)
         return mapView
     }
 
     func updateUIView(_ mapView: MLNMapView, context: Context) {
         context.coordinator.onSelectReport = onSelectReport
+        context.coordinator.onLongPressMap = onLongPressMap
+        updateRouteAnnotation(route, on: mapView, coordinator: context.coordinator)
         updateReportAnnotations(on: mapView, coordinator: context.coordinator)
         updateFuelAnnotations(on: mapView, coordinator: context.coordinator)
         updateDestinationAnnotation(destination, on: mapView, coordinator: context.coordinator)
@@ -70,6 +80,20 @@ struct MapLibreView: UIViewRepresentable {
             zoomLevel: max(mapView.zoomLevel, 15.5),
             animated: true
         )
+    }
+
+    private func updateRouteAnnotation(_ route: RouteOption?, on mapView: MLNMapView, coordinator: Coordinator) {
+        guard coordinator.lastRouteID != route?.id else { return }
+        if let previous = coordinator.routePolyline {
+            mapView.removeAnnotation(previous)
+            coordinator.routePolyline = nil
+        }
+        coordinator.lastRouteID = route?.id
+        guard let route, route.coordinates.count > 1 else { return }
+        var coordinates = route.coordinates
+        let line = MLNPolyline(coordinates: &coordinates, count: UInt(coordinates.count))
+        coordinator.routePolyline = line
+        mapView.addAnnotation(line)
     }
 
     private func updateReportAnnotations(on mapView: MLNMapView, coordinator: Coordinator) {
@@ -158,7 +182,7 @@ struct MapLibreView: UIViewRepresentable {
         if !additions.isEmpty { mapView.addAnnotations(additions) }
     }
 
-    final class Coordinator: NSObject, MLNMapViewDelegate {
+    final class Coordinator: NSObject, MLNMapViewDelegate, UIGestureRecognizerDelegate {
         var lastCenteredLocation: CLLocation?
         var wasFollowingUser = true
         var lastRecenterToken = 0
@@ -166,7 +190,24 @@ struct MapLibreView: UIViewRepresentable {
         var fuelAnnotations: [String: FuelStationAnnotation] = [:]
         var destinationAnnotation: MLNPointAnnotation?
         var lastDestinationID: String?
+        var routePolyline: MLNPolyline?
+        var lastRouteID: String?
         var onSelectReport: ((RoadReport) -> Void)?
+        var onLongPressMap: ((CLLocationCoordinate2D) -> Void)?
+
+        @objc func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
+            guard gesture.state == .began, let mapView = gesture.view as? MLNMapView else { return }
+            let point = gesture.location(in: mapView)
+            onLongPressMap?(mapView.convert(point, toCoordinateFrom: mapView))
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool { true }
+
+        func mapView(_ mapView: MLNMapView, strokeColorForShapeAnnotation annotation: MLNShape) -> UIColor {
+            UIColor(red: 0.22, green: 0.78, blue: 1.0, alpha: 0.96)
+        }
+
+        func mapView(_ mapView: MLNMapView, lineWidthForShapeAnnotation annotation: MLNShape) -> CGFloat { 6 }
 
         func mapView(_ mapView: MLNMapView, viewFor annotation: MLNAnnotation) -> MLNAnnotationView? {
             if let fuel = annotation as? FuelStationAnnotation {
