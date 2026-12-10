@@ -45,7 +45,6 @@ struct MapLibreView: UIViewRepresentable {
     func updateUIView(_ mapView: MLNMapView, context: Context) {
         context.coordinator.onSelectReport = onSelectReport
         context.coordinator.onLongPressMap = onLongPressMap
-        context.coordinator.updateTrafficFlowLayer(on: mapView, apiKey: try? TomTomAPIKeyStore().load())
         updateRouteAnnotation(route, on: mapView, coordinator: context.coordinator)
         updateReportAnnotations(on: mapView, coordinator: context.coordinator)
         updateFuelAnnotations(on: mapView, coordinator: context.coordinator)
@@ -211,55 +210,6 @@ struct MapLibreView: UIViewRepresentable {
         var lastRouteID: String?
         var onSelectReport: ((RoadReport) -> Void)?
         var onLongPressMap: ((CLLocationCoordinate2D) -> Void)?
-        private var trafficFlowAPIKey: String?
-        private var pendingTrafficFlowAPIKey: String?
-        private weak var trafficFlowStyle: MLNStyle?
-        private var trafficFlowSource: MLNRasterTileSource?
-        private var trafficFlowLayer: MLNRasterStyleLayer?
-
-        func updateTrafficFlowLayer(on mapView: MLNMapView, apiKey: String?) {
-            pendingTrafficFlowAPIKey = apiKey
-            guard let style = mapView.style else { return }
-            if trafficFlowStyle !== style {
-                trafficFlowStyle = style
-                trafficFlowSource = nil
-                trafficFlowLayer = nil
-                trafficFlowAPIKey = nil
-            }
-            guard trafficFlowAPIKey != apiKey else { return }
-            if let layer = trafficFlowLayer { style.removeLayer(layer) }
-            if let source = trafficFlowSource { style.removeSource(source) }
-            trafficFlowLayer = nil
-            trafficFlowSource = nil
-            trafficFlowAPIKey = apiKey
-            guard let apiKey, !apiKey.isEmpty,
-                  let encodedKey = apiKey.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else { return }
-
-            let template = "https://api.tomtom.com/maps/orbis/traffic/flow/raster/tile/{z}/{x}/{y}?apiVersion=1&key=\(encodedKey)&style=dark&tileSize=256"
-            let source = MLNRasterTileSource(
-                identifier: "navi-apex-tomtom-flow-source",
-                tileURLTemplates: [template],
-                options: nil
-            )
-            style.addSource(source)
-            let layer = MLNRasterStyleLayer(
-                identifier: "navi-apex-tomtom-flow-layer",
-                source: source
-            )
-            layer.rasterOpacity = NSExpression(forConstantValue: 0.88)
-            if let firstSymbolLayer = style.layers.first(where: { $0 is MLNSymbolStyleLayer }) {
-                style.insertLayer(layer, below: firstSymbolLayer)
-            } else {
-                style.addLayer(layer)
-            }
-            trafficFlowSource = source
-            trafficFlowLayer = layer
-        }
-
-        func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
-            updateTrafficFlowLayer(on: mapView, apiKey: pendingTrafficFlowAPIKey)
-        }
-
         @objc func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
             guard gesture.state == .began, let mapView = gesture.view as? MLNMapView else { return }
             let point = gesture.location(in: mapView)
