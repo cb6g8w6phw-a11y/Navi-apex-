@@ -23,17 +23,17 @@ final class RoadReportAnnotationView: MLNAnnotationView {
 
     override init(annotation: MLNAnnotation?, reuseIdentifier: String?) {
         super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
-        frame = CGRect(x: 0, y: 0, width: 42, height: 42)
+        frame = CGRect(x: 0, y: 0, width: 18, height: 18)
         backgroundColor = .clear
         isOpaque = false
-        layer.cornerRadius = 21
-        layer.borderWidth = 2
+        layer.cornerRadius = 9
+        layer.borderWidth = 1
         layer.borderColor = UIColor.white.cgColor
         layer.shadowColor = UIColor.black.cgColor
-        layer.shadowOpacity = 0.3
-        layer.shadowRadius = 5
-        layer.shadowOffset = CGSize(width: 0, height: 2)
-        symbolView.frame = bounds.insetBy(dx: 10, dy: 10)
+        layer.shadowOpacity = 0.16
+        layer.shadowRadius = 2
+        layer.shadowOffset = CGSize(width: 0, height: 1)
+        symbolView.frame = bounds.insetBy(dx: 4, dy: 4)
         symbolView.contentMode = .scaleAspectFit
         symbolView.tintColor = .white
         addSubview(symbolView)
