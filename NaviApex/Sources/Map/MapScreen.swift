@@ -19,6 +19,8 @@ struct MapScreen: View {
     @State private var fuelStations: [FuelStation] = []
     @State private var didAttemptMapFuelLoad = false
     @State private var searchQuery = ""
+    @State private var searchExpanded = false
+    @FocusState private var isSearchFieldFocused: Bool
     @State private var searchResults: [PlaceSearchResult] = []
     @State private var isSearching = false
     @State private var searchError: String?
@@ -134,6 +136,9 @@ struct MapScreen: View {
         .onDisappear {
             searchTask?.cancel()
             location.stop()
+        }
+        .onChange(of: isSearchFieldFocused) { focused in
+            if focused { searchExpanded = true }
         }
         .onChange(of: searchQuery) { newValue in
             if selectedDestination?.title == newValue { return }
@@ -317,6 +322,8 @@ struct MapScreen: View {
                         .textInputAutocapitalization(.words)
                         .autocorrectionDisabled()
                         .submitLabel(.search)
+                        .focused($isSearchFieldFocused)
+                        .onTapGesture { searchExpanded = true }
 
                     Text("WYSZUKIWANIE MIEJSC")
                         .font(.system(size: 8, weight: .bold, design: .rounded))
@@ -351,15 +358,32 @@ struct MapScreen: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Wyczyść wyszukiwanie")
                 }
+
+                if searchExpanded {
+                    Button {
+                        searchExpanded = false
+                        isSearchFieldFocused = false
+                    } label: {
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(.white.opacity(0.8))
+                            .frame(width: 32, height: 32)
+                            .background(.white.opacity(0.09), in: Circle())
+                            .overlay(Circle().stroke(.white.opacity(0.14), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Zwiń wyszukiwarkę")
+                }
             }
             .padding(.horizontal, 15)
             .padding(.vertical, 12)
 
-            Rectangle()
-                .fill(.white.opacity(0.12))
-                .frame(height: 1)
+            if searchExpanded {
+                Rectangle()
+                    .fill(.white.opacity(0.12))
+                    .frame(height: 1)
 
-            ScrollView(.horizontal, showsIndicators: false) {
+                ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(searchCategories) { category in
                         let isSelected = searchQuery == category.query
@@ -641,6 +665,7 @@ struct MapScreen: View {
                     .padding(.horizontal, 17)
                     .padding(.bottom, 13)
             }
+            }
         }
         .background {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
@@ -751,6 +776,8 @@ struct MapScreen: View {
         searchError = nil
         isSearching = false
         followsUser = false
+        searchExpanded = false
+        isSearchFieldFocused = false
     }
 
     private func loadMapFuelPrices(for currentLocation: CLLocation) {
