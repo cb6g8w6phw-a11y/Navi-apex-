@@ -102,7 +102,7 @@ struct MapLibreView: UIViewRepresentable {
             }
             .sorted { $0.1.pricePerLiter < $1.1.pricePerLiter }
             .prefix(max(0, maxFuelStationsToShow))
-            .map(\\.0)
+            .map { $0.0 }
         let incoming = Dictionary(uniqueKeysWithValues: visibleStations.map { ($0.id, $0) })
         let removedIDs = coordinator.fuelAnnotations.keys.filter { id in
             guard let existing = coordinator.fuelAnnotations[id], let updated = incoming[id],
