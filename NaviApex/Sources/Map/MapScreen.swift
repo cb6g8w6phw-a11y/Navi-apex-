@@ -29,6 +29,8 @@ struct MapScreen: View {
     @AppStorage("NaviApex.recentDestinationSearches") private var recentSearchesData = "[]"
     @AppStorage("NaviApex.preferredFuelKind") private var preferredFuelRawValue = FuelKind.diesel.rawValue
     @AppStorage("NaviApex.mapFuelStationLimit") private var mapFuelStationLimit = 5
+    @AppStorage("NaviApex.searchRadiusKilometers") private var searchRadiusKilometers = 10
+    @AppStorage("NaviApex.searchOnlyOpenPlaces") private var searchOnlyOpenPlaces = false
 
     private let searchCategories = [
         DestinationSearchCategory(title: "Sklepy", symbol: "basket", query: "supermarket"),
@@ -121,6 +123,12 @@ struct MapScreen: View {
         .onChange(of: searchQuery) { newValue in
             if selectedDestination?.title == newValue { return }
             scheduleDestinationSearch(for: newValue)
+        }
+        .onChange(of: searchRadiusKilometers) { _ in
+            if !searchQuery.isEmpty { scheduleDestinationSearch(for: searchQuery) }
+        }
+        .onChange(of: searchOnlyOpenPlaces) { _ in
+            if !searchQuery.isEmpty { scheduleDestinationSearch(for: searchQuery) }
         }
         .sheet(item: $routeDestination) { destination in
             RoutePreviewSheet(destination: destination, origin: location.location) { route in
@@ -393,12 +401,36 @@ struct MapScreen: View {
 
                     Spacer()
 
-                    Text("\(searchResults.count)")
+                    Text("\(searchResults.count)/5")
                         .font(.system(size: 10, weight: .bold, design: .rounded))
                         .foregroundStyle(ApexGlassPalette.accentSoft)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
                         .background(ApexGlassPalette.accent.opacity(0.14), in: Capsule())
+
+                    Menu {
+                        Section("Maksymalna odległość") {
+                            ForEach([1, 3, 5, 10, 20, 50], id: \\.self) { radius in
+                                Button {
+                                    searchRadiusKilometers = radius
+                                } label: {
+                                    if searchRadiusKilometers == radius {
+                                        Label("\(radius) km", systemImage: "checkmark")
+                                    } else {
+                                        Text("\(radius) km")
+                                    }
+                                }
+                            }
+                        }
+                        Toggle("Tylko otwarte", isOn: $searchOnlyOpenPlaces)
+                    } label: {
+                        Image(systemName: "slider.horizontal.3")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(ApexGlassPalette.accentSoft)
+                            .frame(width: 28, height: 28)
+                            .background(.white.opacity(0.08), in: Circle())
+                    }
+                    .accessibilityLabel("Filtry wyszukiwania")
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 12)
@@ -440,6 +472,27 @@ struct MapScreen: View {
                                             .font(.system(size: 10, weight: .medium))
                                             .foregroundStyle(ApexGlassPalette.textSecondary)
                                             .lineLimit(2)
+
+                                        HStack(spacing: 7) {
+                                            if let currentLocation = location.location {
+                                                let distance = CLLocation(latitude: result.latitude, longitude: result.longitude)
+                                                    .distance(from: currentLocation) / 1000
+                                                Text(String(format: "%.1f km", distance))
+                                                    .foregroundStyle(ApexGlassPalette.textSecondary)
+                                            }
+                                            if let isOpen = result.isOpenNow {
+                                                Text(isOpen ? "OTWARTE" : "ZAMKNIĘTE")
+                                                    .foregroundStyle(isOpen ? Color.green : Color.orange)
+                                            }
+                                        }
+                                        .font(.system(size: 9, weight: .bold, design: .rounded))
+
+                                        if let todayHours = result.openingHours?.first {
+                                            Text(todayHours)
+                                                .font(.system(size: 9, weight: .medium))
+                                                .foregroundStyle(ApexGlassPalette.textSecondary)
+                                                .lineLimit(1)
+                                        }
                                     }
 
                                     Spacer(minLength: 4)
@@ -625,14 +678,49 @@ struct MapScreen: View {
                 try await Task.sleep(nanoseconds: 850_000_000)
                 guard !Task.isCancelled else { return }
 
-                let center = location.location?.coordinate ?? CLLocationCoordinate2D(latitude: 51.1657, longitude: 10.4515)
+                guard let currentLocation = location.location else {
+                    isSearching = false
+                    searchError = "Włącz dostęp do lokalizacji, aby znaleźć 5 najbliższych miejsc."
+                    return
+                }
+                let center = currentLocation.coordinate
                 let results = try await GoogleMapsPlaceSearchService.search(query: query, center: center)
                 guard !Task.isCancelled,
                       searchQuery.trimmingCharacters(in: .whitespacesAndNewlines) == query else { return }
 
-                searchResults = results
+                let nearby = results
+                    .map { result -> (PlaceSearchResult, CLLocationDistance) in
+                        let place = CLLocation(latitude: result.latitude, longitude: result.longitude)
+                        return (result, place.distance(from: currentLocation))
+                    }
+                    .filter { $0.1 <= Double(searchRadiusKilometers) * 1000 }
+                    .sorted { $0.1 < $1.1 }
+                    .prefix(searchOnlyOpenPlaces ? 15 : 5)
+                    .map(\\.0)
+
+                let detailed = await withTaskGroup(of: (Int, PlaceSearchResult).self) { group in
+                    for (index, result) in nearby.enumerated() {
+                        group.addTask {
+                            let enriched = await GoogleMapsPlaceSearchService.openingHours(for: result, center: center)
+                            return (index, enriched)
+                        }
+                    }
+                    var indexed: [(Int, PlaceSearchResult)] = []
+                    for await item in group { indexed.append(item) }
+                    return indexed.sorted { $0.0 < $1.0 }.map(\\.1)
+                }
+                let visible = searchOnlyOpenPlaces
+                    ? Array(detailed.filter { $0.isOpenNow == true }.prefix(5))
+                    : Array(detailed.prefix(5))
+                searchResults = visible
                 isSearching = false
-                searchError = results.isEmpty ? "Google Maps nie znalazło pasujących miejsc." : nil
+                if visible.isEmpty {
+                    searchError = searchOnlyOpenPlaces
+                        ? "Nie znaleziono otwartych miejsc w promieniu \(searchRadiusKilometers) km."
+                        : "Brak miejsc w promieniu \(searchRadiusKilometers) km."
+                } else {
+                    searchError = nil
+                }
             } catch is CancellationError {
                 // A newer query replaced this one.
             } catch {
