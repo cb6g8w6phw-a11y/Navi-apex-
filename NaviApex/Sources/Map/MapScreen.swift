@@ -88,6 +88,7 @@ struct MapScreen: View {
                 route: selectedRoute,
                 onSelectReport: { selectedReport = $0 },
                 onLongPressMap: { coordinate in
+                    RouteDiagnostics.log("MAPA: długie przytrzymanie mapy — otwieram podgląd")
                     followsUser = false
                     selectedReport = nil
                     selectedRoute = nil
@@ -118,7 +119,10 @@ struct MapScreen: View {
                 RoutePreviewSheet(
                     destination: destinationForRoute,
                     origin: location.location,
-                    onSelectRoute: { selectedRoute = $0 },
+                    onSelectRoute: { route in
+                        RouteDiagnostics.log("MAPA: zatwierdzono trasę na mapie; punkty: \(route?.coordinates.count ?? 0)")
+                        selectedRoute = route
+                    },
                     onClose: { routeDestination = nil }
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -130,14 +134,18 @@ struct MapScreen: View {
         }
         .animation(.spring(response: 0.42, dampingFraction: 0.88), value: routeDestination?.id)
         .background(Color.black)
-        .onAppear { location.start() }
-        .onChange(of: selectedRoute?.id) { _ in refreshWazeReportsForSelectedRoute() }
+        .onAppear { RouteDiagnostics.log("MAPA: widok uruchomiony"); location.start() }
+        .onChange(of: selectedRoute?.id) { _ in
+            RouteDiagnostics.log("MAPA: zmiana wybranej trasy")
+            refreshWazeReportsForSelectedRoute()
+        }
         .onChange(of: location.location?.coordinate.latitude) { _ in
             if let currentLocation = location.location { loadMapFuelPrices(for: currentLocation) }
         }
         .onDisappear {
             searchTask?.cancel()
             wazeRefreshTask?.cancel()
+            RouteDiagnostics.log("MAPA: widok zamknięty")
             location.stop()
         }
         .onChange(of: isSearchFieldFocused) { focused in
@@ -249,6 +257,7 @@ struct MapScreen: View {
     private func refreshWazeReportsForSelectedRoute() {
         wazeRefreshTask?.cancel()
         guard let route = selectedRoute, let currentLocation = location.location else { return }
+        RouteDiagnostics.log("RUCH: rozpoczęcie pobierania Waze/TomTom; punkty trasy: \(route.coordinates.count)")
         let line = route.coordinates.map { LatLng($0.latitude, $0.longitude) }
         guard line.count > 1 else { return }
         let here = LatLng(currentLocation.coordinate.latitude, currentLocation.coordinate.longitude)

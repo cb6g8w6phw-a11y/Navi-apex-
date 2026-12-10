@@ -6,7 +6,7 @@ struct AutoFuelSettingsView: View {
     @State private var activeSection: SettingsSection?
 
     private enum SettingsSection: String, Identifiable {
-        case vehicle, fuel, stations, routing
+        case vehicle, fuel, stations, routing, diagnostics
         var id: String { rawValue }
     }
 
@@ -43,6 +43,9 @@ struct AutoFuelSettingsView: View {
                         sectionCard(title: "Nawigacja online", subtitle: "Silnik tras, darmowy klucz API i prowadzenie samochodowe", symbol: "arrow.triangle.turn.up.right.diamond.fill") {
                             activeSection = .routing
                         }
+                        sectionCard(title: "Diagnostyka", subtitle: "Zapisz i skopiuj log po nieoczekiwanym zamknięciu aplikacji", symbol: "stethoscope") {
+                            activeSection = .diagnostics
+                        }
                     }
                     .padding(.horizontal, 18)
                     .padding(.top, 14)
@@ -73,6 +76,9 @@ struct AutoFuelSettingsView: View {
                     .preferredColorScheme(.dark)
             case .routing:
                 RoutingSettingsView()
+                    .preferredColorScheme(.dark)
+            case .diagnostics:
+                RouteDiagnosticsView()
                     .preferredColorScheme(.dark)
             }
         }

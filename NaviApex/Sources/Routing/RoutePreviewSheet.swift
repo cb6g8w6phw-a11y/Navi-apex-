@@ -207,22 +207,31 @@ struct RoutePreviewSheet: View {
                 .shadow(color: .black.opacity(0.32), radius: 24, y: 10)
         )
         .preferredColorScheme(.dark)
-        .task { loadRoutes() }
-        .onDisappear { requestTask?.cancel() }
+        .task {
+            RouteDiagnostics.log("PODGLĄD: ekran trasy wyświetlony")
+            loadRoutes()
+        }
+        .onDisappear {
+            RouteDiagnostics.log("PODGLĄD: ekran trasy zamknięty")
+            requestTask?.cancel()
+        }
     }
 
     private func loadRoutes() {
+        RouteDiagnostics.log("TRASA: rozpoczęcie obliczania; tryb: \(selectedMode)")
         requestTask?.cancel()
         routes = []
         selectedRouteID = nil
         errorMessage = nil
 
         guard let origin else {
+            RouteDiagnostics.log("TRASA: przerwano — brak lokalizacji GPS")
             errorMessage = "Brak lokalizacji GPS. Sprawdź uprawnienia lokalizacji."
             return
         }
 
         isLoading = true
+        RouteDiagnostics.log("TRASA: wysyłanie zapytania do silnika tras")
         let mode = selectedMode
         requestTask = Task {
             do {
@@ -232,13 +241,16 @@ struct RoutePreviewSheet: View {
                     mode: mode
                 )
                 guard !Task.isCancelled else { return }
+                RouteDiagnostics.log("TRASA: silnik zwrócił \(result.count) wariantów")
                 await MainActor.run {
                     routes = result
                     selectedRouteID = result.first?.id
                     isLoading = false
+                    RouteDiagnostics.log("TRASA: podgląd gotowy; punktów pierwszej trasy: \(result.first?.coordinates.count ?? 0)")
                 }
             } catch {
                 guard !Task.isCancelled else { return }
+                RouteDiagnostics.log("TRASA: BŁĄD — \(error.localizedDescription)")
                 await MainActor.run {
                     isLoading = false
                     errorMessage = error.localizedDescription
