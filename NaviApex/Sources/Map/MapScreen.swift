@@ -271,7 +271,7 @@ struct MapScreen: View {
                                 selectDestination(result)
                             } label: {
                                 HStack(spacing: 12) {
-                                    Image(systemName: "mappin.and.ellipse")
+                                    Image(systemName: result.categorySymbol)
                                         .font(.system(size: 17, weight: .semibold))
                                         .foregroundStyle(ApexGlassPalette.accentSoft)
                                         .frame(width: 30)
@@ -281,7 +281,11 @@ struct MapScreen: View {
                                             .font(.system(size: 14, weight: .semibold))
                                             .foregroundStyle(.white)
                                             .lineLimit(1)
-                                        Text(result.subtitle.isEmpty ? "OpenStreetMap" : result.subtitle)
+                                        Text(result.category)
+                                            .font(.system(size: 10, weight: .bold))
+                                            .foregroundStyle(ApexGlassPalette.accentSoft)
+                                            .lineLimit(1)
+                                        Text(result.subtitle.isEmpty ? "Adres nie jest dostępny w danych OpenStreetMap" : result.subtitle)
                                             .font(.system(size: 11, weight: .medium))
                                             .foregroundStyle(ApexGlassPalette.textSecondary)
                                             .lineLimit(2)
