@@ -136,8 +136,9 @@ struct MapScreen: View {
         .background(Color.black)
         .onAppear { RouteDiagnostics.log("MAPA: widok uruchomiony"); location.start() }
         .onChange(of: selectedRoute?.id) { _ in
-            RouteDiagnostics.log("MAPA: zmiana wybranej trasy")
-            refreshWazeReportsForSelectedRoute()
+            RouteDiagnostics.log("MAPA: wybrana trasa przekazana do mapy; punkty: \(selectedRoute?.coordinates.count ?? 0)")
+            // Samo pokazanie trasy nie uruchamia jeszcze pobierania Waze/TomTom.
+            // Dane ruchu uruchomimy osobno po wdrożeniu właściwego startu nawigacji.
         }
         .onChange(of: location.location?.coordinate.latitude) { _ in
             if let currentLocation = location.location { loadMapFuelPrices(for: currentLocation) }

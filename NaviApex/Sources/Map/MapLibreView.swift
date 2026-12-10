@@ -45,6 +45,7 @@ struct MapLibreView: UIViewRepresentable {
     func updateUIView(_ mapView: MLNMapView, context: Context) {
         context.coordinator.onSelectReport = onSelectReport
         context.coordinator.onLongPressMap = onLongPressMap
+        RouteDiagnostics.log("MAPA: updateUIView; trasa: \(route?.id ?? "brak"), punkty: \(route?.coordinates.count ?? 0)")
         updateRouteAnnotation(route, on: mapView, coordinator: context.coordinator)
         updateReportAnnotations(on: mapView, coordinator: context.coordinator)
         updateFuelAnnotations(on: mapView, coordinator: context.coordinator)
@@ -84,36 +85,64 @@ struct MapLibreView: UIViewRepresentable {
 
     private func updateRouteAnnotation(_ route: RouteOption?, on mapView: MLNMapView, coordinator: Coordinator) {
         guard coordinator.lastRouteID != route?.id else { return }
+        RouteDiagnostics.log("MAPA: aktualizacja linii trasy — start")
         if let previous = coordinator.routePolyline {
             mapView.removeAnnotation(previous)
             coordinator.routePolyline = nil
+            RouteDiagnostics.log("MAPA: usunięto poprzednią linię")
         }
         coordinator.lastRouteID = route?.id
-        guard let route, route.coordinates.count > 1 else { return }
+        guard let route else {
+            RouteDiagnostics.log("MAPA: brak wybranej trasy — zakończono")
+            return
+        }
+        guard route.coordinates.count > 1 else {
+            RouteDiagnostics.log("MAPA: pominięto trasę — mniej niż 2 punkty")
+            return
+        }
+        let validCoordinates = route.coordinates.allSatisfy {
+            $0.latitude.isFinite && $0.longitude.isFinite &&
+            (-90.0...90.0).contains($0.latitude) &&
+            (-180.0...180.0).contains($0.longitude)
+        }
+        guard validCoordinates else {
+            RouteDiagnostics.log("MAPA: ODRZUCONO trasę — nieprawidłowe współrzędne")
+            return
+        }
+
         var coordinates = route.coordinates
+        RouteDiagnostics.log("MAPA: tworzę linię MapLibre")
         let line = MLNPolyline(coordinates: &coordinates, count: UInt(coordinates.count))
         coordinator.routePolyline = line
+        RouteDiagnostics.log("MAPA: dodaję linię do MapLibre")
         mapView.addAnnotation(line)
+        RouteDiagnostics.log("MAPA: linia dodana do MapLibre")
 
-        let latitudes = coordinates.map(\.latitude)
-        let longitudes = coordinates.map(\.longitude)
+        let latitudes = coordinates.map(\\.latitude)
+        let longitudes = coordinates.map(\\.longitude)
         guard let south = latitudes.min(),
               let north = latitudes.max(),
               let west = longitudes.min(),
-              let east = longitudes.max() else { return }
+              let east = longitudes.max(),
+              south < north, west < east else {
+            RouteDiagnostics.log("MAPA: pominięto dopasowanie widoku — nieprawidłowe granice")
+            return
+        }
         let bounds = MLNCoordinateBounds(
             sw: CLLocationCoordinate2D(latitude: south, longitude: west),
             ne: CLLocationCoordinate2D(latitude: north, longitude: east)
         )
+        RouteDiagnostics.log("MAPA: dopasowuję widok do granic trasy")
         mapView.setVisibleCoordinateBounds(
             bounds,
             edgePadding: UIEdgeInsets(top: 115, left: 42, bottom: 340, right: 42),
             animated: true
         )
+        RouteDiagnostics.log("MAPA: dopasowanie widoku zakończone")
     }
 
     private func updateReportAnnotations(on mapView: MLNMapView, coordinator: Coordinator) {
-        let incoming = Dictionary(uniqueKeysWithValues: reports.map { ($0.id, $0) })
+        let incoming = Dictionary(reports.map { ($0.id, $0) }, uniquingKeysWith: { _, newest in newest })
         let removedIDs = coordinator.reportAnnotations.keys.filter { id in
             guard let existing = coordinator.reportAnnotations[id],
                   let updated = incoming[id] else { return true }
