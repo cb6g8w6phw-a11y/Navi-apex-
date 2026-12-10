@@ -16,8 +16,30 @@ struct MapScreen: View {
     @State private var searchError: String?
     @State private var searchTask: Task<Void, Never>?
     @State private var selectedDestination: PlaceSearchResult?
+    @AppStorage("NaviApex.recentDestinationSearches") private var recentSearchesData = "[]"
     @AppStorage("NaviApex.preferredFuelKind") private var preferredFuelRawValue = FuelKind.diesel.rawValue
     @AppStorage("NaviApex.mapFuelStationLimit") private var mapFuelStationLimit = 5
+
+    private var recentSearches: [PlaceSearchResult] {
+        guard let data = recentSearchesData.data(using: .utf8),
+              let searches = try? JSONDecoder().decode([PlaceSearchResult].self, from: data) else {
+            return []
+        }
+        return searches
+    }
+
+    private func saveRecentSearch(_ destination: PlaceSearchResult) {
+        var searches = recentSearches.filter { $0.id != destination.id }
+        searches.insert(destination, at: 0)
+        searches = Array(searches.prefix(5))
+        guard let data = try? JSONEncoder().encode(searches),
+              let value = String(data: data, encoding: .utf8) else { return }
+        recentSearchesData = value
+    }
+
+    private func clearRecentSearches() {
+        recentSearchesData = "[]"
+    }
 
     private var preferredFuelKind: FuelKind {
         FuelKind(rawValue: preferredFuelRawValue) ?? .diesel
@@ -371,6 +393,83 @@ struct MapScreen: View {
                     .padding(.bottom, 5)
                 }
                 .frame(maxHeight: 250)
+            } else if searchQuery.isEmpty && !recentSearches.isEmpty {
+                Rectangle()
+                    .fill(.white.opacity(0.13))
+                    .frame(height: 1)
+
+                HStack {
+                    Text("OSTATNIE WYSZUKIWANIA")
+                        .font(.system(size: 9, weight: .bold, design: .rounded))
+                        .tracking(1.2)
+                        .foregroundStyle(ApexGlassPalette.textSecondary)
+
+                    Spacer()
+
+                    Button("WYCZYŚĆ") {
+                        clearRecentSearches()
+                    }
+                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                    .tracking(0.7)
+                    .foregroundStyle(ApexGlassPalette.accentSoft)
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .padding(.bottom, 5)
+
+                VStack(spacing: 0) {
+                    ForEach(recentSearches) { result in
+                        Button {
+                            selectDestination(result)
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "clock.arrow.circlepath")
+                                    .font(.system(size: 16, weight: .semibold))
+                                    .foregroundStyle(ApexGlassPalette.accentSoft)
+                                    .frame(width: 40, height: 40)
+                                    .background {
+                                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                            .fill(ApexGlassPalette.accent.opacity(0.13))
+                                            .overlay {
+                                                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                                    .stroke(.white.opacity(0.13), lineWidth: 1)
+                                            }
+                                    }
+
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(result.title)
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(.white)
+                                        .lineLimit(1)
+
+                                    Text(result.subtitle.isEmpty ? result.category : result.subtitle)
+                                        .font(.system(size: 10, weight: .medium))
+                                        .foregroundStyle(ApexGlassPalette.textSecondary)
+                                        .lineLimit(1)
+                                }
+
+                                Spacer(minLength: 4)
+
+                                Image(systemName: "arrow.up.right")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(.white.opacity(0.48))
+                            }
+                            .padding(.horizontal, 15)
+                            .padding(.vertical, 8)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+
+                        if result.id != recentSearches.last?.id {
+                            Rectangle()
+                                .fill(.white.opacity(0.075))
+                                .frame(height: 1)
+                                .padding(.leading, 67)
+                        }
+                    }
+                }
+                .padding(.bottom, 5)
             } else if isSearching {
                 HStack(spacing: 9) {
                     ProgressView()
@@ -473,6 +572,7 @@ struct MapScreen: View {
 
     private func selectDestination(_ destination: PlaceSearchResult) {
         searchTask?.cancel()
+        saveRecentSearch(destination)
         selectedDestination = destination
         searchQuery = destination.title
         searchResults = []

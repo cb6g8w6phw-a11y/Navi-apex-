@@ -198,7 +198,7 @@ private enum GoogleSearchError: LocalizedError {
     }
 }
 
-struct PlaceSearchResult: Identifiable, Hashable {
+struct PlaceSearchResult: Identifiable, Hashable, Codable {
     let id: String
     let title: String
     let subtitle: String
