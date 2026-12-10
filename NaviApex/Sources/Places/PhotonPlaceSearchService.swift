@@ -10,6 +10,7 @@ struct PlaceSearchResult: Identifiable, Hashable {
     let longitude: Double
 }
 
+// Enriched Photon results: address hierarchy and OpenStreetMap place categories.
 enum PhotonPlaceSearchService {
     static func search(query: String) async throws -> [PlaceSearchResult] {
         var components = URLComponents(string: "https://photon.komoot.io/api/")!
