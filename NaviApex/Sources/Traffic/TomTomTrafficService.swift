@@ -89,10 +89,10 @@ final class TomTomTrafficService {
         return sampled.prefix(10).compactMap { point in
             let latPad = 0.025
             let lonPad = 0.035 / max(0.35, cos(point.lat * .pi / 180))
-            let minLat = max(-90, point.latitude - latPad)
-            let maxLat = min(90, point.latitude + latPad)
+            let minLat = max(-90, point.lat - latPad)
+            let maxLat = min(90, point.lat + latPad)
             let minLon = max(-180, point.lng - lonPad)
-            let maxLon = min(180, point.longitude + lonPad)
+            let maxLon = min(180, point.lng + lonPad)
             return "\(minLon),\(minLat),\(maxLon),\(maxLat)"
         }
     }
