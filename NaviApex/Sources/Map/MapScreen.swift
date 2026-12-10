@@ -37,7 +37,7 @@ struct MapScreen: View {
                     locationButton
                 }
                 .padding(.bottom, 12)
-                bottomControls
+                bottomStatus
             }
             .padding(.horizontal, 18)
             .padding(.top, 10)
@@ -59,51 +59,60 @@ struct MapScreen: View {
     }
 
     private var header: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("NAVI APEX")
-                    .font(.system(size: 13, weight: .black, design: .rounded))
-                    .tracking(2.2)
+        HStack(spacing: 13) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 7) {
+                    Text("NAVI")
+                        .foregroundStyle(.white)
+                    Text("APEX")
+                        .foregroundStyle(ApexGlassPalette.accent)
+                }
+                .font(.system(size: 14, weight: .black, design: .rounded))
+                .tracking(2.5)
                 Text("Twoja droga. Twoje zasady.")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.65))
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.68))
             }
-            Spacer()
-            Button {
+            Spacer(minLength: 8)
+            ApexGlassIconButton(
+                systemName: "fuelpump.fill",
+                accessibilityTitle: "Stacje paliw w pobliżu",
+                highlighted: true
+            ) {
                 activeFuelSheet = .stations
-            } label: {
-                Image(systemName: "fuelpump.fill")
-                    .font(.system(size: 18, weight: .semibold))
-                    .frame(width: 46, height: 46)
-                    .background(.ultraThinMaterial, in: Circle())
-                    .overlay(Circle().stroke(.white.opacity(0.12), lineWidth: 1))
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Stacje paliw w pobliżu")
-            .accessibilityHint("Otwiera wyszukiwarkę stacji i cen paliw")
-
-            Button {
+            ApexGlassIconButton(
+                systemName: "slider.horizontal.3",
+                accessibilityTitle: "Ustawienia"
+            ) {
                 activeFuelSheet = .settings
-            } label: {
-                Image(systemName: "gearshape.fill")
-                    .font(.system(size: 18, weight: .semibold))
-                    .frame(width: 46, height: 46)
-                    .background(.ultraThinMaterial, in: Circle())
-                    .overlay(Circle().stroke(.white.opacity(0.12), lineWidth: 1))
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Ustawienia cen paliw")
         }
         .padding(.horizontal, 15)
-        .padding(.vertical, 12)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(.white.opacity(0.13), lineWidth: 1))
+        .padding(.vertical, 11)
+        .background {
+            RoundedRectangle(cornerRadius: 25, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 25, style: .continuous)
+                        .fill(LinearGradient(
+                            colors: [.white.opacity(0.12), .white.opacity(0.025)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ))
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: 25, style: .continuous)
+                        .stroke(.white.opacity(0.24), lineWidth: 1)
+                }
+                .shadow(color: .black.opacity(0.24), radius: 24, y: 10)
+        }
     }
 
     private func reportDetails(_ report: RoadReport) -> some View {
         HStack(spacing: 12) {
             Image(systemName: report.type.symbolName)
-                .font(.system(size: 18, weight: .bold))
+                .font(.system(size: 17, weight: .bold))
                 .foregroundStyle(.white)
                 .frame(width: 42, height: 42)
                 .background(Color(uiColor: report.type.markerColor), in: Circle())
@@ -111,44 +120,73 @@ struct MapScreen: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(report.type.displayName)
                     .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(.white)
                 Text(report.details ?? "Zgłoszenie • \(report.source.displayName) • \(report.updatedAt.formatted(date: .omitted, time: .shortened))")
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.68))
+                    .foregroundStyle(ApexGlassPalette.textSecondary)
                     .lineLimit(2)
             }
             Spacer()
-            Button {
+            ApexGlassIconButton(systemName: "xmark", accessibilityTitle: "Zamknij szczegóły zgłoszenia") {
                 selectedReport = nil
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.8))
-                    .frame(width: 30, height: 30)
-                    .background(.white.opacity(0.12), in: Circle())
             }
-            .accessibilityLabel("Zamknij szczegóły zgłoszenia")
         }
         .padding(13)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(.white.opacity(0.13), lineWidth: 1))
+        .background {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(.white.opacity(0.23), lineWidth: 1))
+                .shadow(color: .black.opacity(0.24), radius: 20, y: 8)
+        }
     }
 
-    private var bottomControls: some View {
+    private var bottomStatus: some View {
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(location.location == nil ? "Łączenie z GPS" : "GPS aktywny")
+            ZStack {
+                Circle()
+                    .fill(location.location == nil ? Color.orange.opacity(0.18) : ApexGlassPalette.accent.opacity(0.18))
+                    .frame(width: 40, height: 40)
+                Image(systemName: location.location == nil ? "location.slash.fill" : "location.fill")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(location.location == nil ? .orange : ApexGlassPalette.accent)
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(location.location == nil ? "Łączenie z GPS" : "Pozycja GPS")
                     .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
                 Text(location.location.map { currentLocation in
                     "Dokładność ±\(Int(currentLocation.horizontalAccuracy)) m"
                 } ?? locationStatusText)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.65))
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(ApexGlassPalette.textSecondary)
             }
-            Spacer(minLength: 0)
+            Spacer()
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(location.location == nil ? Color.orange : Color.green)
+                    .frame(width: 6, height: 6)
+                Text(location.location == nil ? "SZUKAM" : "AKTYWNY")
+                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                    .tracking(1)
+                    .foregroundStyle(location.location == nil ? .orange : .green)
+            }
         }
-        .padding(14)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(.white.opacity(0.13), lineWidth: 1))
+        .padding(.horizontal, 15)
+        .padding(.vertical, 12)
+        .background {
+            RoundedRectangle(cornerRadius: 23, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 23, style: .continuous)
+                        .fill(LinearGradient(
+                            colors: [.white.opacity(0.105), .white.opacity(0.018)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ))
+                }
+                .overlay(RoundedRectangle(cornerRadius: 23, style: .continuous).stroke(.white.opacity(0.23), lineWidth: 1))
+                .shadow(color: .black.opacity(0.26), radius: 22, y: 9)
+        }
     }
 
     private var locationButton: some View {
@@ -159,13 +197,17 @@ struct MapScreen: View {
             followsUser = true
             recenterToken += 1
         } label: {
-            Image(systemName: "location.fill")
+            Image(systemName: "location.north.fill")
                 .font(.system(size: 16, weight: .bold))
-                .foregroundStyle(.black)
-                .frame(width: 44, height: 44)
-                .background(Color(red: 0.55, green: 0.95, blue: 0.78), in: Circle())
-                .overlay(Circle().stroke(.white.opacity(0.7), lineWidth: 1))
-                .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
+                .foregroundStyle(ApexGlassPalette.accentSoft)
+                .frame(width: 48, height: 48)
+                .background {
+                    Circle()
+                        .fill(.ultraThinMaterial)
+                        .overlay(Circle().fill(ApexGlassPalette.accent.opacity(0.13)))
+                        .overlay(Circle().stroke(.white.opacity(0.34), lineWidth: 1))
+                        .shadow(color: .black.opacity(0.28), radius: 16, y: 7)
+                }
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Wróć do mojej lokalizacji")
