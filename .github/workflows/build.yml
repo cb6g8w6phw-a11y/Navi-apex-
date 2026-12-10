@@ -51,9 +51,7 @@ jobs:
             -derivedDataPath simulator-build \
             MARKETING_VERSION="$APP_VERSION" \
             CODE_SIGNING_ALLOWED=NO \
-            build > simulator.log 2>&1 \
-            || { grep -E "error:" simulator.log | tail -n 60; tail -n 40 simulator.log; exit 1; }
-          tail -n 5 simulator.log
+            build 2>&1 | tee simulator.log
 
       - name: Build iPhone device
         run: |
