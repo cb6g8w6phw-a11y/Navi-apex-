@@ -54,8 +54,8 @@ final class TomTomTrafficService {
         let iconCategory: String?
     }
 
-    func incidents(along route: [CLLocationCoordinate2D]) async -> [RoadReport] {
-        guard route.count > 1, let key = try? keyStore.load(), let key, !key.isEmpty else { return [] }
+    func incidents(along route: [LatLng]) async -> [RoadReport] {
+        guard route.count > 1, let key = try? keyStore.load(), !key.isEmpty else { return [] }
         let boxes = routeBoxes(route)
         guard !boxes.isEmpty else { return [] }
         var reportsByID: [String: RoadReport] = [:]
@@ -84,14 +84,14 @@ final class TomTomTrafficService {
         return Array(reportsByID.values)
     }
 
-    private func routeBoxes(_ route: [CLLocationCoordinate2D]) -> [String] {
+    private func routeBoxes(_ route: [LatLng]) -> [String] {
         let sampled = stride(from: 0, to: route.count, by: 18).map { route[$0] } + [route[route.count - 1]]
         return sampled.prefix(10).compactMap { point in
             let latPad = 0.025
-            let lonPad = 0.035 / max(0.35, cos(point.latitude * .pi / 180))
+            let lonPad = 0.035 / max(0.35, cos(point.lat * .pi / 180))
             let minLat = max(-90, point.latitude - latPad)
             let maxLat = min(90, point.latitude + latPad)
-            let minLon = max(-180, point.longitude - lonPad)
+            let minLon = max(-180, point.lng - lonPad)
             let maxLon = min(180, point.longitude + lonPad)
             return "\(minLon),\(minLat),\(maxLon),\(maxLat)"
         }
@@ -103,7 +103,7 @@ final class TomTomTrafficService {
         let type: RoadReportType
         switch category {
         case "accident": type = .accident
-        case "roadworks", "roadworks", "roadclosed", "laneclosed": type = .roadworks
+        case "roadworks", "roadclosed", "laneclosed": type = .roadworks
         default: type = .hazard
         }
         var details = incident.properties.events?.map(\.description).filter { !$0.isEmpty }.joined(separator: " • ") ?? ""
