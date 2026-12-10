@@ -56,7 +56,8 @@ enum ValhallaRouteError: LocalizedError {
 }
 
 enum ValhallaRouteService {
-    // Public FOSSGIS demo endpoint for prototyping; move behind Navi Apex API before production.
+    // Public FOSSGIS Valhalla demo endpoint. Best-effort service under fair-use limits;
+    // requests are made only when the user explicitly calculates or changes a route.
     private static let endpoint = URL(string: "https://valhalla1.openstreetmap.de/route")!
 
     static func calculate(from origin: CLLocationCoordinate2D, to destination: CLLocationCoordinate2D, mode: RouteTravelMode) async throws -> [RouteOption] {
@@ -64,7 +65,7 @@ enum ValhallaRouteService {
         request.httpMethod = "POST"
         request.timeoutInterval = 30
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("NaviApex-iOS-prototype", forHTTPHeaderField: "X-Client-Id")
+        request.setValue("Navi-Apex-iOS", forHTTPHeaderField: "X-Client-Id")
         request.httpBody = try JSONSerialization.data(withJSONObject: [
             "locations": [
                 ["lat": origin.latitude, "lon": origin.longitude],
