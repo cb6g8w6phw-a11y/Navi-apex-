@@ -1,6 +1,14 @@
 import SwiftUI
 import CoreLocation
 
+private struct DestinationSearchCategory: Identifiable {
+    let title: String
+    let symbol: String
+    let query: String
+
+    var id: String { query }
+}
+
 struct MapScreen: View {
     @StateObject private var location = LocationService()
     @State private var followsUser = true
@@ -19,6 +27,15 @@ struct MapScreen: View {
     @AppStorage("NaviApex.recentDestinationSearches") private var recentSearchesData = "[]"
     @AppStorage("NaviApex.preferredFuelKind") private var preferredFuelRawValue = FuelKind.diesel.rawValue
     @AppStorage("NaviApex.mapFuelStationLimit") private var mapFuelStationLimit = 5
+
+    private let searchCategories = [
+        DestinationSearchCategory(title: "Sklepy", symbol: "basket", query: "supermarket"),
+        DestinationSearchCategory(title: "Stacje paliw", symbol: "fuelpump.fill", query: "Tankstelle"),
+        DestinationSearchCategory(title: "Restauracje", symbol: "fork.knife", query: "Restaurant"),
+        DestinationSearchCategory(title: "Parkingi", symbol: "parkingsign.circle", query: "Parkplatz"),
+        DestinationSearchCategory(title: "Apteki", symbol: "cross.case", query: "Apotheke"),
+        DestinationSearchCategory(title: "Hotele", symbol: "bed.double", query: "Hotel")
+    ]
 
     private var recentSearches: [PlaceSearchResult] {
         guard let data = recentSearchesData.data(using: .utf8),
@@ -305,6 +322,49 @@ struct MapScreen: View {
             }
             .padding(.horizontal, 15)
             .padding(.vertical, 12)
+
+            Rectangle()
+                .fill(.white.opacity(0.12))
+                .frame(height: 1)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(searchCategories) { category in
+                        let isSelected = searchQuery == category.query
+                        Button {
+                            selectedDestination = nil
+                            if searchQuery == category.query {
+                                scheduleDestinationSearch(for: category.query)
+                            } else {
+                                searchQuery = category.query
+                            }
+                        } label: {
+                            HStack(spacing: 7) {
+                                Image(systemName: category.symbol)
+                                    .font(.system(size: 12, weight: .semibold))
+                                Text(category.title)
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .fixedSize()
+                            }
+                            .foregroundStyle(isSelected ? Color.black : Color.white.opacity(0.9))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 9)
+                            .background {
+                                Capsule()
+                                    .fill(isSelected ? ApexGlassPalette.accentSoft : Color.white.opacity(0.075))
+                                    .overlay {
+                                        Capsule()
+                                            .stroke(isSelected ? .white.opacity(0.35) : .white.opacity(0.15), lineWidth: 1)
+                                    }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Szukaj: \\(category.title)")
+                    }
+                }
+                .padding(.horizontal, 13)
+                .padding(.vertical, 10)
+            }
 
             if !searchResults.isEmpty {
                 Rectangle()
