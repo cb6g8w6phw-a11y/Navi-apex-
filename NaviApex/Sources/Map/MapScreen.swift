@@ -6,7 +6,13 @@ struct MapScreen: View {
     @State private var recenterToken = 0
     @State private var reports: [RoadReport] = []
     @State private var selectedReport: RoadReport?
-    @State private var showingFuelSettings = false
+    @State private var activeFuelSheet: FuelSheet?
+
+    private enum FuelSheet: String, Identifiable {
+        case stations
+        case settings
+        var id: String { rawValue }
+    }
 
     var body: some View {
         ZStack {
@@ -40,9 +46,15 @@ struct MapScreen: View {
         .background(Color.black)
         .onAppear { location.start() }
         .onDisappear { location.stop() }
-        .sheet(isPresented: $showingFuelSettings) {
-            FuelSettingsView()
-                .preferredColorScheme(.dark)
+        .sheet(item: $activeFuelSheet) { sheet in
+            switch sheet {
+            case .stations:
+                FuelStationsView(locationService: location)
+                    .preferredColorScheme(.dark)
+            case .settings:
+                FuelSettingsView()
+                    .preferredColorScheme(.dark)
+            }
         }
     }
 
@@ -58,7 +70,20 @@ struct MapScreen: View {
             }
             Spacer()
             Button {
-                showingFuelSettings = true
+                activeFuelSheet = .stations
+            } label: {
+                Image(systemName: "fuelpump.fill")
+                    .font(.system(size: 18, weight: .semibold))
+                    .frame(width: 46, height: 46)
+                    .background(.ultraThinMaterial, in: Circle())
+                    .overlay(Circle().stroke(.white.opacity(0.12), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Stacje paliw w pobliżu")
+            .accessibilityHint("Otwiera wyszukiwarkę stacji i cen paliw")
+
+            Button {
+                activeFuelSheet = .settings
             } label: {
                 Image(systemName: "gearshape.fill")
                     .font(.system(size: 18, weight: .semibold))
