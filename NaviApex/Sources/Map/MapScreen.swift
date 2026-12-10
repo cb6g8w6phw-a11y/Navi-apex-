@@ -118,6 +118,7 @@ struct MapScreen: View {
                     onSelectRoute: { selectedRoute = $0 },
                     onClose: { routeDestination = nil }
                 )
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 .padding(.horizontal, 10)
                 .padding(.bottom, 8)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
