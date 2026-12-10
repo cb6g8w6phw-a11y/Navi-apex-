@@ -3,7 +3,7 @@ import Foundation
 /// Waze community road report decoded from the SABRE Plus RT adapter.
 public struct WazeAlert: Hashable, Sendable, Identifiable {
     enum Kind: String, CaseIterable, Sendable { case police, accident, hazard, weather, roadworks, closure, jam }
-    let id: String
+    public let id: String
     let kind: Kind
     let subtype: String
     let location: LatLng
