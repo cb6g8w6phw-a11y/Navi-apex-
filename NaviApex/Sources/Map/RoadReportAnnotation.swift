@@ -20,31 +20,16 @@ final class RoadReportAnnotation: NSObject, MLNAnnotation {
 
 final class RoadReportAnnotationView: MLNAnnotationView {
     private let symbolView = UIImageView()
-    private let bubbleLayer = CAShapeLayer()
 
     override init(annotation: MLNAnnotation?, reuseIdentifier: String?) {
         super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
-        frame = CGRect(x: 0, y: 0, width: 18, height: 20)
+        frame = CGRect(x: 0, y: 0, width: 18, height: 18)
         backgroundColor = .clear
         isOpaque = false
 
-        let bubble = UIBezierPath(roundedRect: CGRect(x: 1, y: 1, width: 16, height: 14), cornerRadius: 5)
-        bubble.move(to: CGPoint(x: 5, y: 13))
-        bubble.addLine(to: CGPoint(x: 9, y: 19))
-        bubble.addLine(to: CGPoint(x: 13, y: 13))
-        bubble.close()
-        bubbleLayer.path = bubble.cgPath
-        bubbleLayer.fillColor = UIColor.systemOrange.cgColor
-        bubbleLayer.shadowColor = UIColor.black.cgColor
-        bubbleLayer.shadowOpacity = 0.18
-        bubbleLayer.shadowRadius = 1.5
-        bubbleLayer.shadowOffset = CGSize(width: 0, height: 1)
-        layer.addSublayer(bubbleLayer)
-
-        symbolView.frame = CGRect(x: 4, y: 3, width: 10, height: 10)
+        symbolView.frame = bounds
         symbolView.contentMode = .scaleAspectFit
-        symbolView.tintColor = .white
-        symbolView.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 9, weight: .bold)
+        symbolView.clipsToBounds = false
         addSubview(symbolView)
 
         if let item = annotation as? RoadReportAnnotation {
@@ -57,8 +42,7 @@ final class RoadReportAnnotationView: MLNAnnotationView {
     }
 
     func configure(for report: RoadReport) {
-        bubbleLayer.fillColor = report.mapMarkerColor.cgColor
-        symbolView.image = UIImage(systemName: report.mapSymbolName)
+        symbolView.image = report.mapIconImage ?? UIImage(systemName: report.mapSymbolName)
         accessibilityLabel = report.mapDisplayTitle
     }
 }
@@ -165,17 +149,52 @@ extension RoadReport {
     var mapMarkerColor: UIColor {
         guard source == .imported else { return type.markerColor }
         let title = mapDisplayTitle.lowercased()
-        if title.contains("policja") || title.contains("patrol") || title.contains("kontrola") {
+        if title.contains("polic") || title.contains("patrol") || title.contains("kontroll") {
             return UIColor(red: 0.16, green: 0.43, blue: 0.91, alpha: 1)
         }
-        if title.contains("korek") || title.contains("zator") || title.contains("spowolnienie") ||
-            title.contains("wypadek") || title.contains("kolizja") || title.contains("fotoradar") ||
-            title.contains("pomiar prędkości") || title.contains("zamknięta") {
+        if title.contains("stau") || title.contains("korek") || title.contains("unfall") ||
+            title.contains("wypadek") || title.contains("blitzer") || title.contains("fotoradar") {
             return UIColor(red: 0.88, green: 0.20, blue: 0.24, alpha: 1)
         }
-        if title.contains("mgła") || title.contains("pogoda") || title.contains("śliska") || title.contains("zalana") {
+        if title.contains("wetter") || title.contains("pogod") || title.contains("mgła") {
             return UIColor(red: 0.20, green: 0.55, blue: 0.88, alpha: 1)
         }
         return UIColor(red: 0.96, green: 0.58, blue: 0.12, alpha: 1)
+    }
+
+    var mapIconIndex: Int {
+        let title = mapDisplayTitle.lowercased()
+        if title.contains("blitz") || title.contains("radar") || title.contains("kamera") || title.contains("camera") { return 0 }
+        if title.contains("polic") || title.contains("patrol") || title.contains("kontroll") { return 1 }
+        if title.contains("unfall") || title.contains("wypad") || title.contains("koliz") { return 2 }
+        if title.contains("stau") || title.contains("korek") || title.contains("zator") { return 3 }
+        if title.contains("stockend") || title.contains("spowol") || title.contains("slow traffic") { return 4 }
+        if title.contains("wetter") || title.contains("pogod") || title.contains("mgła") || title.contains("weather") { return 8 }
+        if title.contains("baustell") || title.contains("robot") || title.contains("construction") { return 11 }
+        if title.contains("sperr") || title.contains("gesperr") || title.contains("closure") || title.contains("blokad") { return 12 }
+        if title.contains("tier") || title.contains("animal") || title.contains("zwier") { return 13 }
+        if title.contains("radfahr") || title.contains("cyclist") || title.contains("rower") { return 14 }
+        if title.contains("seitenstreif") || title.contains("pobocz") || title.contains("fahrzeug am straßenrand") { return 6 }
+        if title.contains("gefahr") || title.contains("hazard") || title.contains("niebezpiec") {
+            if title.contains("straße") || title.contains("road") || title.contains("droga") { return 5 }
+            return 7
+        }
+        switch type {
+        case .speedCamera, .redLightCamera, .averageSpeedCamera, .mobileSpeedCamera: return 0
+        case .police, .policeAircraft: return 1
+        case .accident: return 2
+        case .roadworks: return 11
+        case .hazard: return 7
+        }
+    }
+
+    var mapIconImage: UIImage? {
+        guard let atlas = UIImage(named: "WazeReportIcons")?.cgImage else { return nil }
+        let cell: CGFloat = 24
+        let column = mapIconIndex % 4
+        let row = mapIconIndex / 4
+        let rect = CGRect(x: CGFloat(column) * cell, y: CGFloat(row) * cell, width: cell, height: cell)
+        guard let icon = atlas.cropping(to: rect) else { return nil }
+        return UIImage(cgImage: icon, scale: 1, orientation: .up)
     }
 }
