@@ -59,21 +59,50 @@ struct MapScreen: View {
     }
 
     private var header: some View {
-        HStack(spacing: 13) {
+        HStack(spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [ApexGlassPalette.accentSoft.opacity(0.95), ApexGlassPalette.accent.opacity(0.72)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .frame(width: 44, height: 44)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 15, style: .continuous)
+                            .stroke(.white.opacity(0.48), lineWidth: 1)
+                    }
+                    .shadow(color: ApexGlassPalette.accent.opacity(0.22), radius: 12, y: 4)
+                Image(systemName: "location.north.circle.fill")
+                    .font(.system(size: 23, weight: .semibold))
+                    .foregroundStyle(Color.black.opacity(0.82))
+            }
+
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 7) {
+                HStack(spacing: 5) {
                     Text("NAVI")
                         .foregroundStyle(.white)
                     Text("APEX")
-                        .foregroundStyle(ApexGlassPalette.accent)
+                        .foregroundStyle(ApexGlassPalette.accentSoft)
                 }
-                .font(.system(size: 14, weight: .black, design: .rounded))
-                .tracking(2.5)
-                Text("Twoja droga. Twoje zasady.")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.68))
+                .font(.system(size: 15, weight: .black, design: .rounded))
+                .tracking(2.2)
+
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(location.location == nil ? Color.orange : Color.green)
+                        .frame(width: 5, height: 5)
+                    Text(location.location == nil ? "ŁĄCZENIE Z GPS" : "GOTOWY DO DROGI")
+                        .font(.system(size: 8, weight: .bold, design: .rounded))
+                        .tracking(1.05)
+                        .foregroundStyle(ApexGlassPalette.textSecondary)
+                }
             }
-            Spacer(minLength: 8)
+
+            Spacer(minLength: 4)
+
             ApexGlassIconButton(
                 systemName: "fuelpump.fill",
                 accessibilityTitle: "Stacje paliw w pobliżu",
@@ -81,31 +110,41 @@ struct MapScreen: View {
             ) {
                 activeFuelSheet = .stations
             }
+
             ApexGlassIconButton(
                 systemName: "slider.horizontal.3",
-                accessibilityTitle: "Ustawienia"
+                accessibilityTitle: "Ustawienia paliwa"
             ) {
                 activeFuelSheet = .settings
             }
         }
-        .padding(.horizontal, 15)
-        .padding(.vertical, 11)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
         .background {
-            RoundedRectangle(cornerRadius: 25, style: .continuous)
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
                 .fill(.ultraThinMaterial)
                 .overlay {
-                    RoundedRectangle(cornerRadius: 25, style: .continuous)
-                        .fill(LinearGradient(
-                            colors: [.white.opacity(0.12), .white.opacity(0.025)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ))
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [.white.opacity(0.17), .white.opacity(0.045), .clear],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
                 }
                 .overlay {
-                    RoundedRectangle(cornerRadius: 25, style: .continuous)
-                        .stroke(.white.opacity(0.24), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .stroke(
+                            LinearGradient(
+                                colors: [.white.opacity(0.42), .white.opacity(0.13), .white.opacity(0.07)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 1
+                        )
                 }
-                .shadow(color: .black.opacity(0.24), radius: 24, y: 10)
+                .shadow(color: .black.opacity(0.30), radius: 26, x: 0, y: 12)
         }
     }
 
@@ -144,48 +183,67 @@ struct MapScreen: View {
         HStack(spacing: 12) {
             ZStack {
                 Circle()
-                    .fill(location.location == nil ? Color.orange.opacity(0.18) : ApexGlassPalette.accent.opacity(0.18))
-                    .frame(width: 40, height: 40)
+                    .fill(location.location == nil ? Color.orange.opacity(0.16) : ApexGlassPalette.accent.opacity(0.16))
+                    .frame(width: 42, height: 42)
+                Circle()
+                    .stroke(.white.opacity(0.12), lineWidth: 1)
+                    .frame(width: 42, height: 42)
                 Image(systemName: location.location == nil ? "location.slash.fill" : "location.fill")
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(location.location == nil ? .orange : ApexGlassPalette.accent)
+                    .foregroundStyle(location.location == nil ? .orange : ApexGlassPalette.accentSoft)
             }
-            VStack(alignment: .leading, spacing: 3) {
-                Text(location.location == nil ? "Łączenie z GPS" : "Pozycja GPS")
-                    .font(.system(size: 13, weight: .semibold))
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(location.location == nil ? "Sygnał GPS" : "Pozycja ustalona")
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
                 Text(location.location.map { currentLocation in
                     "Dokładność ±\(Int(currentLocation.horizontalAccuracy)) m"
                 } ?? locationStatusText)
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(ApexGlassPalette.textSecondary)
+                    .lineLimit(1)
             }
-            Spacer()
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(location.location == nil ? Color.orange : Color.green)
-                    .frame(width: 6, height: 6)
-                Text(location.location == nil ? "SZUKAM" : "AKTYWNY")
-                    .font(.system(size: 9, weight: .bold, design: .rounded))
-                    .tracking(1)
-                    .foregroundStyle(location.location == nil ? .orange : .green)
+
+            Spacer(minLength: 5)
+
+            VStack(alignment: .trailing, spacing: 5) {
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(location.location == nil ? Color.orange : Color.green)
+                        .frame(width: 6, height: 6)
+                    Text(location.location == nil ? "SZUKAM" : "GPS LIVE")
+                        .font(.system(size: 9, weight: .heavy, design: .rounded))
+                        .tracking(0.9)
+                        .foregroundStyle(location.location == nil ? .orange : .green)
+                }
+                Text("NAVI APEX")
+                    .font(.system(size: 8, weight: .bold, design: .rounded))
+                    .tracking(1.2)
+                    .foregroundStyle(.white.opacity(0.38))
             }
         }
         .padding(.horizontal, 15)
         .padding(.vertical, 12)
         .background {
-            RoundedRectangle(cornerRadius: 23, style: .continuous)
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .fill(.ultraThinMaterial)
                 .overlay {
-                    RoundedRectangle(cornerRadius: 23, style: .continuous)
-                        .fill(LinearGradient(
-                            colors: [.white.opacity(0.105), .white.opacity(0.018)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ))
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [.white.opacity(0.15), .white.opacity(0.035), .clear],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
                 }
-                .overlay(RoundedRectangle(cornerRadius: 23, style: .continuous).stroke(.white.opacity(0.23), lineWidth: 1))
-                .shadow(color: .black.opacity(0.26), radius: 22, y: 9)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .stroke(.white.opacity(0.27), lineWidth: 1
+                        )
+                }
+                .shadow(color: .black.opacity(0.30), radius: 24, x: 0, y: 10)
         }
     }
 
