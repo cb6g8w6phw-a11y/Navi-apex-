@@ -118,8 +118,8 @@ struct MapLibreView: UIViewRepresentable {
         mapView.addAnnotation(line)
         RouteDiagnostics.log("MAPA: linia dodana do MapLibre")
 
-        let latitudes = coordinates.map(\\.latitude)
-        let longitudes = coordinates.map(\\.longitude)
+        let latitudes = coordinates.map(\.latitude)
+        let longitudes = coordinates.map(\.longitude)
         guard let south = latitudes.min(),
               let north = latitudes.max(),
               let west = longitudes.min(),
