@@ -1,9 +1,9 @@
 import Foundation
 
-struct LatLng: Hashable, Sendable {
-    let lat: Double
-    let lng: Double
-    init(_ lat: Double, _ lng: Double) { self.lat = lat; self.lng = lng }
+public struct LatLng: Hashable, Sendable {
+    public let lat: Double
+    public let lng: Double
+    public init(_ lat: Double, _ lng: Double) { self.lat = lat; self.lng = lng }
 }
 
 enum Overpass {

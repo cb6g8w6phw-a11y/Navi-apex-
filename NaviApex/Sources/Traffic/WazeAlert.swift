@@ -1,7 +1,7 @@
 import Foundation
 
 /// Waze community road report decoded from the SABRE Plus RT adapter.
-struct WazeAlert: Hashable, Sendable, Identifiable {
+public struct WazeAlert: Hashable, Sendable, Identifiable {
     enum Kind: String, CaseIterable, Sendable { case police, accident, hazard, weather, roadworks, closure, jam }
     let id: String
     let kind: Kind
@@ -63,13 +63,13 @@ struct WazeAlert: Hashable, Sendable, Identifiable {
     }
 }
 
-enum Waze {
-    struct Status: Sendable {
-        var at: Date
-        var code: Int
-        var count: Int
-        var types: [String: Int] = [:]
-        init(at: Date, code: Int, count: Int, types: [String: Int] = [:]) {
+public enum Waze {
+    public struct Status: Sendable {
+        public var at: Date
+        public var code: Int
+        public var count: Int
+        public var types: [String: Int] = [:]
+        public init(at: Date, code: Int, count: Int, types: [String: Int] = [:]) {
             self.at = at; self.code = code; self.count = count; self.types = types
         }
     }
