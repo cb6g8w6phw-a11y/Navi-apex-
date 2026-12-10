@@ -20,23 +20,33 @@ final class RoadReportAnnotation: NSObject, MLNAnnotation {
 
 final class RoadReportAnnotationView: MLNAnnotationView {
     private let symbolView = UIImageView()
+    private let bubbleLayer = CAShapeLayer()
 
     override init(annotation: MLNAnnotation?, reuseIdentifier: String?) {
         super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
-        frame = CGRect(x: 0, y: 0, width: 18, height: 18)
+        frame = CGRect(x: 0, y: 0, width: 18, height: 20)
         backgroundColor = .clear
         isOpaque = false
-        layer.cornerRadius = 9
-        layer.borderWidth = 1
-        layer.borderColor = UIColor.white.cgColor
-        layer.shadowColor = UIColor.black.cgColor
-        layer.shadowOpacity = 0.16
-        layer.shadowRadius = 2
-        layer.shadowOffset = CGSize(width: 0, height: 1)
-        symbolView.frame = bounds.insetBy(dx: 4, dy: 4)
+
+        let bubble = UIBezierPath(roundedRect: CGRect(x: 1, y: 1, width: 16, height: 14), cornerRadius: 5)
+        bubble.move(to: CGPoint(x: 5, y: 13))
+        bubble.addLine(to: CGPoint(x: 9, y: 19))
+        bubble.addLine(to: CGPoint(x: 13, y: 13))
+        bubble.close()
+        bubbleLayer.path = bubble.cgPath
+        bubbleLayer.fillColor = UIColor.systemOrange.cgColor
+        bubbleLayer.shadowColor = UIColor.black.cgColor
+        bubbleLayer.shadowOpacity = 0.18
+        bubbleLayer.shadowRadius = 1.5
+        bubbleLayer.shadowOffset = CGSize(width: 0, height: 1)
+        layer.addSublayer(bubbleLayer)
+
+        symbolView.frame = CGRect(x: 4, y: 3, width: 10, height: 10)
         symbolView.contentMode = .scaleAspectFit
         symbolView.tintColor = .white
+        symbolView.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 9, weight: .bold)
         addSubview(symbolView)
+
         if let item = annotation as? RoadReportAnnotation {
             configure(for: item.report)
         }
@@ -47,7 +57,7 @@ final class RoadReportAnnotationView: MLNAnnotationView {
     }
 
     func configure(for report: RoadReport) {
-        backgroundColor = report.type.markerColor
+        bubbleLayer.fillColor = report.mapMarkerColor.cgColor
         symbolView.image = UIImage(systemName: report.mapSymbolName)
         accessibilityLabel = report.mapDisplayTitle
     }
@@ -72,7 +82,7 @@ extension RoadReportType {
         switch self {
         case .speedCamera, .mobileSpeedCamera, .averageSpeedCamera: "camera.fill"
         case .redLightCamera: "trafficlight.fill"
-        case .police, .policeAircraft: "shield.lefthalf.filled"
+        case .police, .policeAircraft: "person.fill"
         case .accident: "car.fill"
         case .hazard: "exclamationmark.triangle.fill"
         case .roadworks: "cone.fill"
@@ -82,15 +92,15 @@ extension RoadReportType {
     var markerColor: UIColor {
         switch self {
         case .speedCamera, .mobileSpeedCamera, .averageSpeedCamera, .redLightCamera:
-            UIColor(red: 0.92, green: 0.24, blue: 0.22, alpha: 1)
+            UIColor(red: 0.88, green: 0.20, blue: 0.24, alpha: 1)
         case .police, .policeAircraft:
-            UIColor(red: 0.18, green: 0.43, blue: 0.95, alpha: 1)
+            UIColor(red: 0.16, green: 0.43, blue: 0.91, alpha: 1)
         case .accident:
-            UIColor(red: 1, green: 0.48, blue: 0.12, alpha: 1)
+            UIColor(red: 0.91, green: 0.25, blue: 0.22, alpha: 1)
         case .hazard:
-            UIColor(red: 0.98, green: 0.72, blue: 0.12, alpha: 1)
+            UIColor(red: 0.96, green: 0.58, blue: 0.12, alpha: 1)
         case .roadworks:
-            UIColor(red: 0.88, green: 0.48, blue: 0.12, alpha: 1)
+            UIColor(red: 0.96, green: 0.53, blue: 0.12, alpha: 1)
         }
     }
 }
@@ -100,11 +110,10 @@ extension RoadReportSource {
         switch self {
         case .community: "społeczność"
         case .official: "źródło oficjalne"
-        case .imported: "import"
+        case .imported: "Waze"
         }
     }
 }
-
 
 extension RoadReport {
     var mapDisplayTitle: String {
@@ -133,7 +142,7 @@ extension RoadReport {
             return "cloud.fill"
         }
         if title.contains("zamknięta") {
-            return "xmark.octagon.fill"
+            return "xmark"
         }
         if title.contains("dziura") || title.contains("przeszkoda") || title.contains("zagrożenie") {
             return "exclamationmark.triangle.fill"
@@ -142,7 +151,7 @@ extension RoadReport {
             return "cone.fill"
         }
         if title.contains("policja") || title.contains("patrol") || title.contains("kontrola") {
-            return "shield.lefthalf.filled"
+            return "person.fill"
         }
         if title.contains("wypadek") || title.contains("kolizja") || title.contains("auto na") {
             return "car.fill"
@@ -151,5 +160,22 @@ extension RoadReport {
             return "camera.fill"
         }
         return type.symbolName
+    }
+
+    var mapMarkerColor: UIColor {
+        guard source == .imported else { return type.markerColor }
+        let title = mapDisplayTitle.lowercased()
+        if title.contains("policja") || title.contains("patrol") || title.contains("kontrola") {
+            return UIColor(red: 0.16, green: 0.43, blue: 0.91, alpha: 1)
+        }
+        if title.contains("korek") || title.contains("zator") || title.contains("spowolnienie") ||
+            title.contains("wypadek") || title.contains("kolizja") || title.contains("fotoradar") ||
+            title.contains("pomiar prędkości") || title.contains("zamknięta") {
+            return UIColor(red: 0.88, green: 0.20, blue: 0.24, alpha: 1)
+        }
+        if title.contains("mgła") || title.contains("pogoda") || title.contains("śliska") || title.contains("zalana") {
+            return UIColor(red: 0.20, green: 0.55, blue: 0.88, alpha: 1)
+        }
+        return UIColor(red: 0.96, green: 0.58, blue: 0.12, alpha: 1)
     }
 }
