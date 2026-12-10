@@ -61,6 +61,16 @@ enum ValhallaRouteService {
     private static let endpoint = URL(string: "https://valhalla1.openstreetmap.de/route")!
 
     static func calculate(from origin: CLLocationCoordinate2D, to destination: CLLocationCoordinate2D, mode: RouteTravelMode) async throws -> [RouteOption] {
+        if mode == .car,
+           let savedKey = try? RoutingAPIKeyStore().load(),
+           let apiKey = savedKey,
+           !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return try await calculateOpenRouteService(from: origin, to: destination, apiKey: apiKey)
+        }
+        return try await calculateValhalla(from: origin, to: destination, mode: mode)
+    }
+
+    private static func calculateValhalla(from origin: CLLocationCoordinate2D, to destination: CLLocationCoordinate2D, mode: RouteTravelMode) async throws -> [RouteOption] {
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
         request.timeoutInterval = 30
@@ -120,6 +130,118 @@ enum ValhallaRouteService {
         }
         guard !options.isEmpty else { throw ValhallaRouteError.noRoute }
         return options
+    }
+
+    private static func calculateOpenRouteService(from origin: CLLocationCoordinate2D, to destination: CLLocationCoordinate2D, apiKey: String) async throws -> [RouteOption] {
+        guard let url = URL(string: "https://api.heigit.org/openrouteservice/v2/directions/driving-car") else {
+            throw ValhallaRouteError.invalidResponse
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 30
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(apiKey, forHTTPHeaderField: "Authorization")
+
+        let straightLineMeters = CLLocation(latitude: origin.latitude, longitude: origin.longitude)
+            .distance(from: CLLocation(latitude: destination.latitude, longitude: destination.longitude))
+        var body: [String: Any] = [
+            "coordinates": [
+                [origin.longitude, origin.latitude],
+                [destination.longitude, destination.latitude]
+            ],
+            "instructions": true,
+            "language": "pl",
+            "units": "m",
+            "geometry": true
+        ]
+        if straightLineMeters <= 95_000 {
+            body["alternative_routes"] = [
+                "target_count": 2,
+                "weight_factor": 1.4,
+                "share_factor": 0.6
+            ]
+        }
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw ValhallaRouteError.invalidResponse }
+        guard (200..<300).contains(http.statusCode) else {
+            if http.statusCode == 401 {
+                throw ValhallaRouteError.server("Klucz OpenRouteService jest nieprawidłowy. Sprawdź go w ustawieniach nawigacji.")
+            }
+            if http.statusCode == 403 {
+                throw ValhallaRouteError.server("OpenRouteService odrzucił żądanie. Sprawdź aktywność klucza i dzienny limit.")
+            }
+            if http.statusCode == 429 {
+                throw ValhallaRouteError.server("Wykorzystano limit zapytań na minutę. Odczekaj chwilę i spróbuj ponownie.")
+            }
+            if let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let error = root["error"] as? [String: Any],
+               let message = error["message"] as? String {
+                throw ValhallaRouteError.server(message)
+            }
+            throw ValhallaRouteError.server("OpenRouteService zwrócił błąd HTTP \(http.statusCode).")
+        }
+
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let routeObjects = root["routes"] as? [[String: Any]] else {
+            throw ValhallaRouteError.invalidResponse
+        }
+
+        let options = routeObjects.enumerated().compactMap { index, route -> RouteOption? in
+            guard let summary = route["summary"] as? [String: Any],
+                  let geometry = route["geometry"] as? String else { return nil }
+            let coordinates = decodePolyline(geometry, precision: 100_000)
+            guard coordinates.count > 1 else { return nil }
+            let segments = route["segments"] as? [[String: Any]] ?? []
+            let stepObjects = segments.flatMap { $0["steps"] as? [[String: Any]] ?? [] }
+            let maneuvers = stepObjects.enumerated().compactMap { stepIndex, step -> RouteManeuver? in
+                guard let instruction = step["instruction"] as? String,
+                      !instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+                return RouteManeuver(
+                    id: "ors-\(index)-\(stepIndex)",
+                    instruction: instruction,
+                    distanceKilometers: ((step["distance"] as? NSNumber)?.doubleValue ?? 0) / 1000,
+                    durationSeconds: (step["duration"] as? NSNumber)?.doubleValue ?? 0
+                )
+            }
+            return RouteOption(
+                id: "ors-\(index)-\(UUID().uuidString)",
+                distanceKilometers: ((summary["distance"] as? NSNumber)?.doubleValue ?? 0) / 1000,
+                durationSeconds: (summary["duration"] as? NSNumber)?.doubleValue ?? 0,
+                coordinates: coordinates,
+                maneuvers: maneuvers,
+                title: index == 0 ? "Najszybsza" : "Alternatywa \(index)"
+            )
+        }
+        guard !options.isEmpty else { throw ValhallaRouteError.noRoute }
+        return options
+    }
+
+    private static func decodePolyline(_ encoded: String, precision: Double) -> [CLLocationCoordinate2D] {
+        let bytes = Array(encoded.utf8)
+        var index = 0, latitude = 0, longitude = 0
+        var coordinates: [CLLocationCoordinate2D] = []
+        func readDelta() -> Int? {
+            var value = 0, shift = 0
+            while index < bytes.count {
+                let byte = Int(bytes[index]) - 63
+                index += 1
+                value |= (byte & 0x1f) << shift
+                shift += 5
+                if byte < 0x20 { return (value & 1) == 1 ? ~(value >> 1) : value >> 1 }
+                if shift > 30 { return nil }
+            }
+            return nil
+        }
+        while index < bytes.count {
+            guard let latDelta = readDelta(), let lonDelta = readDelta() else { break }
+            latitude += latDelta
+            longitude += lonDelta
+            coordinates.append(CLLocationCoordinate2D(latitude: Double(latitude) / precision, longitude: Double(longitude) / precision))
+        }
+        return coordinates
     }
 
     private static func decodePolyline6(_ encoded: String) -> [CLLocationCoordinate2D] {
