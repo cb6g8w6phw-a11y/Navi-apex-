@@ -225,21 +225,42 @@ struct MapScreen: View {
 
     private var destinationSearch: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 11) {
+            HStack(spacing: 12) {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(ApexGlassPalette.accentSoft)
+                    .frame(width: 38, height: 38)
+                    .background {
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .fill(ApexGlassPalette.accent.opacity(0.13))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                    .stroke(.white.opacity(0.12), lineWidth: 1)
+                            }
+                    }
 
-                TextField("Dokąd jedziemy?", text: $searchQuery)
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(.white)
-                    .textInputAutocapitalization(.words)
-                    .autocorrectionDisabled()
-                    .submitLabel(.search)
+                VStack(alignment: .leading, spacing: 3) {
+                    TextField("Dokąd jedziemy?", text: $searchQuery)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .textInputAutocapitalization(.words)
+                        .autocorrectionDisabled()
+                        .submitLabel(.search)
+
+                    Text("WYSZUKIWANIE MIEJSC")
+                        .font(.system(size: 8, weight: .bold, design: .rounded))
+                        .tracking(1.15)
+                        .foregroundStyle(ApexGlassPalette.textSecondary)
+                }
+
+                Spacer(minLength: 2)
 
                 if isSearching {
                     ProgressView()
                         .tint(ApexGlassPalette.accentSoft)
+                        .frame(width: 34, height: 34)
+                        .background(.white.opacity(0.07), in: Circle())
+                        .accessibilityLabel("Wyszukiwanie")
                 } else if !searchQuery.isEmpty {
                     Button {
                         searchTask?.cancel()
@@ -249,21 +270,43 @@ struct MapScreen: View {
                         isSearching = false
                         selectedDestination = nil
                     } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 18))
-                            .foregroundStyle(.white.opacity(0.65))
+                        Image(systemName: "xmark")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(.white.opacity(0.78))
+                            .frame(width: 32, height: 32)
+                            .background(.white.opacity(0.09), in: Circle())
+                            .overlay(Circle().stroke(.white.opacity(0.14), lineWidth: 1))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Wyczyść wyszukiwanie")
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 14)
+            .padding(.horizontal, 15)
+            .padding(.vertical, 12)
 
             if !searchResults.isEmpty {
                 Rectangle()
                     .fill(.white.opacity(0.13))
                     .frame(height: 1)
+
+                HStack {
+                    Text("WYNIKI WYSZUKIWANIA")
+                        .font(.system(size: 9, weight: .bold, design: .rounded))
+                        .tracking(1.2)
+                        .foregroundStyle(ApexGlassPalette.textSecondary)
+
+                    Spacer()
+
+                    Text("\(searchResults.count)")
+                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                        .foregroundStyle(ApexGlassPalette.accentSoft)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(ApexGlassPalette.accent.opacity(0.14), in: Capsule())
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .padding(.bottom, 5)
 
                 ScrollView {
                     LazyVStack(spacing: 0) {
@@ -275,54 +318,83 @@ struct MapScreen: View {
                                     Image(systemName: result.categorySymbol)
                                         .font(.system(size: 17, weight: .semibold))
                                         .foregroundStyle(ApexGlassPalette.accentSoft)
-                                        .frame(width: 30)
+                                        .frame(width: 40, height: 40)
+                                        .background {
+                                            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                                .fill(ApexGlassPalette.accent.opacity(0.13))
+                                                .overlay {
+                                                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                                        .stroke(.white.opacity(0.13), lineWidth: 1)
+                                                }
+                                        }
 
-                                    VStack(alignment: .leading, spacing: 3) {
+                                    VStack(alignment: .leading, spacing: 4) {
                                         Text(result.title)
                                             .font(.system(size: 14, weight: .semibold))
                                             .foregroundStyle(.white)
                                             .lineLimit(1)
-                                        Text(result.category)
-                                            .font(.system(size: 10, weight: .bold))
+
+                                        Text(result.category.uppercased())
+                                            .font(.system(size: 8, weight: .bold, design: .rounded))
+                                            .tracking(0.8)
                                             .foregroundStyle(ApexGlassPalette.accentSoft)
                                             .lineLimit(1)
-                                        Text(result.subtitle.isEmpty ? "Adres nie jest dostępny w danych Google Maps" : result.subtitle)
-                                            .font(.system(size: 11, weight: .medium))
+
+                                        Text(result.subtitle.isEmpty ? "Adres niedostępny" : result.subtitle)
+                                            .font(.system(size: 10, weight: .medium))
                                             .foregroundStyle(ApexGlassPalette.textSecondary)
                                             .lineLimit(2)
                                     }
+
                                     Spacer(minLength: 4)
-                                    Image(systemName: "arrow.up.left")
+
+                                    Image(systemName: "arrow.up.right")
                                         .font(.system(size: 11, weight: .bold))
-                                        .foregroundStyle(.white.opacity(0.45))
+                                        .foregroundStyle(.white.opacity(0.55))
+                                        .frame(width: 28, height: 28)
+                                        .background(.white.opacity(0.07), in: Circle())
                                 }
                                 .padding(.horizontal, 15)
-                                .padding(.vertical, 11)
+                                .padding(.vertical, 10)
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
 
                             if result.id != searchResults.last?.id {
                                 Rectangle()
-                                    .fill(.white.opacity(0.08))
+                                    .fill(.white.opacity(0.075))
                                     .frame(height: 1)
-                                    .padding(.leading, 56)
+                                    .padding(.leading, 67)
                             }
                         }
                     }
+                    .padding(.bottom, 5)
                 }
-                .frame(maxHeight: 230)
+                .frame(maxHeight: 250)
+            } else if isSearching {
+                HStack(spacing: 9) {
+                    ProgressView()
+                        .tint(ApexGlassPalette.accentSoft)
+                    Text("Szukam pasujących miejsc…")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(ApexGlassPalette.textSecondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 17)
+                .padding(.bottom, 13)
             } else if let searchError {
-                HStack(spacing: 8) {
-                    Image(systemName: "info.circle")
+                HStack(spacing: 9) {
+                    Image(systemName: "mappin.slash")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(ApexGlassPalette.accentSoft)
                     Text(searchError)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(ApexGlassPalette.textSecondary)
                         .lineLimit(2)
                 }
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(ApexGlassPalette.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 12)
+                .padding(.horizontal, 17)
+                .padding(.bottom, 13)
             } else if searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).count < 3,
                       !searchQuery.isEmpty,
                       selectedDestination?.title != searchQuery {
@@ -330,29 +402,37 @@ struct MapScreen: View {
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(ApexGlassPalette.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 12)
+                    .padding(.horizontal, 17)
+                    .padding(.bottom, 13)
             }
         }
         .background {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .fill(.ultraThinMaterial)
                 .overlay {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
                         .fill(
                             LinearGradient(
-                                colors: [.white.opacity(0.15), .white.opacity(0.035), .clear],
+                                colors: [.white.opacity(0.17), .white.opacity(0.045), .clear],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             )
                         )
                 }
                 .overlay {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .stroke(.white.opacity(0.28), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .stroke(
+                            LinearGradient(
+                                colors: [.white.opacity(0.38), .white.opacity(0.15), .white.opacity(0.07)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 1
+                        )
                 }
-                .shadow(color: .black.opacity(0.30), radius: 24, x: 0, y: 10)
+                .shadow(color: .black.opacity(0.32), radius: 26, x: 0, y: 11)
         }
+        .animation(.easeInOut(duration: 0.18), value: searchResults.count)
     }
 
     private func scheduleDestinationSearch(for rawQuery: String) {
