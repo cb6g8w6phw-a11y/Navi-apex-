@@ -295,11 +295,10 @@ struct VehicleProfileView: View {
     }
 
     private func saveVehicleData() {
-        focusedField = nil
+        // Only the three fuel values are required. The odometer is optional.
         guard let tank = Self.parse(tankCapacityText), tank > 0,
               let remaining = Self.parse(fuelRemainingText), remaining >= 0,
-              let consumption = Self.parse(averageConsumptionText), consumption > 0,
-              let distance = Self.parse(odometerText), distance >= 0 else {
+              let consumption = Self.parse(averageConsumptionText), consumption > 0 else {
             showValidationError = true
             savedMessage = false
             return
@@ -308,15 +307,24 @@ struct VehicleProfileView: View {
         tankCapacity = tank
         fuelRemaining = remaining
         averageConsumption = consumption
-        odometer = distance
+        if let distance = Self.parse(odometerText), distance >= 0 {
+            odometer = distance
+        }
         showValidationError = false
         savedMessage = true
+        focusedField = nil
     }
 
     private static func parse(_ text: String) -> Double? {
-        let normalized = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+
+        // Accept Polish decimal commas, decimal dots, and accidental spaces.
+        let normalized = trimmed
+            .replacingOccurrences(of: " ", with: "")
+            .replacingOccurrences(of: "\\u{00a0}", with: "")
             .replacingOccurrences(of: ",", with: ".")
-        guard !normalized.isEmpty, let value = Double(normalized), value.isFinite else { return nil }
+        guard let value = Double(normalized), value.isFinite else { return nil }
         return value
     }
 
