@@ -147,15 +147,45 @@ struct VehicleProfileView: View {
     }
 
     private func numberField(_ title: String, value: Binding<Double>, suffix: String) -> some View {
+        NumericInputField(title: title, value: value, suffix: suffix)
+    }
+}
+
+private struct NumericInputField: View {
+    let title: String
+    @Binding var value: Double
+    let suffix: String
+    @State private var text = ""
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(.caption.weight(.medium))
                 .foregroundStyle(ApexGlassPalette.textSecondary)
             HStack(spacing: 8) {
-                TextField("0", value: value, format: .number.precision(.fractionLength(0...1)))
+                TextField("0", text: $text)
                     .keyboardType(.decimalPad)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(.white)
+                    .focused($isFocused)
+                    .onChange(of: text) { newValue in
+                        let normalized = newValue.replacingOccurrences(of: ",", with: ".")
+                        if let parsed = Double(normalized), parsed.isFinite, parsed >= 0 {
+                            value = parsed
+                        }
+                    }
+                    .onChange(of: value) { newValue in
+                        guard !isFocused else { return }
+                        text = Self.formatted(newValue)
+                    }
+                    .onChange(of: isFocused) { focused in
+                        if focused {
+                            if text.isEmpty { text = Self.formatted(value) }
+                        } else if text.isEmpty {
+                            text = Self.formatted(value)
+                        }
+                    }
                 Text(suffix)
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(ApexGlassPalette.textSecondary)
@@ -163,5 +193,12 @@ struct VehicleProfileView: View {
             .padding(12)
             .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
         }
+        .onAppear {
+            text = Self.formatted(value)
+        }
+    }
+
+    private static func formatted(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(0...1)))
     }
 }
