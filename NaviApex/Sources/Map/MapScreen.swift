@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreLocation
 
 struct MapScreen: View {
     @StateObject private var location = LocationService()
@@ -285,7 +286,7 @@ struct MapScreen: View {
                                             .font(.system(size: 10, weight: .bold))
                                             .foregroundStyle(ApexGlassPalette.accentSoft)
                                             .lineLimit(1)
-                                        Text(result.subtitle.isEmpty ? "Adres nie jest dostępny w danych OpenStreetMap" : result.subtitle)
+                                        Text(result.subtitle.isEmpty ? "Adres nie jest dostępny w danych Google Maps" : result.subtitle)
                                             .font(.system(size: 11, weight: .medium))
                                             .foregroundStyle(ApexGlassPalette.textSecondary)
                                             .lineLimit(2)
@@ -371,20 +372,21 @@ struct MapScreen: View {
                 try await Task.sleep(nanoseconds: 850_000_000)
                 guard !Task.isCancelled else { return }
 
-                let results = try await PhotonPlaceSearchService.search(query: query)
+                let center = location.location?.coordinate ?? CLLocationCoordinate2D(latitude: 51.1657, longitude: 10.4515)
+                let results = try await GoogleMapsPlaceSearchService.search(query: query, center: center)
                 guard !Task.isCancelled,
                       searchQuery.trimmingCharacters(in: .whitespacesAndNewlines) == query else { return }
 
                 searchResults = results
                 isSearching = false
-                searchError = results.isEmpty ? "Nie znaleziono pasujących miejsc." : nil
+                searchError = results.isEmpty ? "Google Maps nie znalazło pasujących miejsc." : nil
             } catch is CancellationError {
                 // A newer query replaced this one.
             } catch {
                 guard !Task.isCancelled,
                       searchQuery.trimmingCharacters(in: .whitespacesAndNewlines) == query else { return }
                 isSearching = false
-                searchError = "Nie udało się pobrać wyników. Spróbuj ponownie."
+                searchError = "Google Maps chwilowo nie odpowiada. Spróbuj ponownie."
             }
         }
     }
