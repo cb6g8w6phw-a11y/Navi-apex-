@@ -255,7 +255,7 @@ struct PlaceSearchResult: Identifiable, Hashable, Codable, Sendable {
         guard let openingHours else { return nil }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "pl_PL")
-        let weekdaySymbols = formatter.weekdaySymbols
+        let weekdaySymbols = formatter.weekdaySymbols ?? []
         let weekdayIndex = Calendar.current.component(.weekday, from: Date()) - 1
         guard weekdaySymbols.indices.contains(weekdayIndex) else { return openingHours.first }
         let today = weekdaySymbols[weekdayIndex].lowercased()
