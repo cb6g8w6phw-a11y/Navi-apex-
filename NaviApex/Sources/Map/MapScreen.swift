@@ -137,8 +137,7 @@ struct MapScreen: View {
         .onAppear { RouteDiagnostics.log("MAPA: widok uruchomiony"); location.start() }
         .onChange(of: selectedRoute?.id) { _ in
             RouteDiagnostics.log("MAPA: wybrana trasa przekazana do mapy; punkty: \(selectedRoute?.coordinates.count ?? 0)")
-            // Samo pokazanie trasy nie uruchamia jeszcze pobierania Waze/TomTom.
-            // Dane ruchu uruchomimy osobno po wdrożeniu właściwego startu nawigacji.
+            refreshWazeReportsForSelectedRoute()
         }
         .onChange(of: location.location?.coordinate.latitude) { _ in
             if let currentLocation = location.location { loadMapFuelPrices(for: currentLocation) }
@@ -257,26 +256,45 @@ struct MapScreen: View {
 
     private func refreshWazeReportsForSelectedRoute() {
         wazeRefreshTask?.cancel()
-        guard let route = selectedRoute, let currentLocation = location.location else { return }
-        RouteDiagnostics.log("RUCH: rozpoczęcie pobierania Waze/TomTom; punkty trasy: \(route.coordinates.count)")
+        guard let route = selectedRoute else {
+            RouteDiagnostics.log("WAZE: brak wybranej trasy — pobieranie zatrzymane")
+            return
+        }
+        guard let currentLocation = location.location else {
+            RouteDiagnostics.log("WAZE: brak lokalizacji GPS — pominięto pobieranie")
+            return
+        }
         let line = route.coordinates.map { LatLng($0.latitude, $0.longitude) }
-        guard line.count > 1 else { return }
-        let here = LatLng(currentLocation.coordinate.latitude, currentLocation.coordinate.longitude)
+        guard line.count > 1 else {
+            RouteDiagnostics.log("WAZE: trasa ma za mało punktów")
+            return
+        }
+        let initialHere = LatLng(currentLocation.coordinate.latitude, currentLocation.coordinate.longitude)
+        RouteDiagnostics.log("WAZE: uruchomiono pobieranie; punktów trasy: \(line.count)")
         wazeRefreshTask = Task {
-            let tomTom = TomTomTrafficService()
             while !Task.isCancelled {
                 let current = location.location?.coordinate
-                let currentHere = current.map { LatLng($0.latitude, $0.longitude) } ?? here
-                async let wazeAlerts = WazeLive.shared.alongRoute(line, here: currentHere)
-                async let tomTomReports = tomTom.incidents(along: line)
-                let (alerts, tomTomItems) = await (wazeAlerts, tomTomReports)
-                let wazeReports = (alerts ?? []).map(WazeRoadReportAdapter.makeReport)
-                let combined = Self.mergeTrafficReports(wazeReports, tomTomItems)
-                await MainActor.run {
-                    let local = reports.filter { $0.source != .imported }
-                    reports = local + combined
+                let here = current.map { LatLng($0.latitude, $0.longitude) } ?? initialHere
+                let alerts = await WazeLive.shared.alongRoute(line, here: here)
+                guard !Task.isCancelled else { break }
+
+                if let alerts {
+                    let wazeReports = alerts.map(WazeRoadReportAdapter.makeReport)
+                    await MainActor.run {
+                        let local = reports.filter { $0.source != .imported }
+                        reports = local + wazeReports
+                    }
+                    RouteDiagnostics.log("WAZE: odpowiedź odebrana; zgłoszeń: \(wazeReports.count)")
+                } else {
+                    let code = WazeLive.lastStatus?.code ?? -999
+                    RouteDiagnostics.log("WAZE: brak odpowiedzi; kod statusu: \(code)")
                 }
-                try? await Task.sleep(nanoseconds: 120_000_000_000)
+
+                do {
+                    try await Task.sleep(nanoseconds: 120_000_000_000)
+                } catch {
+                    break
+                }
             }
         }
     }
