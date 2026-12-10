@@ -1,6 +1,6 @@
 name: Navi Apex iOS
 
-run-name: "Navi Apex · Build #${{ github.run_number }}"
+run-name: "Navi Apex · ${{ github.event.head_commit.message || format('Build #{0}', github.run_number) }}"
 
 on:
   push:
