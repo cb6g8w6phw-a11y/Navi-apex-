@@ -96,14 +96,29 @@ struct FuelSettingsView: View {
                             .foregroundStyle(ApexGlassPalette.textSecondary)
                     }
                     Spacer(minLength: 8)
-                    Picker("Liczba stacji", selection: $mapFuelStationLimit) {
-                        Text("3").tag(3)
-                        Text("5").tag(5)
-                        Text("10").tag(10)
+                    HStack(spacing: 4) {
+                        ForEach([3, 5, 10], id: \.self) { count in
+                            Button {
+                                mapFuelStationLimit = count
+                            } label: {
+                                Text("\(count)")
+                                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                    .foregroundStyle(mapFuelStationLimit == count ? Color.black : ApexGlassPalette.textSecondary)
+                                    .frame(width: 27, height: 23)
+                                    .background {
+                                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                            .fill(mapFuelStationLimit == count ? ApexGlassPalette.accent : Color.white.opacity(0.055))
+                                    }
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                            .stroke(.white.opacity(mapFuelStationLimit == count ? 0.22 : 0.09), lineWidth: 0.7)
+                                    }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Pokaż najtańsze \(count) stacje")
+                            .accessibilityAddTraits(mapFuelStationLimit == count ? .isSelected : [])
+                        }
                     }
-                    .pickerStyle(.segmented)
-                    .frame(width: 142)
-                    .tint(ApexGlassPalette.accent)
                 }
             }
         }
@@ -159,9 +174,9 @@ struct FuelSettingsView: View {
                 sectionHeading("Połączenie", subtitle: "Status zabezpieczenia", symbol: "shield.lefthalf.filled")
                 HStack(spacing: 11) {
                     Image(systemName: isSaved ? "checkmark.shield.fill" : "key.fill")
-                        .font(.system(size: 19, weight: .semibold))
+                        .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(isSaved ? .green : ApexGlassPalette.accent)
-                        .frame(width: 42, height: 42)
+                        .frame(width: 30, height: 30)
                         .background((isSaved ? Color.green : ApexGlassPalette.accent).opacity(0.13), in: Circle())
                     VStack(alignment: .leading, spacing: 3) {
                         Text(isSaved ? "Klucz jest zapisany" : "Brak klucza API")
@@ -233,12 +248,12 @@ struct FuelSettingsView: View {
     }
 
     private func sectionHeading(_ title: String, subtitle: String, symbol: String) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             Image(systemName: symbol)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(ApexGlassPalette.accent)
-                .frame(width: 34, height: 34)
-                .background(ApexGlassPalette.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .frame(width: 24, height: 24)
+                .background(ApexGlassPalette.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
                 Text(subtitle).font(.system(size: 10)).foregroundStyle(ApexGlassPalette.textSecondary)
