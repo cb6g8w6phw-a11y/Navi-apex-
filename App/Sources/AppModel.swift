@@ -844,6 +844,15 @@ final class AppModel: ObservableObject {
 
     func startNavigation() {
         guard let d = directions, let route = d.route, !d.reversed else { return }
+        guard route.polyline.count >= 2, route.distanceMeters.isFinite, route.distanceMeters > 20 else {
+            notice = "Trasa jest niekompletna. Pobierz ją ponownie przed rozpoczęciem nawigacji."
+            return
+        }
+        guard !location.denied else {
+            notice = Self.locationOffText
+            LocationService.openSettings()
+            return
+        }
         let n = Navigator(route: route, destination: d.destination, stops: d.stops, settings: settings)
         TripExtras.remember(id: d.destination.id, minutes: route.durationSeconds / 60)
         nav = n
@@ -865,7 +874,20 @@ final class AppModel: ObservableObject {
         NowPlay.shared.attach()
         map?.showsUserLocation = false
         updateSelectedReportAnchor()
-        if let loc = location.last { n.handle(loc); followCamera(n, loc, animated: false) }
+        // Nie rozpoczynaj prowadzenia od starej pozycji zapisanej przed podglądem trasy.
+        // Core Location dostarczy świeży pomiar po setNavigating(true); dopiero wtedy
+        // uruchomimy matcher i ustawimy kamerę.
+        if let loc = location.last {
+            let age = Date().timeIntervalSince(loc.timestamp)
+            if age >= -2, age <= 5, loc.horizontalAccuracy >= 0, loc.horizontalAccuracy <= 100 {
+                n.handle(loc)
+                followCamera(n, loc, animated: false)
+            } else {
+                location.start()
+            }
+        } else {
+            location.start()
+        }
     }
 
     func endNavigation() {
