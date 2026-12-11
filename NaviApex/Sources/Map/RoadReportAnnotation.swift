@@ -3,9 +3,26 @@ import MapLibre
 import UIKit
 
 private enum WazeReportIconAtlas {
-    // Ikony są zapisane jako jeden atlas 640 × 512 w katalogu Assets.xcassets.
-    // 5 kolumn × 4 wiersze, każda komórka ma 128 × 128 px.
-    static let image: CGImage? = UIImage(named: "WazeReportIcons")?.cgImage
+    // Oryginalny atlas jest podzielony na dwa pliki tekstowe w App/Resources.
+    // Po złączeniu i dekodowaniu PNG ma 240 × 208 px; siatka ma 5 kolumn,
+    // a każda ikona zajmuje komórkę 48 × 48 px.
+    static let image: CGImage? = {
+        let names = ["WazeReportIconsPart1", "WazeReportIconsPart2"]
+        let encoded = names.compactMap { name -> String? in
+            guard let url = Bundle.main.url(forResource: name, withExtension: "txt"),
+                  let value = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+            return value.trimmingCharacters(in: .whitespacesAndNewlines)
+        }.joined()
+        guard !encoded.isEmpty,
+              let data = Data(base64Encoded: encoded),
+              let image = UIImage(data: data)?.cgImage,
+              image.width == 240, image.height == 208 else {
+            RouteDiagnostics.log("WAZE IKONY: nie udało się odczytać atlasu 240×208")
+            return nil
+        }
+        RouteDiagnostics.log("WAZE IKONY: atlas poprawnie wczytany 240×208")
+        return image
+    }()
 }
 
 final class RoadReportAnnotation: NSObject, MLNAnnotation {
@@ -211,7 +228,7 @@ extension RoadReport {
 
     var mapIconImage: UIImage? {
         guard let atlas = WazeReportIconAtlas.image else { return nil }
-        let cell: CGFloat = 128
+        let cell: CGFloat = 48
         let columns = 5
         let column = mapIconIndex % columns
         let row = mapIconIndex / columns
