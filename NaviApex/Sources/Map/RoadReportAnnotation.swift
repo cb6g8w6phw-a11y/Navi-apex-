@@ -2,6 +2,20 @@ import CoreLocation
 import MapLibre
 import UIKit
 
+private enum WazeReportIconAtlas {
+    static let image: CGImage? = {
+        let names = ["WazeReportIconsPart1", "WazeReportIconsPart2"]
+        let encoded = names.compactMap { name -> String? in
+            guard let url = Bundle.main.url(forResource: name, withExtension: "txt"),
+                  let value = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+            return value.trimmingCharacters(in: .whitespacesAndNewlines)
+        }.joined()
+        guard let data = Data(base64Encoded: encoded),
+              let image = UIImage(data: data)?.cgImage else { return nil }
+        return image
+    }()
+}
+
 final class RoadReportAnnotation: NSObject, MLNAnnotation {
     let report: RoadReport
 
@@ -164,21 +178,36 @@ extension RoadReport {
 
     var mapIconIndex: Int {
         let title = mapDisplayTitle.lowercased()
-        if title.contains("blitz") || title.contains("radar") || title.contains("kamera") || title.contains("camera") { return 0 }
+
+        // Nazwy odpowiadają kategoriom widocznym w oryginalnym Waze.
+        if title.contains("unfallschwerpunkt") || title.contains("accident hotspot") { return 15 }
+        if title.contains("straßeneigenschaften") || title.contains("strasseneigenschaften") ||
+            title.contains("warunki drogi") || title.contains("road conditions") { return 16 }
+        if title.contains("karten-chat") || title.contains("map chat") { return 17 }
+        if title.contains("blitz") || title.contains("radar") || title.contains("kamera") ||
+            title.contains("camera") { return 0 }
         if title.contains("polic") || title.contains("patrol") || title.contains("kontroll") { return 1 }
         if title.contains("unfall") || title.contains("wypad") || title.contains("koliz") { return 2 }
         if title.contains("stau") || title.contains("korek") || title.contains("zator") { return 3 }
         if title.contains("stockend") || title.contains("spowol") || title.contains("slow traffic") { return 4 }
-        if title.contains("wetter") || title.contains("pogod") || title.contains("mgła") || title.contains("weather") { return 8 }
+        if title.contains("wetter") || title.contains("pogod") || title.contains("mgła") ||
+            title.contains("weather") { return 8 }
         if title.contains("baustell") || title.contains("robot") || title.contains("construction") { return 11 }
-        if title.contains("sperr") || title.contains("gesperr") || title.contains("closure") || title.contains("blokad") { return 12 }
+        if title.contains("gesperrte spur") || title.contains("zamknięty pas") ||
+            title.contains("zamkniety pas") || title.contains("closed lane") { return 9 }
+        if title.contains("wazer braucht hilfe") || title.contains("potrzebuje pomocy") ||
+            title.contains("needs help") { return 10 }
+        if title.contains("sperr") || title.contains("closure") || title.contains("blokad") { return 12 }
         if title.contains("tier") || title.contains("animal") || title.contains("zwier") { return 13 }
         if title.contains("radfahr") || title.contains("cyclist") || title.contains("rower") { return 14 }
-        if title.contains("seitenstreif") || title.contains("pobocz") || title.contains("fahrzeug am straßenrand") { return 6 }
+        if title.contains("seitenstreif") || title.contains("pobocz") ||
+            title.contains("fahrzeug am straßenrand") || title.contains("vehicle on shoulder") { return 6 }
         if title.contains("gefahr") || title.contains("hazard") || title.contains("niebezpiec") {
-            if title.contains("straße") || title.contains("road") || title.contains("droga") { return 5 }
+            if title.contains("straße") || title.contains("strasse") || title.contains("road") ||
+                title.contains("droga") { return 5 }
             return 7
         }
+
         switch type {
         case .speedCamera, .redLightCamera, .averageSpeedCamera, .mobileSpeedCamera: return 0
         case .police, .policeAircraft: return 1
@@ -189,10 +218,11 @@ extension RoadReport {
     }
 
     var mapIconImage: UIImage? {
-        guard let atlas = UIImage(named: "WazeReportIcons")?.cgImage else { return nil }
-        let cell: CGFloat = 24
-        let column = mapIconIndex % 4
-        let row = mapIconIndex / 4
+        guard let atlas = WazeReportIconAtlas.image else { return nil }
+        let cell: CGFloat = 48
+        let columns = 5
+        let column = mapIconIndex % columns
+        let row = mapIconIndex / columns
         let rect = CGRect(x: CGFloat(column) * cell, y: CGFloat(row) * cell, width: cell, height: cell)
         guard let icon = atlas.cropping(to: rect) else { return nil }
         return UIImage(cgImage: icon, scale: 1, orientation: .up)
