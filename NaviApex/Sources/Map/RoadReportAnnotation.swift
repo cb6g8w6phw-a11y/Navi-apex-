@@ -3,17 +3,9 @@ import MapLibre
 import UIKit
 
 private enum WazeReportIconAtlas {
-    static let image: CGImage? = {
-        let names = ["WazeReportIconsPart1", "WazeReportIconsPart2"]
-        let encoded = names.compactMap { name -> String? in
-            guard let url = Bundle.main.url(forResource: name, withExtension: "txt"),
-                  let value = try? String(contentsOf: url, encoding: .utf8) else { return nil }
-            return value.trimmingCharacters(in: .whitespacesAndNewlines)
-        }.joined()
-        guard let data = Data(base64Encoded: encoded),
-              let image = UIImage(data: data)?.cgImage else { return nil }
-        return image
-    }()
+    // Ikony są zapisane jako jeden atlas 640 × 512 w katalogu Assets.xcassets.
+    // 5 kolumn × 4 wiersze, każda komórka ma 128 × 128 px.
+    static let image: CGImage? = UIImage(named: "WazeReportIcons")?.cgImage
 }
 
 final class RoadReportAnnotation: NSObject, MLNAnnotation {
@@ -219,7 +211,7 @@ extension RoadReport {
 
     var mapIconImage: UIImage? {
         guard let atlas = WazeReportIconAtlas.image else { return nil }
-        let cell: CGFloat = 48
+        let cell: CGFloat = 128
         let columns = 5
         let column = mapIconIndex % columns
         let row = mapIconIndex / columns
