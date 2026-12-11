@@ -61,10 +61,9 @@ final class KiteAnnotationView: MKAnnotationView {
         isEnabled = a.tappable
         label.isHidden = true
         alpha = CGFloat(a.opacity)
-        // Camera markers must remain individually visible at every zoom level.
-        // Do not let MapKit replace nearby cameras with a count cluster.
-        clusteringIdentifier = nil
-        collisionMode = .none
+        // Fixed cameras cluster only when they overlap at city scale; Waze mobile reports stay individual.
+        clusteringIdentifier = a.clusterableCamera ? "navi-road-cameras" : nil
+        collisionMode = a.clusterableCamera ? .circle : .none
 
         if a.layer == .bubble {
             image = Self.pill(a.label, selected: a.routeSelected)
@@ -78,7 +77,7 @@ final class KiteAnnotationView: MKAnnotationView {
         image = img
         let size = img?.size ?? .zero
         centerOffset = a.anchorBottom ? CGPoint(x: 0, y: -size.height / 2) : .zero
-        displayPriority = .required
+        displayPriority = a.clusterableCamera ? .defaultHigh : .required
 
         switch a.layer {
         case .puck: zPriority = .max
@@ -128,9 +127,9 @@ final class KiteAnnotationView: MKAnnotationView {
     /** Keep road markers legible at every map zoom without rebuilding their images. */
     func applyZoomScale(_ zoomLevel: Double) {
         guard let a = annotation as? KiteAnnotation else { return }
-        // Keep individual camera markers visible while zoom changes.
-        clusteringIdentifier = nil
-        collisionMode = .none
+        // Preserve the clustering policy while zooming; MapKit expands clusters naturally as the map closes in.
+        clusteringIdentifier = a.clusterableCamera ? "navi-road-cameras" : nil
+        collisionMode = a.clusterableCamera ? .circle : .none
         let base = CGFloat(min(1.08, max(0.72, 0.76 + (zoomLevel - 10) * 0.035)))
         let scale: CGFloat
         switch a.layer {

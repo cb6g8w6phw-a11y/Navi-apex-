@@ -104,7 +104,8 @@ enum MapIcons {
     /// Keep the camera tile and three-light signal as one asset so map pins and detail cards match.
     private static let wazeCombinedCamera: UIImage? = {
         let encoded = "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"
-        guard let data = Data(base64Encoded: encoded), let image = UIImage(data: data, scale: 1.5) else { return nil }
+        // The source atlas is high-resolution; render it at 3x so the map footprint stays compact.
+        guard let data = Data(base64Encoded: encoded), let image = UIImage(data: data, scale: 3.0) else { return nil }
         return image.withRenderingMode(.alwaysOriginal)
     }()
 
@@ -154,15 +155,21 @@ enum MapIcons {
 
     /// Blue tile with a white shield, the mark Apple puts on a reported camera or police.
     static func roadShield() -> UIImage {
-        let s: CGFloat = 30
+        // Compact blue police marker: thin edge, restrained shadow and no oversized white tile.
+        let s: CGFloat = 22
         return UIGraphicsImageRenderer(size: CGSize(width: s, height: s)).image { ctx in
-            let rect = CGRect(x: 1, y: 1, width: s - 2, height: s - 2)
-            ctx.cgContext.setShadow(offset: CGSize(width: 0, height: 1.5), blur: 2.5, color: UIColor.black.withAlphaComponent(0.35).cgColor)
-            UIColor.white.setFill()
-            UIBezierPath(roundedRect: rect, cornerRadius: 8).fill()
-            ctx.cgContext.setShadow(offset: .zero, blur: 0, color: nil)
+            let g = ctx.cgContext
+            g.scaleBy(x: s / 30, y: s / 30)
+            let rect = CGRect(x: 2, y: 2, width: 26, height: 26)
+            let tile = UIBezierPath(roundedRect: rect, cornerRadius: 7)
+            g.setShadow(offset: CGSize(width: 0, height: 0.8), blur: 1.6,
+                        color: UIColor.black.withAlphaComponent(0.24).cgColor)
             UIColor(hex: 0x1A73E8).setFill()
-            UIBezierPath(roundedRect: rect.insetBy(dx: 2.2, dy: 2.2), cornerRadius: 6.5).fill()
+            tile.fill()
+            g.setShadow(offset: .zero, blur: 0, color: nil)
+            UIColor.white.withAlphaComponent(0.82).setStroke()
+            tile.lineWidth = 0.9
+            tile.stroke()
             let x: CGFloat = 8.5, y: CGFloat = 6.5, w: CGFloat = 13, h: CGFloat = 16
             let sh = UIBezierPath()
             sh.move(to: CGPoint(x: x + w / 2, y: y))
@@ -330,14 +337,20 @@ enum MapIcons {
         }
     }
 
-    /** A 46-unit badge drawn at 21 points (sharp when the map scales it up): white rim, colored field, then the glyph. */
+    /** Lightweight Waze-style event badge: smaller colored tile, fine edge and soft shadow. */
     private static func badge(_ color: UIColor, glyph: (UIColor) -> Void) -> UIImage {
-        UIGraphicsImageRenderer(size: CGSize(width: 21, height: 21)).image { ctx in
-            ctx.cgContext.scaleBy(x: 21.0 / 46.0, y: 21.0 / 46.0)
-            UIColor.white.setFill()
-            UIBezierPath(roundedRect: CGRect(x: 2, y: 2, width: 42, height: 42), cornerRadius: 11).fill()
+        UIGraphicsImageRenderer(size: CGSize(width: 18, height: 18)).image { ctx in
+            let g = ctx.cgContext
+            g.scaleBy(x: 18.0 / 46.0, y: 18.0 / 46.0)
+            let tile = UIBezierPath(roundedRect: CGRect(x: 5, y: 5, width: 36, height: 36), cornerRadius: 12)
+            g.setShadow(offset: CGSize(width: 0, height: 1.0), blur: 2.0,
+                        color: UIColor.black.withAlphaComponent(0.24).cgColor)
             color.setFill()
-            UIBezierPath(roundedRect: CGRect(x: 4.5, y: 4.5, width: 37, height: 37), cornerRadius: 9).fill()
+            tile.fill()
+            g.setShadow(offset: .zero, blur: 0, color: nil)
+            UIColor.white.withAlphaComponent(0.72).setStroke()
+            tile.lineWidth = 1.15
+            tile.stroke()
             glyph(color)
         }
     }
@@ -360,13 +373,13 @@ enum MapIcons {
             tri.lineJoinStyle = .round
             g.setShadow(offset: CGSize(width: 0, height: 1), blur: 2, color: UIColor.black.withAlphaComponent(0.35).cgColor)
             UIColor(hex: 0xD32F2F).setStroke()
-            tri.lineWidth = 5
+            tri.lineWidth = 2.4
             tri.stroke()
             g.setShadow(offset: .zero, blur: 0, color: nil)
             fill.setFill()
             tri.fill()
             UIColor(hex: 0xD32F2F).setStroke()
-            tri.lineWidth = 3.2
+            tri.lineWidth = 1.7
             tri.stroke()
             glyph(CGRect(x: 8.5, y: 9.5, width: 9, height: 9))
         }
@@ -386,11 +399,13 @@ enum MapIcons {
             let g = ctx.cgContext
             let disc = CGRect(x: 2, y: 2, width: 20, height: 20)
             g.setShadow(offset: CGSize(width: 0, height: 1), blur: 2, color: UIColor.black.withAlphaComponent(0.35).cgColor)
-            UIColor.white.setFill()
-            UIBezierPath(ovalIn: disc).fill()
-            g.setShadow(offset: .zero, blur: 0, color: nil)
             UIColor(hex: 0xD32F2F).setFill()
-            UIBezierPath(ovalIn: disc.insetBy(dx: 2, dy: 2)).fill()
+            UIBezierPath(ovalIn: disc.insetBy(dx: 0.7, dy: 0.7)).fill()
+            UIColor.white.withAlphaComponent(0.86).setStroke()
+            let rim = UIBezierPath(ovalIn: disc.insetBy(dx: 0.7, dy: 0.7))
+            rim.lineWidth = 0.8
+            rim.stroke()
+            g.setShadow(offset: .zero, blur: 0, color: nil)
             UIColor.white.setFill()
             UIBezierPath(roundedRect: CGRect(x: 6.5, y: 10, width: 11, height: 4), cornerRadius: 1).fill()
         }
