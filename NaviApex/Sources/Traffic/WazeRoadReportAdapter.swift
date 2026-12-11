@@ -4,11 +4,16 @@ enum WazeRoadReportAdapter {
     static func makeReport(_ alert: WazeAlert) -> RoadReport {
         let subtype = alert.subtype.uppercased()
         let type: RoadReportType
-        if subtype.contains("AVERAGE_SPEED") || subtype.contains("SECTION_CONTROL") {
+        if subtype == "POLICE_WITH_MOBILE_CAMERA" || subtype == "POLICE_MOBILE_CAMERA" ||
+            subtype == "POLICE_VISIBLE" || subtype == "POLICE_HIDING" {
+            // Mobilna kontrola policyjna to patrol, nie stały fotoradar.
+            type = .police
+        } else if subtype.contains("AVERAGE_SPEED") || subtype.contains("SECTION_CONTROL") {
             type = .averageSpeedCamera
         } else if subtype.contains("RED_LIGHT") || subtype.contains("TRAFFIC_LIGHT_CAMERA") {
             type = .redLightCamera
-        } else if subtype.contains("SPEED_CAMERA") || subtype == "CAMERA" || subtype == "FIXED_SPEED_CAMERA" {
+        } else if subtype.contains("SPEED_CAMERA") || subtype == "CAMERA" ||
+                    subtype == "POLICE_CAMERA" || subtype == "FIXED_SPEED_CAMERA" {
             type = .speedCamera
         } else if subtype.contains("MOBILE_CAMERA") {
             type = .mobileSpeedCamera

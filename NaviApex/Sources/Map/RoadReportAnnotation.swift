@@ -16,11 +16,11 @@ private enum WazeReportIconAtlas {
         guard !encoded.isEmpty,
               let data = Data(base64Encoded: encoded),
               let image = UIImage(data: data)?.cgImage,
-              image.width == 240, image.height == 208 else {
-            RouteDiagnostics.log("WAZE IKONY: nie udało się odczytać atlasu 240×208")
+              image.width == 240, image.height == 192 else {
+            RouteDiagnostics.log("WAZE IKONY: nie udało się odczytać atlasu 240×192")
             return nil
         }
-        RouteDiagnostics.log("WAZE IKONY: atlas poprawnie wczytany 240×208")
+        RouteDiagnostics.log("WAZE IKONY: atlas poprawnie wczytany 240×192")
         return image
     }()
 }
@@ -142,13 +142,13 @@ extension RoadReport {
     var mapSymbolName: String {
         guard source == .imported else { return type.symbolName }
         let title = mapDisplayTitle.lowercased()
-        if title.contains("korek") || title.contains("zator") || title.contains("spowolnienie") {
+        if title.contains("korek") || title.contains("zator") || title.contains("spowolnienie") || title.contains("zatrzymany ruch") || title.contains("stockender verkehr") {
             return "car.2.fill"
         }
         if title.contains("mgła") || title.contains("pogoda") || title.contains("śliska") || title.contains("zalana") {
             return "cloud.fill"
         }
-        if title.contains("zamknięta") {
+        if title.contains("zamknięta") || title.contains("zamknięty pas") || title.contains("zamkniety pas") || title.contains("sperrung") || title.contains("gesperrte spur") {
             return "xmark"
         }
         if title.contains("dziura") || title.contains("przeszkoda") || title.contains("zagrożenie") {
@@ -157,13 +157,13 @@ extension RoadReport {
         if title.contains("roboty") {
             return "cone.fill"
         }
-        if title.contains("policja") || title.contains("patrol") || title.contains("kontrola") {
+        if title.contains("policja") || title.contains("polic") || title.contains("patrol") || title.contains("kontrola") || title.contains("kontrol") {
             return "person.fill"
         }
         if title.contains("wypadek") || title.contains("kolizja") || title.contains("auto na") {
             return "car.fill"
         }
-        if title.contains("fotoradar") || title.contains("pomiar prędkości") {
+        if title.contains("fotoradar") || title.contains("pomiar prędkości") || title.contains("blitzer") || title.contains("speed camera") {
             return "camera.fill"
         }
         return type.symbolName
@@ -172,7 +172,7 @@ extension RoadReport {
     var mapMarkerColor: UIColor {
         guard source == .imported else { return type.markerColor }
         let title = mapDisplayTitle.lowercased()
-        if title.contains("polic") || title.contains("patrol") || title.contains("kontroll") {
+        if title.contains("polic") || title.contains("patrol") || title.contains("kontrol") {
             return UIColor(red: 0.16, green: 0.43, blue: 0.91, alpha: 1)
         }
         if title.contains("stau") || title.contains("korek") || title.contains("unfall") ||
@@ -209,9 +209,9 @@ extension RoadReport {
         if title.contains("sperr") || title.contains("closure") || title.contains("blokad") { return 12 }
         if title.contains("tier") || title.contains("animal") || title.contains("zwier") { return 13 }
         if title.contains("radfahr") || title.contains("cyclist") || title.contains("rower") { return 14 }
-        if title.contains("seitenstreif") || title.contains("pobocz") ||
+        if title.contains("seitenstreif") || title.contains("pobocz") || title.contains("fahrzeug am straßenrand") || title.contains("pojazd na poboczu") ||
             title.contains("fahrzeug am straßenrand") || title.contains("vehicle on shoulder") { return 6 }
-        if title.contains("gefahr") || title.contains("hazard") || title.contains("niebezpiec") {
+        if title.contains("gefahr") || title.contains("hazard") || title.contains("niebezpiec") || title.contains("inne zagrożenia") || title.contains("inne zagrozenia") {
             if title.contains("straße") || title.contains("strasse") || title.contains("road") ||
                 title.contains("droga") { return 5 }
             return 7
@@ -227,7 +227,7 @@ extension RoadReport {
     }
 
     var mapIconImage: UIImage? {
-        guard let atlas = WazeReportIconAtlas.image else { return nil }
+        guard let atlas = WazeReportIconAtlas.image, (0..<18).contains(mapIconIndex) else { return nil }
         let cell: CGFloat = 48
         let columns = 5
         let column = mapIconIndex % columns
