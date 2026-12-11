@@ -308,108 +308,63 @@ enum MapIcons {
     }
 
     /// Flat Color Vision symbols: no generic tile, heavy ring or map-pin frame.
+    /// Oryginalny zestaw ikon z wcześniejszej działającej wersji Navi Apex.
+    /// Resolver RoadEventVisual pozostaje wspólny; zmieniamy wyłącznie warstwę rysowania.
     private static func colorVisionEvent(_ type: RoadEventVisual) -> UIImage {
-        let size = CGSize(width: 34, height: 34)
-        return UIGraphicsImageRenderer(size: size).image { ctx in
-            let g = ctx.cgContext
-            g.setAllowsAntialiasing(true)
-            g.setShouldAntialias(true)
-            let c = type.spec.color
-            func symbol(_ name: String, _ rect: CGRect, _ color: UIColor) {
-                if UIImage(systemName: name) != nil { draw(name, in: rect, color: color) }
-                else { draw("road.lanes", in: rect, color: UIColor(hex: 0x64748B)) }
+        switch type {
+        case .police:
+            return roadShield()
+        case .accident:
+            return badge(UIColor(hex: 0xD93025)) { _ in
+                draw("burst.fill", in: CGRect(x: 11, y: 11, width: 24, height: 24), color: .white)
             }
-            func shield() {
-                let p = UIBezierPath()
-                p.move(to: CGPoint(x: 17, y: 2)); p.addLine(to: CGPoint(x: 29, y: 7))
-                p.addLine(to: CGPoint(x: 27, y: 22)); p.addLine(to: CGPoint(x: 17, y: 32))
-                p.addLine(to: CGPoint(x: 7, y: 22)); p.addLine(to: CGPoint(x: 5, y: 7)); p.close()
-                c.setFill(); p.fill()
-                symbol("star.fill", CGRect(x: 10, y: 10, width: 14, height: 14), .white)
+        case .jam:
+            return badge(UIColor(hex: 0xF29900)) { _ in
+                draw("car.2.fill", in: CGRect(x: 9, y: 13, width: 28, height: 20), color: .white)
             }
-            func camera(_ color: UIColor, at origin: CGPoint, scale: CGFloat = 1) {
-                let r = CGRect(x: origin.x, y: origin.y, width: 25 * scale, height: 18 * scale)
-                color.setFill()
-                UIBezierPath(roundedRect: r, cornerRadius: 4 * scale).fill()
-                UIColor.white.setFill()
-                UIBezierPath(roundedRect: CGRect(x: r.minX + 4 * scale, y: r.minY + 4 * scale, width: 15 * scale, height: 10 * scale), cornerRadius: 2 * scale).fill()
-                UIColor(hex: 0x263238).setFill()
-                UIBezierPath(ovalIn: CGRect(x: r.minX + 8.5 * scale, y: r.minY + 5.5 * scale, width: 6 * scale, height: 6 * scale)).fill()
-                color.setFill()
-                UIBezierPath(roundedRect: CGRect(x: r.minX + 8 * scale, y: r.maxY - 1 * scale, width: 9 * scale, height: 4 * scale), cornerRadius: 1.5 * scale).fill()
+        case .roadworks:
+            return badge(UIColor(hex: 0xE8710A)) { _ in
+                draw("wrench.and.screwdriver.fill", in: CGRect(x: 10, y: 10, width: 26, height: 26), color: .white)
             }
-            func trafficLight() {
-                let body = CGRect(x: 9, y: 2, width: 16, height: 30)
-                UIColor(hex: 0x263238).setFill()
-                UIBezierPath(roundedRect: body, cornerRadius: 4).fill()
-                for (i, hex) in [0xFF453A, 0xFFB020, 0x34C759].enumerated() {
-                    UIColor(hex: UInt32(hex)).setFill()
-                    UIBezierPath(ovalIn: CGRect(x: 13, y: 5 + CGFloat(i) * 9, width: 8, height: 8)).fill()
-                }
+        case .closure:
+            return noEntrySign()
+        case .laneClosed:
+            return laneClosedBadge()
+        case .hazard, .accidentHotspot:
+            return warningSign()
+        case .weather:
+            return badge(UIColor(hex: 0x00897B)) { _ in
+                draw("cloud.fog.fill", in: CGRect(x: 9, y: 11, width: 28, height: 23), color: .white)
             }
-            switch type {
-            case .police:
-                shield()
-            case .accident:
-                symbol("car.2.fill", CGRect(x: 1, y: 7, width: 32, height: 22), c)
-            case .jam:
-                symbol("car.2.fill", CGRect(x: 1, y: 7, width: 32, height: 22), c)
-            case .roadworks:
-                let cone = UIBezierPath()
-                cone.move(to: CGPoint(x: 17, y: 2)); cone.addLine(to: CGPoint(x: 31, y: 30))
-                cone.addLine(to: CGPoint(x: 3, y: 30)); cone.close()
-                c.setFill(); cone.fill()
-                UIColor.white.setStroke()
-                let stripe = UIBezierPath(); stripe.move(to: CGPoint(x: 10, y: 21)); stripe.addLine(to: CGPoint(x: 24, y: 21))
-                stripe.lineWidth = 3; stripe.stroke()
-                UIColor(hex: 0x263238).setFill()
-                UIBezierPath(roundedRect: CGRect(x: 2, y: 29, width: 30, height: 3), cornerRadius: 1.5).fill()
-            case .closure:
-                UIColor(hex: 0xE53945).setFill()
-                UIBezierPath(ovalIn: CGRect(x: 3, y: 3, width: 28, height: 28)).fill()
-                UIColor.white.setFill()
-                UIBezierPath(roundedRect: CGRect(x: 8, y: 14, width: 18, height: 6), cornerRadius: 2).fill()
-            case .laneClosed:
-                symbol("road.lanes", CGRect(x: 2, y: 2, width: 30, height: 30), UIColor(hex: 0x64748B))
-                UIColor(hex: 0xE53945).setStroke()
-                let bar = UIBezierPath(); bar.move(to: CGPoint(x: 4, y: 17)); bar.addLine(to: CGPoint(x: 30, y: 17))
-                bar.lineWidth = 4; bar.lineCapStyle = .round; bar.stroke()
-            case .hazard, .accidentHotspot:
-                let tri = UIBezierPath()
-                tri.move(to: CGPoint(x: 17, y: 2)); tri.addLine(to: CGPoint(x: 32, y: 30))
-                tri.addLine(to: CGPoint(x: 2, y: 30)); tri.close()
-                c.setFill(); tri.fill()
-                symbol("exclamationmark", CGRect(x: 12, y: 10, width: 10, height: 15), UIColor.white)
-            case .weather:
-                symbol("cloud.rain.fill", CGRect(x: 1, y: 3, width: 32, height: 28), c)
-            case .speedCamera:
-                camera(UIColor(hex: 0xF59E0B), at: CGPoint(x: 4, y: 9))
-            case .redLightCamera:
-                trafficLight()
-            case .combinedCamera:
-                camera(UIColor(hex: 0xF59E0B), at: CGPoint(x: 0, y: 10), scale: 0.78)
-                let body = CGRect(x: 23, y: 2, width: 10, height: 23)
-                UIColor(hex: 0x263238).setFill(); UIBezierPath(roundedRect: body, cornerRadius: 3).fill()
-                for (i, hex) in [0xFF453A, 0xFFB020, 0x34C759].enumerated() {
-                    UIColor(hex: UInt32(hex)).setFill()
-                    UIBezierPath(ovalIn: CGRect(x: 25, y: 4 + CGFloat(i) * 6, width: 6, height: 6)).fill()
-                }
-            case .plateReader:
-                UIColor(hex: 0x8B5CF6).setFill()
-                UIBezierPath(roundedRect: CGRect(x: 2, y: 5, width: 30, height: 24), cornerRadius: 5).fill()
-                camera(UIColor.white, at: CGPoint(x: 6, y: 10), scale: 0.86)
-            case .shoulderCar:
-                symbol("car.side.fill", CGRect(x: 1, y: 7, width: 32, height: 22), c)
-            case .animal:
-                symbol("pawprint.fill", CGRect(x: 4, y: 4, width: 26, height: 26), c)
-            case .cyclist:
-                symbol("bicycle", CGRect(x: 2, y: 2, width: 30, height: 30), c)
-            case .roadFeature, .unknown:
-                symbol("road.lanes", CGRect(x: 2, y: 2, width: 30, height: 30), UIColor(hex: 0x64748B))
-            case .help:
-                symbol("hand.raised.fill", CGRect(x: 4, y: 3, width: 26, height: 28), c)
-            case .mapChat:
-                symbol("bubble.left.and.bubble.right.fill", CGRect(x: 2, y: 4, width: 30, height: 26), c)
+        case .speedCamera:
+            return speedCamera()
+        case .redLightCamera:
+            return redLightCamera()
+        case .combinedCamera:
+            return wazeCombinedCamera ?? speedCamera()
+        case .plateReader:
+            return plateCamera()
+        case .shoulderCar:
+            return carShoulderBadge()
+        case .animal:
+            return badge(UIColor(hex: 0x16A36A)) { _ in
+                draw("pawprint.fill", in: CGRect(x: 12, y: 10, width: 22, height: 24), color: .white)
+            }
+        case .cyclist:
+            return badge(UIColor(hex: 0x0D9488)) { _ in
+                draw("bicycle", in: CGRect(x: 9, y: 10, width: 28, height: 26), color: .white)
+            }
+        case .roadFeature, .unknown:
+            return badge(UIColor(hex: 0x64748B)) { _ in
+                draw("road.lanes", in: CGRect(x: 11, y: 10, width: 24, height: 26), color: .white)
+            }
+        case .help:
+            return badge(UIColor(hex: 0x2586E8)) { _ in
+                draw("hand.raised.fill", in: CGRect(x: 12, y: 10, width: 22, height: 26), color: .white)
+            }
+        case .mapChat:
+            return badge(UIColor(hex: 0x0D9488)) { _ in
+                draw("bubble.left.and.bubble.right.fill", in: CGRect(x: 10, y: 11, width: 26, height: 24), color: .white)
             }
         }
     }
