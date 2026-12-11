@@ -231,13 +231,30 @@ enum MapIcons {
     /** A plain town camera: slate badge, small so a street of them stays readable. */
     static func watchCamera() -> UIImage { compactCamera(UIColor(hex: 0x475569)) }
 
+    /// The one canonical resolver used by map annotations, cards and alerts.
+    static func eventVisual(type: String, subtype: String = "", cameraKind: RoadCamera.Kind? = nil) -> RoadEventVisual {
+        RoadEventVisual.normalize(type: type, subtype: subtype, cameraKind: cameraKind)
+    }
+
+    static func eventIconName(type: String, subtype: String = "", cameraKind: RoadCamera.Kind? = nil) -> String {
+        "event-\(eventVisual(type: type, subtype: subtype, cameraKind: cameraKind).rawValue)"
+    }
+
+    static func eventImage(for alert: WazeAlert) -> UIImage {
+        image(eventIconName(type: alert.sourceType ?? alert.kind.rawValue, subtype: alert.subtype, cameraKind: alert.cameraKind), dark: true) ?? colorVisionEvent(.unknown)
+    }
+
+    static func cameraIconName(_ kind: RoadCamera.Kind) -> String {
+        eventIconName(type: "CAMERA", subtype: kind.rawValue, cameraKind: kind)
+    }
+
     /** Same normalized asset for the map, reports and alert cards. */
     static func wazeIconName(_ alert: WazeAlert) -> String {
-        "event-\(RoadEventVisual.normalize(type: alert.sourceType ?? alert.kind.rawValue, subtype: alert.subtype, cameraKind: alert.cameraKind).rawValue)"
+        eventIconName(type: alert.sourceType ?? alert.kind.rawValue, subtype: alert.subtype, cameraKind: alert.cameraKind)
     }
 
     static func eventColor(for alert: WazeAlert) -> UIColor {
-        RoadEventVisual.normalize(type: alert.sourceType ?? alert.kind.rawValue, subtype: alert.subtype, cameraKind: alert.cameraKind).spec.color
+        eventVisual(type: alert.sourceType ?? alert.kind.rawValue, subtype: alert.subtype, cameraKind: alert.cameraKind).spec.color
     }
     static func roadEventIconName(_ kind: RoadEvent.Kind, delayMinutes: Int?) -> String {
         let visual: RoadEventVisual
@@ -250,13 +267,13 @@ enum MapIcons {
     }
 
     private static func colorVisionEvent(_ type: RoadEventVisual) -> UIImage {
-        let size = CGSize(width: 26, height: 26)
+        let size = CGSize(width: 23, height: 23)
         return UIGraphicsImageRenderer(size: size).image { ctx in
             let tile = UIBezierPath(roundedRect: CGRect(origin: .zero, size: size).insetBy(dx: 1, dy: 1), cornerRadius: 6)
             ctx.cgContext.setShadow(offset: CGSize(width: 0, height: 1), blur: 1.5, color: UIColor.black.withAlphaComponent(0.22).cgColor)
             type.spec.color.setFill(); tile.fill()
             ctx.cgContext.setShadow(offset: .zero, blur: 0, color: nil)
-            let glyph = CGRect(x: 4, y: 4, width: 18, height: 18)
+            let glyph = CGRect(x: 3.5, y: 3.5, width: 16, height: 16)
             if UIImage(systemName: type.spec.symbol) != nil { draw(type.spec.symbol, in: glyph, color: .white) }
             else { draw("exclamationmark", in: glyph, color: .white) }
         }

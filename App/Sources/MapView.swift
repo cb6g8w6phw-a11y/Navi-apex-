@@ -96,12 +96,6 @@ final class KiteAnnotationView: MKAnnotationView {
         if a.layer == .result { displayPriority = MKFeatureDisplayPriority(rawValue: Float(max(1, 999 - a.rank))) }
         applyZoomScale(zoomLevel)
         setPulse(nil)
-        if a.layer == .roadEvent, a.big {
-            let ring: UIColor = a.icon == "road-closure" ? UIColor(hex: 0xD32F2F) : UIColor(hex: 0xFFB300)
-            setPulse(ring)
-        } else if a.big, a.layer == .waze {
-            setPulse(UIColor(hex: 0x1A73E8))
-        }
 
         if !a.label.isEmpty, a.layer == .result || a.layer == .selected || a.layer == .mine || a.layer == .fuel {
             let text = dark ? UIColor(hex: 0xE8EAED) : UIColor(hex: 0x202124)
@@ -130,7 +124,7 @@ final class KiteAnnotationView: MKAnnotationView {
         // Preserve the clustering policy while zooming; MapKit expands clusters naturally as the map closes in.
         clusteringIdentifier = a.clusterableCamera ? "navi-road-cameras" : nil
         collisionMode = a.clusterableCamera ? .circle : .none
-        let base = CGFloat(min(1.08, max(0.72, 0.76 + (zoomLevel - 10) * 0.035)))
+        let base = CGFloat(min(0.96, max(0.68, 0.70 + (zoomLevel - 10) * 0.028)))
         let scale: CGFloat
         switch a.layer {
         case .camera:
@@ -138,13 +132,13 @@ final class KiteAnnotationView: MKAnnotationView {
         case .waze where a.icon.hasPrefix("cam-"):
             scale = base
         case .waze where a.big:
-            scale = min(1.22, max(0.94, 0.96 + (zoomLevel - 10) * 0.032))
+            scale = min(0.94, max(0.76, 0.78 + (zoomLevel - 10) * 0.020))
         case .signal, .roadEvent:
             scale = base
         default:
             scale = 1
         }
-        let emphasis: CGFloat = ((a.layer == .roadEvent || a.layer == .fuel) && a.big) ? 1.12 : 1
+        let emphasis: CGFloat = (a.layer == .fuel && a.big) ? 1.12 : 1
         transform = CGAffineTransform(scaleX: scale * emphasis, y: scale * emphasis)
     }
 
@@ -793,7 +787,7 @@ struct VelaMapView: UIViewRepresentable {
                 let a = KiteAnnotation(layer: .camera, id: "cam\(c.id)", coordinate: coord(c.location))
                 // Use the dedicated compact CCTV glyph for plate readers; other camera types keep the police marker.
                 // Camera kind remains unchanged for filtering and details.
-                a.icon = CameraTypeCatalog.definition(for: c.kind).iconResource
+                a.icon = MapIcons.cameraIconName(c.kind)
                 a.clusterableCamera = true
                 return a
             }
@@ -918,7 +912,7 @@ struct VelaMapView: UIViewRepresentable {
             lastUserClosureKey = key
             let anns: [KiteAnnotation] = board.items.map { c in
                 let a = KiteAnnotation(layer: .roadEvent, id: c.id, coordinate: coord(c.location))
-                a.icon = "road-closure"
+                a.icon = MapIcons.roadEventIconName(.closure, delayMinutes: nil)
                 a.big = true
                 return a
             }
@@ -1759,25 +1753,21 @@ struct VelaMapView: UIViewRepresentable {
         }
 
         private static func cameraClusterBadge(count: Int) -> UIImage {
-            let size = CGSize(width: 34, height: 34)
-            return UIGraphicsImageRenderer(size: size).image { _ in
-                let rect = CGRect(origin: .zero, size: size).insetBy(dx: 1.5, dy: 1.5)
-                let path = UIBezierPath(ovalIn: rect)
-                UIColor(hex: 0x4FB3FF).setFill()
-                UIColor.white.withAlphaComponent(0.95).setStroke()
-                path.lineWidth = 2
-                path.fill()
-                path.stroke()
+            let size = CGSize(width: 28, height: 24)
+            return UIGraphicsImageRenderer(size: size).image { ctx in
+                let rect = CGRect(origin: .zero, size: size).insetBy(dx: 1, dy: 1)
+                let path = UIBezierPath(roundedRect: rect, cornerRadius: 8)
+                UIColor(hex: 0x263445).withAlphaComponent(0.96).setFill()
+                UIColor(hex: 0x8CB9E8).withAlphaComponent(0.85).setStroke()
+                path.lineWidth = 1
+                path.fill(); path.stroke()
                 let text = "\(count)" as NSString
                 let attrs: [NSAttributedString.Key: Any] = [
-                    .font: UIFont.systemFont(ofSize: count > 99 ? 10 : 12, weight: .heavy),
-                    .foregroundColor: UIColor.white,
-                    .strokeColor: UIColor(hex: 0x174A70),
-                    .strokeWidth: -2
+                    .font: UIFont.systemFont(ofSize: 11, weight: .bold),
+                    .foregroundColor: UIColor.white
                 ]
                 let textSize = text.size(withAttributes: attrs)
-                text.draw(at: CGPoint(x: (size.width - textSize.width) / 2,
-                                      y: (size.height - textSize.height) / 2), withAttributes: attrs)
+                text.draw(at: CGPoint(x: (size.width - textSize.width) / 2, y: (size.height - textSize.height) / 2), withAttributes: attrs)
             }
         }
 

@@ -362,13 +362,13 @@ private struct BikeElevationProfile: View {
             let title = CameraTypeCatalog.definition(for: cam.kind).title
             let limit = cam.limitKmh.map { "\(Int($0.rounded())) km/h" } ?? ""
             TopPing(icon: "camera.fill", tint: Color(hex: 0xF97316),
-                    title: "\(title) za \(Fmt.distance(cam.meters))", detail: limit)
+                    title: "\(title) za \(Fmt.distance(cam.meters))", detail: limit,
+                    eventIconName: MapIcons.cameraIconName(cam.kind))
                 .transition(.move(edge: .top).combined(with: .opacity))
         }
         if let w = nav.wazeAhead {
-            TopPing(icon: w.alert.subtype == "HAZARD_ON_ROAD_LANE_CLOSED" ? "road.lanes" : "exclamationmark.triangle.fill",
-                    tint: Color(uiColor: MapIcons.eventColor(for: w.alert)),
-                    title: "\(w.alert.plTitle) za \(Fmt.distance(w.meters))", detail: "")
+            TopPing(icon: "", tint: Color(uiColor: MapIcons.eventColor(for: w.alert)),
+                    title: "\(w.alert.plTitle) za \(Fmt.distance(w.meters))", detail: "", eventAlert: w.alert)
                 .onTapGesture { withAnimation { nav.dismissWaze() } }
                 .transition(.move(edge: .top).combined(with: .opacity))
         }
@@ -408,10 +408,18 @@ struct TopPing: View {
     let tint: Color
     let title: String
     let detail: String
+    var eventAlert: WazeAlert? = nil
+    var eventIconName: String? = nil
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: icon).font(.system(size: 14, weight: .bold)).foregroundColor(tint)
+            if let eventAlert {
+                Image(uiImage: MapIcons.eventImage(for: eventAlert)).resizable().interpolation(.high).scaledToFit().frame(width: 22, height: 22)
+            } else if let eventIconName, let image = MapIcons.image(eventIconName, dark: true) {
+                Image(uiImage: image).resizable().interpolation(.high).scaledToFit().frame(width: 22, height: 22)
+            } else {
+                Image(systemName: icon).font(.system(size: 14, weight: .bold)).foregroundColor(tint)
+            }
             Text(title).font(.system(size: 14, weight: .bold)).lineLimit(1).minimumScaleFactor(0.75)
             if !detail.isEmpty {
                 Text(detail).font(.system(size: 13, weight: .semibold)).foregroundColor(.secondary).lineLimit(1)
@@ -990,7 +998,7 @@ struct WazeCard: View {
         let fill = Color(uiColor: MapIcons.eventColor(for: a))
         VStack(spacing: 10) {
             HStack(spacing: 14) {
-                WazeBadge(kind: a.kind, size: 58)
+                WazeBadge(alert: a, size: 58)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(Fmt.distance(ahead.meters)).font(.system(size: 38, weight: .heavy)).monospacedDigit()
                         .lineLimit(1).minimumScaleFactor(0.7)
@@ -1616,7 +1624,7 @@ struct WazeBadge: View {
     }
 
     var body: some View {
-        let image = alert.flatMap { MapIcons.image(MapIcons.wazeIconName($0), dark: true) } ?? MapIcons.waze(kind)
+        let image = alert.map { MapIcons.eventImage(for: $0) } ?? MapIcons.image("event-unknown", dark: true) ?? MapIcons.waze(kind)
         Image(uiImage: image).resizable().frame(width: size, height: size)
     }
 }
