@@ -110,11 +110,11 @@ enum MapIcons {
     }()
 
     static func speedCamera() -> UIImage {
-        wazeCombinedCamera ?? cameraWithTrafficLight(cameraColor: UIColor(hex: 0x087F9B))
+        kiteMarker(color: UIColor(hex: 0xFF9F1C), symbol: "camera.fill")
     }
 
     static func redLightCamera() -> UIImage {
-        wazeCombinedCamera ?? cameraWithTrafficLight(cameraColor: UIColor(hex: 0x087F9B))
+        kiteMarker(color: UIColor(hex: 0xFF9F1C), symbol: "trafficlight.fill")
     }
 
     private static func cameraWithTrafficLight(cameraColor: UIColor) -> UIImage {
@@ -138,50 +138,12 @@ enum MapIcons {
 
     /// Compact fixed-camera marker: no white outer frame, just a small camera glyph.
     private static func compactCamera(_ color: UIColor) -> UIImage {
-        let size = CGSize(width: 24, height: 24)
-        return UIGraphicsImageRenderer(size: size).image { _ in
-            let disc = CGRect(origin: .zero, size: size).insetBy(dx: 0.7, dy: 0.7)
-            color.setFill()
-            UIBezierPath(ovalIn: disc).fill()
-
-            // High-contrast CCTV glyph: large enough to read over streets, without a thick white frame.
-            UIColor.white.setFill()
-            UIBezierPath(roundedRect: CGRect(x: 4.4, y: 8.0, width: 15.2, height: 10.0), cornerRadius: 2.1).fill()
-            UIBezierPath(roundedRect: CGRect(x: 8.7, y: 5.7, width: 6.7, height: 3.3), cornerRadius: 1.0).fill()
-            color.setFill()
-            UIBezierPath(ovalIn: CGRect(x: 10.0, y: 10.3, width: 4.8, height: 4.8)).fill()
-        }
+        kiteMarker(color: color, symbol: "video.fill")
     }
 
     /// Blue tile with a white shield, the mark Apple puts on a reported camera or police.
     static func roadShield() -> UIImage {
-        // Compact blue police marker: thin edge, restrained shadow and no oversized white tile.
-        let s: CGFloat = 22
-        return UIGraphicsImageRenderer(size: CGSize(width: s, height: s)).image { ctx in
-            let g = ctx.cgContext
-            g.scaleBy(x: s / 30, y: s / 30)
-            let rect = CGRect(x: 2, y: 2, width: 26, height: 26)
-            let tile = UIBezierPath(roundedRect: rect, cornerRadius: 7)
-            g.setShadow(offset: CGSize(width: 0, height: 0.8), blur: 1.6,
-                        color: UIColor.black.withAlphaComponent(0.24).cgColor)
-            UIColor(hex: 0x1A73E8).setFill()
-            tile.fill()
-            g.setShadow(offset: .zero, blur: 0, color: nil)
-            UIColor.white.withAlphaComponent(0.82).setStroke()
-            tile.lineWidth = 0.9
-            tile.stroke()
-            let x: CGFloat = 8.5, y: CGFloat = 6.5, w: CGFloat = 13, h: CGFloat = 16
-            let sh = UIBezierPath()
-            sh.move(to: CGPoint(x: x + w / 2, y: y))
-            sh.addLine(to: CGPoint(x: x + w, y: y + 2.5))
-            sh.addLine(to: CGPoint(x: x + w, y: y + h * 0.55))
-            sh.addQuadCurve(to: CGPoint(x: x + w / 2, y: y + h), controlPoint: CGPoint(x: x + w - 1, y: y + h - 2))
-            sh.addQuadCurve(to: CGPoint(x: x, y: y + h * 0.55), controlPoint: CGPoint(x: x + 1, y: y + h - 2))
-            sh.addLine(to: CGPoint(x: x, y: y + 2.5))
-            sh.close()
-            UIColor.white.setFill()
-            sh.fill()
-        }
+        kiteMarker(color: UIColor(hex: 0x398BFF), symbol: "shield.fill")
     }
 
     /** A small traffic light, like Waze's: a dark upright box with red, amber and green lamps. */
@@ -206,43 +168,7 @@ enum MapIcons {
      * small; only the white camera silhouette is drawn inside it.
      */
     static func plateCamera() -> UIImage {
-        let size = CGSize(width: 30, height: 30)
-        return UIGraphicsImageRenderer(size: size).image { ctx in
-            let g = ctx.cgContext
-            let tile = CGRect(x: 1, y: 1, width: 28, height: 28)
-            g.setShadow(offset: CGSize(width: 0, height: 1), blur: 2,
-                        color: UIColor.black.withAlphaComponent(0.35).cgColor)
-            UIColor(hex: 0x7B1FA2).setFill()
-            UIBezierPath(roundedRect: tile, cornerRadius: 8).fill()
-            g.setShadow(offset: .zero, blur: 0, color: nil)
-
-            // Filled camera body and lens: remains recognizable when the map scales it down.
-            UIColor.white.setFill()
-            UIBezierPath(roundedRect: CGRect(x: 6.5, y: 10, width: 15, height: 10), cornerRadius: 2.4).fill()
-            let lens = UIBezierPath()
-            lens.move(to: CGPoint(x: 20, y: 12))
-            lens.addLine(to: CGPoint(x: 26.5, y: 9))
-            lens.addLine(to: CGPoint(x: 26.5, y: 21))
-            lens.addLine(to: CGPoint(x: 20, y: 18))
-            lens.close()
-            lens.fill()
-
-            UIColor(hex: 0x7B1FA2).setFill()
-            UIBezierPath(ovalIn: CGRect(x: 15, y: 12.5, width: 5, height: 5)).fill()
-
-            // The downward support bracket is part of the reader symbol, not a generic camera.
-            let mount = UIBezierPath()
-            mount.move(to: CGPoint(x: 11, y: 20))
-            mount.addLine(to: CGPoint(x: 9.5, y: 23.2))
-            mount.addLine(to: CGPoint(x: 6.5, y: 24.2))
-            mount.move(to: CGPoint(x: 6.5, y: 24.2))
-            mount.addLine(to: CGPoint(x: 14, y: 24.2))
-            mount.lineWidth = 2.4
-            mount.lineCapStyle = .round
-            mount.lineJoinStyle = .round
-            UIColor.white.setStroke()
-            mount.stroke()
-        }
+        kiteMarker(color: UIColor(hex: 0xB28AE8), symbol: "camera.metering.center")
     }
 
     /** A plain town camera: slate badge, small so a street of them stays readable. */
@@ -307,22 +233,13 @@ enum MapIcons {
 
     static func waze(_ k: WazeAlert.Kind) -> UIImage {
         switch k {
-        case .closure: return noEntrySign()
-        case .hazard: return warningSign()
-        default: break
-        }
-        let symbol: String
-        switch k {
         case .police: return roadShield()
-        case .accident: symbol = "burst.fill"
-        case .hazard: symbol = "exclamationmark.triangle.fill"
-        case .weather: symbol = "cloud.fog.fill"
-        case .roadworks: symbol = "wrench.and.screwdriver.fill"
-        case .closure: symbol = "nosign"
-        case .jam: symbol = "car.2.fill"
-        }
-        return badge(wazeColor(k)) { _ in
-            draw(symbol, in: CGRect(x: 12, y: 12, width: 22, height: 22), color: .white)
+        case .accident: return kiteMarker(color: wazeColor(k), symbol: "car.2.fill")
+        case .hazard: return kiteMarker(color: wazeColor(k), symbol: "exclamationmark.triangle.fill")
+        case .weather: return kiteMarker(color: wazeColor(k), symbol: "cloud.fog.fill")
+        case .roadworks: return kiteMarker(color: wazeColor(k), symbol: "wrench.and.screwdriver.fill")
+        case .closure: return kiteMarker(color: wazeColor(k), symbol: "nosign")
+        case .jam: return kiteMarker(color: wazeColor(k), symbol: "car.2.fill")
         }
     }
 
@@ -334,6 +251,38 @@ enum MapIcons {
         case .weather: return UIColor(hex: 0x00897B)
         case .roadworks: return UIColor(hex: 0xE8710A)
         case .closure: return UIColor(hex: 0xB71C1C)
+        }
+    }
+
+    /**
+     * Original compact road pin, inspired by Kite's visual language but drawn independently:
+     * dark slim silhouette, colored ring, white centre and a crisp category glyph.
+     */
+    private static func kiteMarker(color: UIColor, symbol: String) -> UIImage {
+        let size = CGSize(width: 22, height: 28)
+        return UIGraphicsImageRenderer(size: size).image { ctx in
+            let g = ctx.cgContext
+            let center = CGPoint(x: 11, y: 10.5)
+            let pin = UIBezierPath()
+            pin.move(to: CGPoint(x: 5.1, y: 16.2))
+            pin.addLine(to: CGPoint(x: 11, y: 27))
+            pin.addLine(to: CGPoint(x: 16.9, y: 16.2))
+            pin.addArc(withCenter: center, radius: 9.4, startAngle: .pi * 0.03, endAngle: .pi * 0.97, clockwise: false)
+            pin.close()
+            pin.usesEvenOddFillRule = false
+            g.setShadow(offset: CGSize(width: 0, height: 0.8), blur: 1.5,
+                        color: UIColor.black.withAlphaComponent(0.28).cgColor)
+            UIColor(hex: 0x111B2A).setFill()
+            pin.fill()
+            g.setShadow(offset: .zero, blur: 0, color: nil)
+            let outer = UIBezierPath(ovalIn: CGRect(x: 2.9, y: 2.4, width: 16.2, height: 16.2))
+            color.setFill()
+            outer.fill()
+            let inner = UIBezierPath(ovalIn: CGRect(x: 5.0, y: 4.5, width: 12.0, height: 12.0))
+            UIColor.white.setFill()
+            inner.fill()
+            draw(symbol, in: CGRect(x: 7.0, y: 6.5, width: 8.0, height: 8.0),
+                 color: UIColor(hex: 0x142033))
         }
     }
 
