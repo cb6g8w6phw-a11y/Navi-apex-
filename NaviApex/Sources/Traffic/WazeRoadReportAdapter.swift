@@ -29,6 +29,8 @@ enum WazeRoadReportAdapter {
         let padded = String((hex + String(repeating: "0", count: 32)).prefix(32))
         let uuid = UUID(uuidString: "\(padded.prefix(8))-\(padded.dropFirst(8).prefix(4))-\(padded.dropFirst(12).prefix(4))-\(padded.dropFirst(16).prefix(4))-\(padded.dropFirst(20).prefix(12))") ?? UUID()
         let details = [alert.street, alert.reportDescription].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " • ")
+        let iconMetadata = "WAZE|\(alert.kind.rawValue)|\(subtype)"
+        let displayDetails = [alert.plTitle, details].filter { !$0.isEmpty }.joined(separator: " • ")
         return RoadReport(
             id: uuid,
             type: type,
@@ -37,7 +39,7 @@ enum WazeRoadReportAdapter {
             createdAt: alert.reportedAt,
             updatedAt: alert.reportedAt,
             source: .imported,
-            details: details.isEmpty ? alert.plTitle : "\(alert.plTitle) • \(details)",
+            details: "\(iconMetadata) • \(displayDetails)",
             confirmationCount: alert.thumbsUp,
             externalID: alert.id
         )

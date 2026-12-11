@@ -2,27 +2,75 @@ import CoreLocation
 import MapLibre
 import UIKit
 
-private enum WazeReportIconAtlas {
-    // Oryginalny atlas jest podzielony na dwa pliki tekstowe w App/Resources.
-    // Po złączeniu i dekodowaniu PNG ma 240 × 208 px; siatka ma 5 kolumn,
-    // a każda ikona zajmuje komórkę 48 × 48 px.
-    static let image: CGImage? = {
-        let names = ["WazeReportIconsPart1", "WazeReportIconsPart2"]
-        let encoded = names.compactMap { name -> String? in
-            guard let url = Bundle.main.url(forResource: name, withExtension: "txt"),
-                  let value = try? String(contentsOf: url, encoding: .utf8) else { return nil }
-            return value.trimmingCharacters(in: .whitespacesAndNewlines)
-        }.joined()
-        guard !encoded.isEmpty,
-              let data = Data(base64Encoded: encoded),
-              let image = UIImage(data: data)?.cgImage,
-              image.width == 240, image.height == 192 else {
-            RouteDiagnostics.log("WAZE IKONY: nie udało się odczytać atlasu 240×192")
-            return nil
+private enum WazeMapIconFactory {
+    private struct Style { let symbol: String; let color: UIColor }
+
+    static func image(for report: RoadReport) -> UIImage {
+        let style = style(for: report)
+        let size = CGSize(width: 36, height: 36)
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            let outer = UIBezierPath(ovalIn: CGRect(origin: .zero, size: size).insetBy(dx: 1, dy: 1))
+            UIColor.black.withAlphaComponent(0.30).setFill()
+            outer.applying(CGAffineTransform(translationX: 0, y: 1)).fill()
+            UIColor.white.setFill()
+            outer.fill()
+            style.color.setFill()
+            UIBezierPath(ovalIn: CGRect(origin: .zero, size: size).insetBy(dx: 3.2, dy: 3.2)).fill()
+            let cfg = UIImage.SymbolConfiguration(pointSize: 17, weight: .black)
+            let glyph = UIImage(systemName: style.symbol, withConfiguration: cfg)?
+                .withTintColor(.white, renderingMode: .alwaysOriginal)
+                ?? UIImage(systemName: "exclamationmark.triangle.fill", withConfiguration: cfg)?
+                .withTintColor(.white, renderingMode: .alwaysOriginal)
+            glyph?.draw(in: CGRect(x: 8.5, y: 8.5, width: 19, height: 19))
         }
-        RouteDiagnostics.log("WAZE IKONY: atlas poprawnie wczytany 240×192")
-        return image
-    }()
+    }
+
+    private static func style(for report: RoadReport) -> Style {
+        let metadata = report.details?.components(separatedBy: " • ").first ?? ""
+        let fields = metadata.split(separator: "|", omittingEmptySubsequences: false)
+        let kind = fields.count > 1 ? String(fields[1]).uppercased() : ""
+        let subtype = fields.count > 2 ? String(fields[2]).uppercased() : ""
+        let title = report.mapDisplayTitle.lowercased()
+
+        if subtype.contains("POLICE_WITH_MOBILE_CAMERA") || subtype.contains("POLICE_MOBILE_CAMERA") ||
+            (kind == "POLICE" && !subtype.contains("SPEED_CAMERA")) ||
+            title.contains("polic") || title.contains("kontrol") || title.contains("patrol") {
+            return Style(symbol: "person.crop.circle.fill", color: UIColor(red: 0.08, green: 0.48, blue: 0.91, alpha: 1))
+        }
+        if subtype.contains("SPEED_CAMERA") || subtype.contains("RED_LIGHT_CAMERA") ||
+            subtype.contains("AVERAGE_SPEED") || subtype == "CAMERA" ||
+            report.type == .speedCamera || report.type == .redLightCamera ||
+            report.type == .averageSpeedCamera || report.type == .mobileSpeedCamera {
+            return Style(symbol: "camera.fill", color: UIColor(red: 0.08, green: 0.55, blue: 0.91, alpha: 1))
+        }
+        if kind == "ACCIDENT" || title.contains("wypad") || title.contains("unfall") || title.contains("koliz") {
+            return Style(symbol: "car.side.fill", color: UIColor(red: 0.94, green: 0.25, blue: 0.19, alpha: 1))
+        }
+        if kind == "JAM" || title.contains("korek") || title.contains("stau") || title.contains("stockend") || title.contains("spowol") {
+            return Style(symbol: "car.2.fill", color: UIColor(red: 0.91, green: 0.19, blue: 0.24, alpha: 1))
+        }
+        if subtype.contains("WEATHER") || subtype.contains("FOG") || title.contains("pogod") ||
+            title.contains("wetter") || title.contains("mgł") || title.contains("regen") || title.contains("deszcz") {
+            return Style(symbol: "cloud.heavyrain.fill", color: UIColor(red: 0.16, green: 0.57, blue: 0.83, alpha: 1))
+        }
+        if kind == "ROAD_CLOSED" || subtype.contains("LANE_CLOSED") || title.contains("zamknię") ||
+            title.contains("gesperr") || title.contains("sperrung") {
+            return Style(symbol: "road.lanes", color: UIColor(red: 0.82, green: 0.19, blue: 0.22, alpha: 1))
+        }
+        if kind == "CONSTRUCTION" || subtype.contains("CONSTRUCTION") || title.contains("robot") || title.contains("baustell") {
+            return Style(symbol: "cone.fill", color: UIColor(red: 0.98, green: 0.48, blue: 0.08, alpha: 1))
+        }
+        if subtype.contains("SHOULDER") || subtype.contains("CAR_STOPPED") || title.contains("pobocz") || title.contains("seitenstreif") {
+            return Style(symbol: "car.side.fill", color: UIColor(red: 0.98, green: 0.62, blue: 0.08, alpha: 1))
+        }
+        if kind == "CHIT_CHAT" || title.contains("chat") {
+            return Style(symbol: "ellipsis.bubble.fill", color: UIColor(red: 0.10, green: 0.72, blue: 0.39, alpha: 1))
+        }
+        if title.contains("pomoc") || title.contains("hilfe") || title.contains("help") {
+            return Style(symbol: "lifepreserver.fill", color: UIColor(red: 0.10, green: 0.72, blue: 0.39, alpha: 1))
+        }
+        return Style(symbol: "exclamationmark.triangle.fill", color: UIColor(red: 0.98, green: 0.66, blue: 0.08, alpha: 1))
+    }
 }
 
 final class RoadReportAnnotation: NSObject, MLNAnnotation {
@@ -46,7 +94,7 @@ final class RoadReportAnnotationView: MLNAnnotationView {
 
     override init(annotation: MLNAnnotation?, reuseIdentifier: String?) {
         super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
-        frame = CGRect(x: 0, y: 0, width: 18, height: 18)
+        frame = CGRect(x: 0, y: 0, width: 30, height: 30)
         backgroundColor = .clear
         isOpaque = false
 
@@ -65,7 +113,7 @@ final class RoadReportAnnotationView: MLNAnnotationView {
     }
 
     func configure(for report: RoadReport) {
-        symbolView.image = report.mapIconImage ?? UIImage(systemName: report.mapSymbolName)
+        symbolView.image = report.source == .imported ? WazeMapIconFactory.image(for: report) : UIImage(systemName: report.mapSymbolName)
         accessibilityLabel = report.mapDisplayTitle
     }
 }
@@ -124,12 +172,10 @@ extension RoadReportSource {
 
 extension RoadReport {
     var mapDisplayTitle: String {
-        guard source == .imported,
-              let first = details?.components(separatedBy: " • ").first,
-              !first.isEmpty else {
-            return type.displayName
-        }
-        return first
+        let parts = details?.components(separatedBy: " • ") ?? []
+        if parts.first?.hasPrefix("WAZE|") == true, parts.count > 1 { return parts[1] }
+        if source == .imported, let first = parts.first, !first.isEmpty { return first }
+        return type.displayName
     }
 
     var mapDisplayDetails: String? {
@@ -185,55 +231,6 @@ extension RoadReport {
         return UIColor(red: 0.96, green: 0.58, blue: 0.12, alpha: 1)
     }
 
-    var mapIconIndex: Int {
-        let title = mapDisplayTitle.lowercased()
+    var mapIconImage: UIImage? { WazeMapIconFactory.image(for: self) }
 
-        // Nazwy odpowiadają kategoriom widocznym w oryginalnym Waze.
-        if title.contains("unfallschwerpunkt") || title.contains("accident hotspot") { return 15 }
-        if title.contains("straßeneigenschaften") || title.contains("strasseneigenschaften") ||
-            title.contains("warunki drogi") || title.contains("road conditions") { return 16 }
-        if title.contains("karten-chat") || title.contains("map chat") { return 17 }
-        if title.contains("blitz") || title.contains("radar") || title.contains("kamera") ||
-            title.contains("camera") { return 0 }
-        if title.contains("polic") || title.contains("patrol") || title.contains("kontroll") { return 1 }
-        if title.contains("unfall") || title.contains("wypad") || title.contains("koliz") { return 2 }
-        if title.contains("stau") || title.contains("korek") || title.contains("zator") { return 3 }
-        if title.contains("stockend") || title.contains("spowol") || title.contains("slow traffic") { return 4 }
-        if title.contains("wetter") || title.contains("pogod") || title.contains("mgła") ||
-            title.contains("weather") { return 8 }
-        if title.contains("baustell") || title.contains("robot") || title.contains("construction") { return 11 }
-        if title.contains("gesperrte spur") || title.contains("zamknięty pas") ||
-            title.contains("zamkniety pas") || title.contains("closed lane") { return 9 }
-        if title.contains("wazer braucht hilfe") || title.contains("potrzebuje pomocy") ||
-            title.contains("needs help") { return 10 }
-        if title.contains("sperr") || title.contains("closure") || title.contains("blokad") { return 12 }
-        if title.contains("tier") || title.contains("animal") || title.contains("zwier") { return 13 }
-        if title.contains("radfahr") || title.contains("cyclist") || title.contains("rower") { return 14 }
-        if title.contains("seitenstreif") || title.contains("pobocz") || title.contains("fahrzeug am straßenrand") || title.contains("pojazd na poboczu") ||
-            title.contains("fahrzeug am straßenrand") || title.contains("vehicle on shoulder") { return 6 }
-        if title.contains("gefahr") || title.contains("hazard") || title.contains("niebezpiec") || title.contains("inne zagrożenia") || title.contains("inne zagrozenia") {
-            if title.contains("straße") || title.contains("strasse") || title.contains("road") ||
-                title.contains("droga") { return 5 }
-            return 7
-        }
-
-        switch type {
-        case .speedCamera, .redLightCamera, .averageSpeedCamera, .mobileSpeedCamera: return 0
-        case .police, .policeAircraft: return 1
-        case .accident: return 2
-        case .roadworks: return 11
-        case .hazard: return 7
-        }
-    }
-
-    var mapIconImage: UIImage? {
-        guard let atlas = WazeReportIconAtlas.image, (0..<18).contains(mapIconIndex) else { return nil }
-        let cell: CGFloat = 48
-        let columns = 5
-        let column = mapIconIndex % columns
-        let row = mapIconIndex / columns
-        let rect = CGRect(x: CGFloat(column) * cell, y: CGFloat(row) * cell, width: cell, height: cell)
-        guard let icon = atlas.cropping(to: rect) else { return nil }
-        return UIImage(cgImage: icon, scale: 1, orientation: .up)
-    }
 }
