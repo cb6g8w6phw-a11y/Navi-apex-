@@ -1,5 +1,61 @@
 import UIKit
 
+/// Canonical Color Vision taxonomy shared by live feeds, map markers, report cards and alerts.
+enum RoadEventVisual: String {
+    case police, accident, jam, roadworks, closure, hazard, weather
+    case speedCamera, redLightCamera, combinedCamera, plateReader, unknown
+
+    var spec: (symbol: String, color: UIColor) {
+        switch self {
+        case .police: return ("shield.lefthalf.filled", UIColor(hex: 0x1677F2))
+        case .accident: return ("car.2.fill", UIColor(hex: 0xE53945))
+        case .jam: return ("car.2.fill", UIColor(hex: 0xF59E0B))
+        case .roadworks: return ("cone.fill", UIColor(hex: 0xF59E0B))
+        case .closure: return ("nosign", UIColor(hex: 0xE53945))
+        case .hazard: return ("exclamationmark.triangle.fill", UIColor(hex: 0xF04438))
+        case .weather: return ("cloud.rain.fill", UIColor(hex: 0x2586E8))
+        case .speedCamera: return ("camera.fill", UIColor(hex: 0xF59E0B))
+        case .redLightCamera: return ("trafficlight.fill", UIColor(hex: 0xF59E0B))
+        case .combinedCamera: return ("camera.metering.center", UIColor(hex: 0xF59E0B))
+        case .plateReader: return ("rectangle.and.text.magnifyingglass", UIColor(hex: 0x8B5CF6))
+        case .unknown: return ("road.lanes", UIColor(hex: 0x64748B))
+        }
+    }
+
+    static func normalize(type rawType: String, subtype rawSubtype: String, cameraKind: RoadCamera.Kind? = nil) -> RoadEventVisual {
+        if let cameraKind {
+            switch cameraKind {
+            case .plate: return .plateReader
+            case .redLight: return .redLightCamera
+            case .combined: return .combinedCamera
+            case .speed, .average, .dummy, .mobilePhone, .busLane, .seatBelt, .watch: return .speedCamera
+            }
+        }
+        let type = rawType.uppercased().replacingOccurrences(of: "-", with: "_")
+        let subtype = rawSubtype.uppercased().replacingOccurrences(of: "-", with: "_")
+        let value = type + "_" + subtype
+        if value.contains("PLATE_READER") || value.contains("ALPR") || value.contains("LPR") { return .plateReader }
+        if value.contains("RED_LIGHT") || value.contains("TRAFFIC_LIGHT_CAMERA") { return .redLightCamera }
+        if value.contains("SPEED_CAMERA") || value.contains("CAMERA") || value.contains("SECTION_CONTROL") { return .speedCamera }
+        if value.contains("POLICE") || value.contains("POLICEMAN") || value.contains("ENFORCEMENT") { return .police }
+        if value.contains("ACCIDENT") || value.contains("CRASH") || value.contains("COLLISION") { return .accident }
+        if value.contains("JAM") || value.contains("CONGEST") || value.contains("QUEUE") { return .jam }
+        if value.contains("CONSTRUCTION") || value.contains("ROADWORK") || value.contains("WORKS") { return .roadworks }
+        if value.contains("CLOSED") || value.contains("CLOSURE") || value.contains("BLOCKED") { return .closure }
+        if value.contains("WEATHER") || value.contains("FOG") || value.contains("RAIN") || value.contains("SNOW") || value.contains("ICE") || value.contains("FLOOD") { return .weather }
+        if value.contains("HAZARD") || value.contains("OBJECT") || value.contains("POT_HOLE") || value.contains("STOPPED") || value.contains("OBSTACLE") { return .hazard }
+        switch type {
+        case "POLICE", "POLICEMAN": return .police
+        case "ACCIDENT": return .accident
+        case "JAM": return .jam
+        case "CONSTRUCTION", "ROADWORKS": return .roadworks
+        case "ROAD_CLOSED", "CLOSURE": return .closure
+        case "WEATHERHAZARD", "WEATHER": return .weather
+        case "HAZARD": return .hazard
+        default: return .unknown
+        }
+    }
+}
 /** The images Vela's map layers draw: category pins, the red picked pin, the puck, route bubbles. */
 enum MapIcons {
     struct Kind {
@@ -34,7 +90,8 @@ enum MapIcons {
         let key = name == "puck" ? "puck-\(dark)" : name
         if let hit = cache[key] { return hit }
         let img: UIImage?
-        if name == "camera-plate-reader" || name == "cam-plate" { img = plateCamera() }
+        if name.hasPrefix("event-"), let type = RoadEventVisual(rawValue: String(name.dropFirst(6))) { img = colorVisionEvent(type) }
+        else         if name == "camera-plate-reader" || name == "cam-plate" { img = plateCamera() }
         else if let asset = UIImage(named: name) { img = asset.withRenderingMode(.alwaysOriginal) }
         else if let k = kinds.first(where: { $0.name == name }) {
             img = dot(k.symbol, UIColor(hex: k.color))
@@ -174,27 +231,35 @@ enum MapIcons {
     /** A plain town camera: slate badge, small so a street of them stays readable. */
     static func watchCamera() -> UIImage { compactCamera(UIColor(hex: 0x475569)) }
 
-    /** One icon name for the map and report cards, including camera subtypes. */
+    /** Same normalized asset for the map, reports and alert cards. */
     static func wazeIconName(_ alert: WazeAlert) -> String {
-        let subtype = alert.subtype.uppercased()
-        // Give fixed cameras their own Waze-style glyphs instead of disguising them as police reports.
-        // Red-light cameras must visibly include the traffic signal; combined cameras include both.
-        switch alert.cameraKind {
-        case .plate: return "camera-plate-reader"
-        case .redLight: return "cam-redlight"
-        case .combined: return "camera-speed-red-light"
-        case .average: return "camera-average-speed"
-        case .speed: return "cam-speed"
-        case .dummy: return "camera-dummy"
-        case .mobilePhone: return "camera-mobile-phone"
-        case .busLane: return "camera-bus-lane"
-        case .seatBelt: return "camera-seat-belt"
-        case .watch: return "camera-monitoring"
-        case nil: break
+        "event-\(RoadEventVisual.normalize(type: alert.sourceType ?? alert.kind.rawValue, subtype: alert.subtype, cameraKind: alert.cameraKind).rawValue)"
+    }
+
+    static func eventColor(for alert: WazeAlert) -> UIColor {
+        RoadEventVisual.normalize(type: alert.sourceType ?? alert.kind.rawValue, subtype: alert.subtype, cameraKind: alert.cameraKind).spec.color
+    }
+    static func roadEventIconName(_ kind: RoadEvent.Kind, delayMinutes: Int?) -> String {
+        let visual: RoadEventVisual
+        switch kind {
+        case .roadworks: visual = .roadworks
+        case .closure: visual = .closure
+        case .warning: visual = (delayMinutes ?? 0) > 0 ? .jam : .hazard
         }
-        if subtype == "HAZARD_ON_ROAD_LANE_CLOSED" { return "waze-lane-closed" }
-        if subtype.contains("CAR_STOPPED") { return "waze-car-shoulder" }
-        return "waze-\(alert.kind.rawValue)"
+        return "event-\(visual.rawValue)"
+    }
+
+    private static func colorVisionEvent(_ type: RoadEventVisual) -> UIImage {
+        let size = CGSize(width: 26, height: 26)
+        return UIGraphicsImageRenderer(size: size).image { ctx in
+            let tile = UIBezierPath(roundedRect: CGRect(origin: .zero, size: size).insetBy(dx: 1, dy: 1), cornerRadius: 6)
+            ctx.cgContext.setShadow(offset: CGSize(width: 0, height: 1), blur: 1.5, color: UIColor.black.withAlphaComponent(0.22).cgColor)
+            type.spec.color.setFill(); tile.fill()
+            ctx.cgContext.setShadow(offset: .zero, blur: 0, color: nil)
+            let glyph = CGRect(x: 4, y: 4, width: 18, height: 18)
+            if UIImage(systemName: type.spec.symbol) != nil { draw(type.spec.symbol, in: glyph, color: .white) }
+            else { draw("exclamationmark", in: glyph, color: .white) }
+        }
     }
 
     /** Red roadside badge with a side-on stopped car and a short shoulder marking. */
@@ -232,15 +297,17 @@ enum MapIcons {
     }
 
     static func waze(_ k: WazeAlert.Kind) -> UIImage {
+        let visual: RoadEventVisual
         switch k {
-        case .police: return roadShield()
-        case .accident: return kiteMarker(color: wazeColor(k), symbol: "car.2.fill")
-        case .hazard: return kiteMarker(color: wazeColor(k), symbol: "exclamationmark.triangle.fill")
-        case .weather: return kiteMarker(color: wazeColor(k), symbol: "cloud.fog.fill")
-        case .roadworks: return kiteMarker(color: wazeColor(k), symbol: "wrench.and.screwdriver.fill")
-        case .closure: return kiteMarker(color: wazeColor(k), symbol: "nosign")
-        case .jam: return kiteMarker(color: wazeColor(k), symbol: "car.2.fill")
+        case .police: visual = .police
+        case .accident: visual = .accident
+        case .hazard: visual = .hazard
+        case .weather: visual = .weather
+        case .roadworks: visual = .roadworks
+        case .closure: visual = .closure
+        case .jam: visual = .jam
         }
+        return colorVisionEvent(visual)
     }
 
     static func wazeColor(_ k: WazeAlert.Kind) -> UIColor {
