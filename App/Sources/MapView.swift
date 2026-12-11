@@ -833,7 +833,7 @@ struct VelaMapView: UIViewRepresentable {
                 m.icon = MapIcons.wazeIconName(a)
                 m.clusterableCamera = a.cameraKind != nil
                 // Static camera reports are not mobile police and should not pulse like patrols.
-                m.big = a.kind == .police && !m.icon.hasPrefix("cam-")
+                m.big = a.kind == .police && a.cameraKind == nil
                 m.opacity = max(0.55, 1 - Date().timeIntervalSince(a.reportedAt) / 14_400)
                 return m
             }

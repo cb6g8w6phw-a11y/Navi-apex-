@@ -308,7 +308,7 @@ struct RoadEventCard: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            RoadSign(kind: event.kind, size: 40)
+            RoadSign(kind: event.kind, delayMinutes: event.delayMinutes, size: 40)
                 .frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 3) {
                 Text(event.kindName)
@@ -363,10 +363,11 @@ struct RoadEventCard: View {
 /** The sign itself, as on the road: a closed road is the red disc with the bar, the rest are triangles. */
 struct RoadSign: View {
     let kind: RoadEvent.Kind
+    var delayMinutes: Int? = nil
     var size: CGFloat = 34
 
     var body: some View {
-        let icon = MapIcons.roadEventIconName(kind, delayMinutes: nil)
+        let icon = MapIcons.roadEventIconName(kind, delayMinutes: delayMinutes)
         Image(uiImage: MapIcons.image(icon, dark: true) ?? MapIcons.warningSign())
             .resizable()
             .interpolation(.high)
@@ -416,7 +417,7 @@ struct RoadAheadCard: View {
         let e = ahead.event
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 10) {
-                RoadSign(kind: e.kind, size: 36)
+                RoadSign(kind: e.kind, delayMinutes: e.delayMinutes, size: 36)
                     .scaleEffect(shown ? 1 : 0.2)
                     .rotationEffect(.degrees(shown ? 0 : -25))
                     .animation(KiteMotion.bounce.delay(0.08), value: shown)
