@@ -11,7 +11,9 @@ private enum WazeMapIconFactory {
         return UIGraphicsImageRenderer(size: size).image { _ in
             let outer = UIBezierPath(ovalIn: CGRect(origin: .zero, size: size).insetBy(dx: 1, dy: 1))
             UIColor.black.withAlphaComponent(0.30).setFill()
-            outer.applying(CGAffineTransform(translationX: 0, y: 1)).fill()
+            let shadowPath = outer.copy() as! UIBezierPath
+            shadowPath.apply(CGAffineTransform(translationX: 0, y: 1))
+            shadowPath.fill()
             UIColor.white.setFill()
             outer.fill()
             style.color.setFill()
