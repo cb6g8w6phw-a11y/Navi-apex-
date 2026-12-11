@@ -469,9 +469,11 @@ public actor WazeLive {
               let pos = info.first(where: { $0.number == 3 })?.bytes.flatMap(ProtoReader.fields),
               let lngRaw = pos.first(where: { $0.number == 101 })?.value,
               let latRaw = pos.first(where: { $0.number == 102 })?.value else { return nil }
-        let type = typeNames[Int(info.first { $0.number == 1 }?.value ?? 0)] ?? ""
-        let sub = subtypeNames[Int(info.first { $0.number == 2 }?.value ?? 0)] ?? ""
-        guard let kind = Waze.kind(type: type, subtype: sub) else { return nil }
+        let typeCode = Int(info.first { $0.number == 1 }?.value ?? 0)
+        let subtypeCode = Int(info.first { $0.number == 2 }?.value ?? 0)
+        let type = typeNames[typeCode] ?? "UNKNOWN_TYPE_\(typeCode)"
+        let sub = subtypeNames[subtypeCode] ?? "UNKNOWN_SUBTYPE_\(subtypeCode)"
+        let kind = Waze.kind(type: type, subtype: sub) ?? .hazard
         let lng = Double(Int32(truncatingIfNeeded: lngRaw)) / 1_000_000
         let lat = Double(Int32(truncatingIfNeeded: latRaw)) / 1_000_000
         let report = f.first { $0.number == 3 }?.bytes.flatMap(ProtoReader.fields) ?? []

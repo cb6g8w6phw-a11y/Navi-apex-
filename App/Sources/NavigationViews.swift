@@ -375,9 +375,10 @@ private struct BikeElevationProfile: View {
         if let r = nav.roadAhead {
             let len = max(r.length, r.event.lengthMeters ?? 0)
             let extra = len >= 200 ? " · \(Fmt.distance(len))" : ""
-            TopPing(icon: "road.lanes", tint: Color(hex: 0xF59E0B),
+            TopPing(icon: "", tint: Color(uiColor: MapIcons.eventColor(type: r.event.kind == .roadworks ? "CONSTRUCTION" : r.event.kind == .closure ? "ROAD_CLOSED" : ((r.event.delayMinutes ?? 0) > 0 ? "JAM" : "HAZARD"), subtype: "")),
                     title: "\(r.event.kindName) za \(Fmt.distance(r.meters))\(extra)",
-                    detail: nav.detourOffer == nil ? "" : "Objazd")
+                    detail: nav.detourOffer == nil ? "" : "Objazd",
+                    eventIconName: r.event.iconName)
                 .onTapGesture { if nav.detourOffer != nil { withAnimation { nav.acceptDetour() } } }
                 .transition(.move(edge: .top).combined(with: .opacity))
         }

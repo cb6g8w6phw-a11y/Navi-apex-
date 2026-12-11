@@ -1,23 +1,30 @@
 import UIKit
 
-/// Canonical Color Vision taxonomy shared by live feeds, map markers, report cards and alerts.
+/// One visual taxonomy for every live report, map marker, detail card and navigation alert.
 enum RoadEventVisual: String {
     case police, accident, jam, roadworks, closure, hazard, weather
-    case speedCamera, redLightCamera, combinedCamera, plateReader, unknown
+    case speedCamera, redLightCamera, combinedCamera, plateReader
+    case laneClosed, shoulderCar, animal, cyclist, roadFeature, accidentHotspot, help, mapChat, unknown
 
     var spec: (symbol: String, color: UIColor) {
         switch self {
-        case .police: return ("shield.lefthalf.filled", UIColor(hex: 0x1677F2))
+        case .police: return ("star.fill", UIColor(hex: 0x1677F2))
         case .accident: return ("car.2.fill", UIColor(hex: 0xE53945))
         case .jam: return ("car.2.fill", UIColor(hex: 0xF59E0B))
         case .roadworks: return ("cone.fill", UIColor(hex: 0xF59E0B))
-        case .closure: return ("nosign", UIColor(hex: 0xE53945))
-        case .hazard: return ("exclamationmark.triangle.fill", UIColor(hex: 0xF04438))
+        case .closure, .laneClosed: return ("nosign", UIColor(hex: 0xE53945))
+        case .hazard, .accidentHotspot: return ("exclamationmark.triangle.fill", UIColor(hex: 0xE53945))
         case .weather: return ("cloud.rain.fill", UIColor(hex: 0x2586E8))
         case .speedCamera: return ("camera.fill", UIColor(hex: 0xF59E0B))
         case .redLightCamera: return ("trafficlight.fill", UIColor(hex: 0xF59E0B))
         case .combinedCamera: return ("camera.metering.center", UIColor(hex: 0xF59E0B))
-        case .plateReader: return ("rectangle.and.text.magnifyingglass", UIColor(hex: 0x8B5CF6))
+        case .plateReader: return ("video.fill", UIColor(hex: 0x8B5CF6))
+        case .shoulderCar: return ("car.side.fill", UIColor(hex: 0xF59E0B))
+        case .animal: return ("pawprint.fill", UIColor(hex: 0x16A36A))
+        case .cyclist: return ("bicycle", UIColor(hex: 0x0D9488))
+        case .roadFeature: return ("road.lanes", UIColor(hex: 0x64748B))
+        case .help: return ("hand.raised.fill", UIColor(hex: 0x2586E8))
+        case .mapChat: return ("bubble.left.and.bubble.right.fill", UIColor(hex: 0x0D9488))
         case .unknown: return ("road.lanes", UIColor(hex: 0x64748B))
         }
     }
@@ -31,19 +38,49 @@ enum RoadEventVisual: String {
             case .speed, .average, .dummy, .mobilePhone, .busLane, .seatBelt, .watch: return .speedCamera
             }
         }
-        let type = rawType.uppercased().replacingOccurrences(of: "-", with: "_")
-        let subtype = rawSubtype.uppercased().replacingOccurrences(of: "-", with: "_")
+        let type = rawType.uppercased()
+            .replacingOccurrences(of: "Ä", with: "AE")
+            .replacingOccurrences(of: "Ö", with: "OE")
+            .replacingOccurrences(of: "Ü", with: "UE")
+            .replacingOccurrences(of: "ß", with: "SS")
+            .replacingOccurrences(of: "-", with: "_")
+            .replacingOccurrences(of: " ", with: "_")
+        let subtype = rawSubtype.uppercased()
+            .replacingOccurrences(of: "Ä", with: "AE")
+            .replacingOccurrences(of: "Ö", with: "OE")
+            .replacingOccurrences(of: "Ü", with: "UE")
+            .replacingOccurrences(of: "ß", with: "SS")
+            .replacingOccurrences(of: "-", with: "_")
+            .replacingOccurrences(of: " ", with: "_")
         let value = type + "_" + subtype
+
+        // Patrols/mobile controls must win before the generic CAMERA test.
+        if value.contains("POLICE_WITH_MOBILE_CAMERA") || value.contains("POLICE_MOBILE_CAMERA")
+            || value.contains("KONTROLLE") || value.contains("POLICE") || value.contains("POLICEMAN")
+            || value.contains("ENFORCEMENT") { return .police }
         if value.contains("PLATE_READER") || value.contains("ALPR") || value.contains("LPR") { return .plateReader }
+        if value.contains("SPEED_RED_LIGHT") || value.contains("RED_LIGHT_AND_SPEED") { return .combinedCamera }
         if value.contains("RED_LIGHT") || value.contains("TRAFFIC_LIGHT_CAMERA") { return .redLightCamera }
-        if value.contains("SPEED_CAMERA") || value.contains("CAMERA") || value.contains("SECTION_CONTROL") { return .speedCamera }
-        if value.contains("POLICE") || value.contains("POLICEMAN") || value.contains("ENFORCEMENT") { return .police }
-        if value.contains("ACCIDENT") || value.contains("CRASH") || value.contains("COLLISION") { return .accident }
-        if value.contains("JAM") || value.contains("CONGEST") || value.contains("QUEUE") { return .jam }
-        if value.contains("CONSTRUCTION") || value.contains("ROADWORK") || value.contains("WORKS") { return .roadworks }
-        if value.contains("CLOSED") || value.contains("CLOSURE") || value.contains("BLOCKED") { return .closure }
-        if value.contains("WEATHER") || value.contains("FOG") || value.contains("RAIN") || value.contains("SNOW") || value.contains("ICE") || value.contains("FLOOD") { return .weather }
-        if value.contains("HAZARD") || value.contains("OBJECT") || value.contains("POT_HOLE") || value.contains("STOPPED") || value.contains("OBSTACLE") { return .hazard }
+        if value.contains("AVERAGE_SPEED") || value.contains("SECTION_CONTROL") || value.contains("SPEED_CAMERA")
+            || value.contains("FIXED_SPEED_CAMERA") || value == "CAMERA_CAMERA" { return .speedCamera }
+        if value.contains("ACCIDENT_BLACKSPOT") || value.contains("UNFALLSCHWERPUNKT") { return .accidentHotspot }
+        if value.contains("ACCIDENT") || value.contains("UNFALL") || value.contains("CRASH") || value.contains("COLLISION") { return .accident }
+        if value.contains("JAM") || value.contains("CONGEST") || value.contains("QUEUE") || value.contains("STAU")
+            || value.contains("STOCKENDER_VERKEHR") { return .jam }
+        if value.contains("LANE_CLOSED") || value.contains("GESPERrTE_SPUR") || value.contains("GESPERrTE_SPUR".uppercased()) { return .laneClosed }
+        if value.contains("CLOSED") || value.contains("CLOSURE") || value.contains("BLOCKED") || value.contains("SPERRUNG") { return .closure }
+        if value.contains("CONSTRUCTION") || value.contains("ROADWORK") || value.contains("WORKS") || value.contains("BAUSTELLE") { return .roadworks }
+        if value.contains("SHOULDER_CAR") || value.contains("CAR_STOPPED") || value.contains("FAHRZEUG_AM_STRASSENRAND")
+            || value.contains("FAHRZEUG_AM_STRASSENRAND") { return .shoulderCar }
+        if value.contains("WEATHER") || value.contains("FOG") || value.contains("RAIN") || value.contains("SNOW")
+            || value.contains("ICE") || value.contains("FLOOD") || value.contains("SCHLECHTES_WETTER") { return .weather }
+        if value.contains("ANIMAL") || value.contains("TIER") || value.contains("ROAD_KILL") { return .animal }
+        if value.contains("CYCLIST") || value.contains("BIKE") || value.contains("RADFAHRER") { return .cyclist }
+        if value.contains("ROAD_FEATURE") || value.contains("ROAD_PROPERTY") || value.contains("STRASSENEIGENSCHAFT") { return .roadFeature }
+        if value.contains("WAZER_NEEDS_HELP") || value.contains("WAZER_HELP") || value.contains("BRAUCHT_HILFE") { return .help }
+        if value.contains("MAP_CHAT") || value.contains("KARTEN_CHAT") { return .mapChat }
+        if value.contains("HAZARD") || value.contains("GEFAHR") || value.contains("OBJECT") || value.contains("POT_HOLE")
+            || value.contains("STOPPED") || value.contains("OBSTACLE") { return .hazard }
         switch type {
         case "POLICE", "POLICEMAN": return .police
         case "ACCIDENT": return .accident
@@ -240,8 +277,12 @@ enum MapIcons {
         "event-\(eventVisual(type: type, subtype: subtype, cameraKind: cameraKind).rawValue)"
     }
 
+    static func eventIconName(for alert: WazeAlert) -> String {
+        eventIconName(type: alert.sourceType ?? alert.kind.rawValue, subtype: alert.subtype, cameraKind: alert.cameraKind)
+    }
+
     static func eventImage(for alert: WazeAlert) -> UIImage {
-        image(eventIconName(type: alert.sourceType ?? alert.kind.rawValue, subtype: alert.subtype, cameraKind: alert.cameraKind), dark: true) ?? colorVisionEvent(.unknown)
+        image(eventIconName(for: alert), dark: true) ?? colorVisionEvent(.unknown)
     }
 
     static func cameraIconName(_ kind: RoadCamera.Kind) -> String {
@@ -250,7 +291,7 @@ enum MapIcons {
 
     /** Same normalized asset for the map, reports and alert cards. */
     static func wazeIconName(_ alert: WazeAlert) -> String {
-        eventIconName(type: alert.sourceType ?? alert.kind.rawValue, subtype: alert.subtype, cameraKind: alert.cameraKind)
+        eventIconName(for: alert)
     }
 
     static func eventColor(for alert: WazeAlert) -> UIColor {
@@ -266,16 +307,110 @@ enum MapIcons {
         return "event-\(visual.rawValue)"
     }
 
+    /// Flat Color Vision symbols: no generic tile, heavy ring or map-pin frame.
     private static func colorVisionEvent(_ type: RoadEventVisual) -> UIImage {
-        let size = CGSize(width: 23, height: 23)
+        let size = CGSize(width: 34, height: 34)
         return UIGraphicsImageRenderer(size: size).image { ctx in
-            let tile = UIBezierPath(roundedRect: CGRect(origin: .zero, size: size).insetBy(dx: 1, dy: 1), cornerRadius: 6)
-            ctx.cgContext.setShadow(offset: CGSize(width: 0, height: 1), blur: 1.5, color: UIColor.black.withAlphaComponent(0.22).cgColor)
-            type.spec.color.setFill(); tile.fill()
-            ctx.cgContext.setShadow(offset: .zero, blur: 0, color: nil)
-            let glyph = CGRect(x: 3.5, y: 3.5, width: 16, height: 16)
-            if UIImage(systemName: type.spec.symbol) != nil { draw(type.spec.symbol, in: glyph, color: .white) }
-            else { draw("exclamationmark", in: glyph, color: .white) }
+            let g = ctx.cgContext
+            g.setAllowsAntialiasing(true)
+            g.setShouldAntialias(true)
+            let c = type.spec.color
+            func symbol(_ name: String, _ rect: CGRect, _ color: UIColor) {
+                if UIImage(systemName: name) != nil { draw(name, in: rect, color: color) }
+                else { draw("road.lanes", in: rect, color: UIColor(hex: 0x64748B)) }
+            }
+            func shield() {
+                let p = UIBezierPath()
+                p.move(to: CGPoint(x: 17, y: 2)); p.addLine(to: CGPoint(x: 29, y: 7))
+                p.addLine(to: CGPoint(x: 27, y: 22)); p.addLine(to: CGPoint(x: 17, y: 32))
+                p.addLine(to: CGPoint(x: 7, y: 22)); p.addLine(to: CGPoint(x: 5, y: 7)); p.close()
+                c.setFill(); p.fill()
+                symbol("star.fill", CGRect(x: 10, y: 10, width: 14, height: 14), .white)
+            }
+            func camera(_ color: UIColor, at origin: CGPoint, scale: CGFloat = 1) {
+                let r = CGRect(x: origin.x, y: origin.y, width: 25 * scale, height: 18 * scale)
+                color.setFill()
+                UIBezierPath(roundedRect: r, cornerRadius: 4 * scale).fill()
+                UIColor.white.setFill()
+                UIBezierPath(roundedRect: CGRect(x: r.minX + 4 * scale, y: r.minY + 4 * scale, width: 15 * scale, height: 10 * scale), cornerRadius: 2 * scale).fill()
+                UIColor(hex: 0x263238).setFill()
+                UIBezierPath(ovalIn: CGRect(x: r.minX + 8.5 * scale, y: r.minY + 5.5 * scale, width: 6 * scale, height: 6 * scale)).fill()
+                color.setFill()
+                UIBezierPath(roundedRect: CGRect(x: r.minX + 8 * scale, y: r.maxY - 1 * scale, width: 9 * scale, height: 4 * scale), cornerRadius: 1.5 * scale).fill()
+            }
+            func trafficLight() {
+                let body = CGRect(x: 9, y: 2, width: 16, height: 30)
+                UIColor(hex: 0x263238).setFill()
+                UIBezierPath(roundedRect: body, cornerRadius: 4).fill()
+                for (i, hex) in [0xFF453A, 0xFFB020, 0x34C759].enumerated() {
+                    UIColor(hex: UInt32(hex)).setFill()
+                    UIBezierPath(ovalIn: CGRect(x: 13, y: 5 + CGFloat(i) * 9, width: 8, height: 8)).fill()
+                }
+            }
+            switch type {
+            case .police:
+                shield()
+            case .accident:
+                symbol("car.2.fill", CGRect(x: 1, y: 7, width: 32, height: 22), c)
+            case .jam:
+                symbol("car.2.fill", CGRect(x: 1, y: 7, width: 32, height: 22), c)
+            case .roadworks:
+                let cone = UIBezierPath()
+                cone.move(to: CGPoint(x: 17, y: 2)); cone.addLine(to: CGPoint(x: 31, y: 30))
+                cone.addLine(to: CGPoint(x: 3, y: 30)); cone.close()
+                c.setFill(); cone.fill()
+                UIColor.white.setStroke()
+                let stripe = UIBezierPath(); stripe.move(to: CGPoint(x: 10, y: 21)); stripe.addLine(to: CGPoint(x: 24, y: 21))
+                stripe.lineWidth = 3; stripe.stroke()
+                UIColor(hex: 0x263238).setFill()
+                UIBezierPath(roundedRect: CGRect(x: 2, y: 29, width: 30, height: 3), cornerRadius: 1.5).fill()
+            case .closure:
+                UIColor(hex: 0xE53945).setFill()
+                UIBezierPath(ovalIn: CGRect(x: 3, y: 3, width: 28, height: 28)).fill()
+                UIColor.white.setFill()
+                UIBezierPath(roundedRect: CGRect(x: 8, y: 14, width: 18, height: 6), cornerRadius: 2).fill()
+            case .laneClosed:
+                symbol("road.lanes", CGRect(x: 2, y: 2, width: 30, height: 30), UIColor(hex: 0x64748B))
+                UIColor(hex: 0xE53945).setStroke()
+                let bar = UIBezierPath(); bar.move(to: CGPoint(x: 4, y: 17)); bar.addLine(to: CGPoint(x: 30, y: 17))
+                bar.lineWidth = 4; bar.lineCapStyle = .round; bar.stroke()
+            case .hazard, .accidentHotspot:
+                let tri = UIBezierPath()
+                tri.move(to: CGPoint(x: 17, y: 2)); tri.addLine(to: CGPoint(x: 32, y: 30))
+                tri.addLine(to: CGPoint(x: 2, y: 30)); tri.close()
+                c.setFill(); tri.fill()
+                symbol("exclamationmark", CGRect(x: 12, y: 10, width: 10, height: 15), UIColor.white)
+            case .weather:
+                symbol("cloud.rain.fill", CGRect(x: 1, y: 3, width: 32, height: 28), c)
+            case .speedCamera:
+                camera(UIColor(hex: 0xF59E0B), at: CGPoint(x: 4, y: 9))
+            case .redLightCamera:
+                trafficLight()
+            case .combinedCamera:
+                camera(UIColor(hex: 0xF59E0B), at: CGPoint(x: 0, y: 10), scale: 0.78)
+                let body = CGRect(x: 23, y: 2, width: 10, height: 23)
+                UIColor(hex: 0x263238).setFill(); UIBezierPath(roundedRect: body, cornerRadius: 3).fill()
+                for (i, hex) in [0xFF453A, 0xFFB020, 0x34C759].enumerated() {
+                    UIColor(hex: UInt32(hex)).setFill()
+                    UIBezierPath(ovalIn: CGRect(x: 25, y: 4 + CGFloat(i) * 6, width: 6, height: 6)).fill()
+                }
+            case .plateReader:
+                UIColor(hex: 0x8B5CF6).setFill()
+                UIBezierPath(roundedRect: CGRect(x: 2, y: 5, width: 30, height: 24), cornerRadius: 5).fill()
+                camera(UIColor.white, at: CGPoint(x: 6, y: 10), scale: 0.86)
+            case .shoulderCar:
+                symbol("car.side.fill", CGRect(x: 1, y: 7, width: 32, height: 22), c)
+            case .animal:
+                symbol("pawprint.fill", CGRect(x: 4, y: 4, width: 26, height: 26), c)
+            case .cyclist:
+                symbol("bicycle", CGRect(x: 2, y: 2, width: 30, height: 30), c)
+            case .roadFeature, .unknown:
+                symbol("road.lanes", CGRect(x: 2, y: 2, width: 30, height: 30), UIColor(hex: 0x64748B))
+            case .help:
+                symbol("hand.raised.fill", CGRect(x: 4, y: 3, width: 26, height: 28), c)
+            case .mapChat:
+                symbol("bubble.left.and.bubble.right.fill", CGRect(x: 2, y: 4, width: 30, height: 26), c)
+            }
         }
     }
 

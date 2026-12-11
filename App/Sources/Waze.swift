@@ -347,7 +347,9 @@ public enum Waze {
             if subtype == "HAZARD_ON_ROAD_CONSTRUCTION" { return .roadworks }
             if subtype.hasPrefix("HAZARD_WEATHER") || subtype == "HAZARD_ON_ROAD_ICE" { return .weather }
             return .hazard
-        default: return nil
+        case "ANIMAL", "ANIMAL_ON_ROAD", "CYCLIST", "ROAD_FEATURE", "ROAD_PROPERTY",
+             "ACCIDENT_BLACKSPOT", "UNFALLSCHWERPUNKT", "WAZER_NEEDS_HELP", "MAP_CHAT": return .hazard
+        default: return .hazard
         }
     }
 

@@ -63,7 +63,7 @@ final class KiteAnnotationView: MKAnnotationView {
         alpha = CGFloat(a.opacity)
         // Fixed cameras cluster only when they overlap at city scale; Waze mobile reports stay individual.
         clusteringIdentifier = a.clusterableCamera ? "navi-road-cameras" : nil
-        collisionMode = a.clusterableCamera ? .circle : .none
+        collisionMode = (a.clusterableCamera || a.layer == .waze || a.layer == .roadEvent) ? .circle : .none
 
         if a.layer == .bubble {
             image = Self.pill(a.label, selected: a.routeSelected)
@@ -77,7 +77,7 @@ final class KiteAnnotationView: MKAnnotationView {
         image = img
         let size = img?.size ?? .zero
         centerOffset = a.anchorBottom ? CGPoint(x: 0, y: -size.height / 2) : .zero
-        displayPriority = a.clusterableCamera ? .defaultHigh : .required
+        displayPriority = (a.clusterableCamera || a.layer == .waze || a.layer == .roadEvent) ? .defaultHigh : .required
 
         switch a.layer {
         case .puck: zPriority = .max
@@ -123,7 +123,7 @@ final class KiteAnnotationView: MKAnnotationView {
         guard let a = annotation as? KiteAnnotation else { return }
         // Preserve the clustering policy while zooming; MapKit expands clusters naturally as the map closes in.
         clusteringIdentifier = a.clusterableCamera ? "navi-road-cameras" : nil
-        collisionMode = a.clusterableCamera ? .circle : .none
+        collisionMode = (a.clusterableCamera || a.layer == .waze || a.layer == .roadEvent) ? .circle : .none
         let base = CGFloat(min(0.96, max(0.68, 0.70 + (zoomLevel - 10) * 0.028)))
         let scale: CGFloat
         switch a.layer {
@@ -132,7 +132,7 @@ final class KiteAnnotationView: MKAnnotationView {
         case .waze where a.icon.hasPrefix("cam-"):
             scale = base
         case .waze where a.big:
-            scale = min(0.94, max(0.76, 0.78 + (zoomLevel - 10) * 0.020))
+            scale = min(0.84, max(0.68, 0.70 + (zoomLevel - 10) * 0.014))
         case .signal, .roadEvent:
             scale = base
         default:
@@ -827,7 +827,7 @@ struct VelaMapView: UIViewRepresentable {
                 m.icon = MapIcons.wazeIconName(a)
                 m.clusterableCamera = a.cameraKind != nil
                 // Static camera reports are not mobile police and should not pulse like patrols.
-                m.big = a.kind == .police && a.cameraKind == nil
+                m.big = false
                 m.opacity = max(0.55, 1 - Date().timeIntervalSince(a.reportedAt) / 14_400)
                 return m
             }
