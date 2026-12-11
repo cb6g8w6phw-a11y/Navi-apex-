@@ -362,22 +362,23 @@ private struct BikeElevationProfile: View {
             let title = CameraTypeCatalog.definition(for: cam.kind).title
             let limit = cam.limitKmh.map { "\(Int($0.rounded())) km/h" } ?? ""
             TopPing(icon: "camera.fill", tint: Color(hex: 0xF97316),
-                    title: "\(title) za \(Fmt.distance(cam.meters))", detail: limit)
+                    title: "\(title) za \(Fmt.distance(cam.meters))", detail: limit,
+                    eventIconName: MapIcons.cameraIconName(cam.kind))
                 .transition(.move(edge: .top).combined(with: .opacity))
         }
         if let w = nav.wazeAhead {
-            TopPing(icon: w.alert.subtype == "HAZARD_ON_ROAD_LANE_CLOSED" ? "road.lanes" : "exclamationmark.triangle.fill",
-                    tint: Color(uiColor: MapIcons.wazeColor(w.alert.kind)),
-                    title: "\(w.alert.plTitle) za \(Fmt.distance(w.meters))", detail: "")
+            TopPing(icon: "", tint: Color(uiColor: MapIcons.eventColor(for: w.alert)),
+                    title: "\(w.alert.plTitle) za \(Fmt.distance(w.meters))", detail: "", eventAlert: w.alert)
                 .onTapGesture { withAnimation { nav.dismissWaze() } }
                 .transition(.move(edge: .top).combined(with: .opacity))
         }
         if let r = nav.roadAhead {
             let len = max(r.length, r.event.lengthMeters ?? 0)
             let extra = len >= 200 ? " · \(Fmt.distance(len))" : ""
-            TopPing(icon: "road.lanes", tint: Color(hex: 0xF59E0B),
+            TopPing(icon: "", tint: Color(uiColor: MapIcons.eventColor(type: r.event.kind == .roadworks ? "CONSTRUCTION" : r.event.kind == .closure ? "ROAD_CLOSED" : ((r.event.delayMinutes ?? 0) > 0 ? "JAM" : "HAZARD"), subtype: "")),
                     title: "\(r.event.kindName) za \(Fmt.distance(r.meters))\(extra)",
-                    detail: nav.detourOffer == nil ? "" : "Objazd")
+                    detail: nav.detourOffer == nil ? "" : "Objazd",
+                    eventIconName: r.event.iconName)
                 .onTapGesture { if nav.detourOffer != nil { withAnimation { nav.acceptDetour() } } }
                 .transition(.move(edge: .top).combined(with: .opacity))
         }
@@ -408,10 +409,18 @@ struct TopPing: View {
     let tint: Color
     let title: String
     let detail: String
+    var eventAlert: WazeAlert? = nil
+    var eventIconName: String? = nil
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: icon).font(.system(size: 14, weight: .bold)).foregroundColor(tint)
+            if let eventAlert {
+                Image(uiImage: MapIcons.eventImage(for: eventAlert)).resizable().interpolation(.high).scaledToFit().frame(width: 22, height: 22)
+            } else if let eventIconName, let image = MapIcons.image(eventIconName, dark: true) {
+                Image(uiImage: image).resizable().interpolation(.high).scaledToFit().frame(width: 22, height: 22)
+            } else {
+                Image(systemName: icon).font(.system(size: 14, weight: .bold)).foregroundColor(tint)
+            }
             Text(title).font(.system(size: 14, weight: .bold)).lineLimit(1).minimumScaleFactor(0.75)
             if !detail.isEmpty {
                 Text(detail).font(.system(size: 13, weight: .semibold)).foregroundColor(.secondary).lineLimit(1)
@@ -987,10 +996,10 @@ struct WazeCard: View {
         let a = ahead.alert
         let left = min(max(ahead.meters / ahead.startMeters, 0), 1)
         let detail = [a.reportedText, a.thumbsUp > 0 ? "\(a.thumbsUp) 👍" : nil, a.street].compactMap { $0 }.joined(separator: " · ")
-        let fill = Color(uiColor: MapIcons.wazeColor(a.kind))
+        let fill = Color(uiColor: MapIcons.eventColor(for: a))
         VStack(spacing: 10) {
             HStack(spacing: 14) {
-                WazeBadge(kind: a.kind, size: 58)
+                WazeBadge(alert: a, size: 58)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(Fmt.distance(ahead.meters)).font(.system(size: 38, weight: .heavy)).monospacedDigit()
                         .lineLimit(1).minimumScaleFactor(0.7)
@@ -1035,7 +1044,7 @@ struct WazeInfoCard: View {
     var distanceMeters: Double? = nil
     let close: () -> Void
 
-    private var tint: Color { Color(uiColor: MapIcons.wazeColor(alert.kind)) }
+    private var tint: Color { Color(uiColor: MapIcons.eventColor(for: alert)) }
 
     var body: some View {
         HStack(alignment: .top, spacing: 11) {
@@ -1616,7 +1625,7 @@ struct WazeBadge: View {
     }
 
     var body: some View {
-        let image = alert.flatMap { MapIcons.image(MapIcons.wazeIconName($0), dark: true) } ?? MapIcons.waze(kind)
+        let image = alert.map { MapIcons.eventImage(for: $0) } ?? MapIcons.image("event-unknown", dark: true) ?? MapIcons.waze(kind)
         Image(uiImage: image).resizable().frame(width: size, height: size)
     }
 }

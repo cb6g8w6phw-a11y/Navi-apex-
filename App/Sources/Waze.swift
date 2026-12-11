@@ -12,6 +12,8 @@ public struct WazeAlert: Hashable, Sendable, Identifiable {
 
     public var id: String
     public var kind: Kind
+    /// Original provider category retained for normalization and unknown-type fallback.
+    public var sourceType: String?
     /** Waze's own detail, like "POLICE_HIDING" or "HAZARD_ON_ROAD_POT_HOLE". */
     public var subtype: String
     public var location: LatLng
@@ -28,9 +30,10 @@ public struct WazeAlert: Hashable, Sendable, Identifiable {
 
     public init(id: String, kind: Kind, subtype: String = "", location: LatLng, street: String? = nil,
                 reportedAt: Date = Date(), thumbsUp: Int = 0, reliability: Int = 5, heading: Double? = nil,
-                reportDescription: String? = nil) {
+                reportDescription: String? = nil, sourceType: String? = nil) {
         self.id = id
         self.kind = kind
+        self.sourceType = sourceType
         self.subtype = subtype
         self.location = location
         self.street = street
@@ -344,7 +347,9 @@ public enum Waze {
             if subtype == "HAZARD_ON_ROAD_CONSTRUCTION" { return .roadworks }
             if subtype.hasPrefix("HAZARD_WEATHER") || subtype == "HAZARD_ON_ROAD_ICE" { return .weather }
             return .hazard
-        default: return nil
+        case "ANIMAL", "ANIMAL_ON_ROAD", "CYCLIST", "ROAD_FEATURE", "ROAD_PROPERTY",
+             "ACCIDENT_BLACKSPOT", "UNFALLSCHWERPUNKT", "WAZER_NEEDS_HELP", "MAP_CHAT": return .hazard
+        default: return .hazard
         }
     }
 
@@ -356,7 +361,7 @@ public enum Waze {
                   let x = (loc["x"] as? NSNumber)?.doubleValue, let y = (loc["y"] as? NSNumber)?.doubleValue,
                   let type = a["type"] as? String else { return nil }
             let sub = a["subtype"] as? String ?? ""
-            guard let kind = kind(type: type, subtype: sub) else { return nil }
+            let kind = kind(type: type, subtype: sub) ?? .hazard
             let id = a["uuid"] as? String ?? a["id"] as? String ?? "\(type)\(x),\(y)"
             let ms = (a["pubMillis"] as? NSNumber)?.doubleValue
             let street = (a["street"] as? String).flatMap { $0.isEmpty ? nil : $0 }
@@ -367,7 +372,7 @@ public enum Waze {
                              thumbsUp: (a["nThumbsUp"] as? NSNumber)?.intValue ?? 0,
                              reliability: (a["reliability"] as? NSNumber)?.intValue ?? 5,
                              heading: (a["magvar"] as? NSNumber)?.doubleValue,
-                             reportDescription: description)
+                             reportDescription: description, sourceType: type)
         }
     }
 

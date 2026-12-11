@@ -1,5 +1,98 @@
 import UIKit
 
+/// One visual taxonomy for every live report, map marker, detail card and navigation alert.
+enum RoadEventVisual: String {
+    case police, accident, jam, roadworks, closure, hazard, weather
+    case speedCamera, redLightCamera, combinedCamera, plateReader
+    case laneClosed, shoulderCar, animal, cyclist, roadFeature, accidentHotspot, help, mapChat, unknown
+
+    var spec: (symbol: String, color: UIColor) {
+        switch self {
+        case .police: return ("star.fill", UIColor(hex: 0x1677F2))
+        case .accident: return ("car.2.fill", UIColor(hex: 0xE53945))
+        case .jam: return ("car.2.fill", UIColor(hex: 0xF59E0B))
+        case .roadworks: return ("cone.fill", UIColor(hex: 0xF59E0B))
+        case .closure, .laneClosed: return ("nosign", UIColor(hex: 0xE53945))
+        case .hazard, .accidentHotspot: return ("exclamationmark.triangle.fill", UIColor(hex: 0xE53945))
+        case .weather: return ("cloud.rain.fill", UIColor(hex: 0x2586E8))
+        case .speedCamera: return ("camera.fill", UIColor(hex: 0xF59E0B))
+        case .redLightCamera: return ("trafficlight.fill", UIColor(hex: 0xF59E0B))
+        case .combinedCamera: return ("camera.metering.center", UIColor(hex: 0xF59E0B))
+        case .plateReader: return ("video.fill", UIColor(hex: 0x8B5CF6))
+        case .shoulderCar: return ("car.side.fill", UIColor(hex: 0xF59E0B))
+        case .animal: return ("pawprint.fill", UIColor(hex: 0x16A36A))
+        case .cyclist: return ("bicycle", UIColor(hex: 0x0D9488))
+        case .roadFeature: return ("road.lanes", UIColor(hex: 0x64748B))
+        case .help: return ("hand.raised.fill", UIColor(hex: 0x2586E8))
+        case .mapChat: return ("bubble.left.and.bubble.right.fill", UIColor(hex: 0x0D9488))
+        case .unknown: return ("road.lanes", UIColor(hex: 0x64748B))
+        }
+    }
+
+    static func normalize(type rawType: String, subtype rawSubtype: String, cameraKind: RoadCamera.Kind? = nil) -> RoadEventVisual {
+        if let cameraKind {
+            switch cameraKind {
+            case .plate: return .plateReader
+            case .redLight: return .redLightCamera
+            case .combined: return .combinedCamera
+            case .speed, .average, .dummy, .mobilePhone, .busLane, .seatBelt, .watch: return .speedCamera
+            }
+        }
+        let type = rawType.uppercased()
+            .replacingOccurrences(of: "Ä", with: "AE")
+            .replacingOccurrences(of: "Ö", with: "OE")
+            .replacingOccurrences(of: "Ü", with: "UE")
+            .replacingOccurrences(of: "ß", with: "SS")
+            .replacingOccurrences(of: "-", with: "_")
+            .replacingOccurrences(of: " ", with: "_")
+        let subtype = rawSubtype.uppercased()
+            .replacingOccurrences(of: "Ä", with: "AE")
+            .replacingOccurrences(of: "Ö", with: "OE")
+            .replacingOccurrences(of: "Ü", with: "UE")
+            .replacingOccurrences(of: "ß", with: "SS")
+            .replacingOccurrences(of: "-", with: "_")
+            .replacingOccurrences(of: " ", with: "_")
+        let value = type + "_" + subtype
+
+        // Patrols/mobile controls must win before the generic CAMERA test.
+        if value.contains("POLICE_WITH_MOBILE_CAMERA") || value.contains("POLICE_MOBILE_CAMERA")
+            || value.contains("KONTROLLE") || value.contains("POLICE") || value.contains("POLICEMAN")
+            || value.contains("ENFORCEMENT") { return .police }
+        if value.contains("PLATE_READER") || value.contains("ALPR") || value.contains("LPR") { return .plateReader }
+        if value.contains("SPEED_RED_LIGHT") || value.contains("RED_LIGHT_AND_SPEED") { return .combinedCamera }
+        if value.contains("RED_LIGHT") || value.contains("TRAFFIC_LIGHT_CAMERA") { return .redLightCamera }
+        if value.contains("AVERAGE_SPEED") || value.contains("SECTION_CONTROL") || value.contains("SPEED_CAMERA")
+            || value.contains("FIXED_SPEED_CAMERA") || value == "CAMERA_CAMERA" { return .speedCamera }
+        if value.contains("ACCIDENT_BLACKSPOT") || value.contains("UNFALLSCHWERPUNKT") { return .accidentHotspot }
+        if value.contains("ACCIDENT") || value.contains("UNFALL") || value.contains("CRASH") || value.contains("COLLISION") { return .accident }
+        if value.contains("JAM") || value.contains("CONGEST") || value.contains("QUEUE") || value.contains("STAU")
+            || value.contains("STOCKENDER_VERKEHR") { return .jam }
+        if value.contains("LANE_CLOSED") || value.contains("GESPERrTE_SPUR") || value.contains("GESPERrTE_SPUR".uppercased()) { return .laneClosed }
+        if value.contains("CLOSED") || value.contains("CLOSURE") || value.contains("BLOCKED") || value.contains("SPERRUNG") { return .closure }
+        if value.contains("CONSTRUCTION") || value.contains("ROADWORK") || value.contains("WORKS") || value.contains("BAUSTELLE") { return .roadworks }
+        if value.contains("SHOULDER_CAR") || value.contains("CAR_STOPPED") || value.contains("FAHRZEUG_AM_STRASSENRAND")
+            || value.contains("FAHRZEUG_AM_STRASSENRAND") { return .shoulderCar }
+        if value.contains("WEATHER") || value.contains("FOG") || value.contains("RAIN") || value.contains("SNOW")
+            || value.contains("ICE") || value.contains("FLOOD") || value.contains("SCHLECHTES_WETTER") { return .weather }
+        if value.contains("ANIMAL") || value.contains("TIER") || value.contains("ROAD_KILL") { return .animal }
+        if value.contains("CYCLIST") || value.contains("BIKE") || value.contains("RADFAHRER") { return .cyclist }
+        if value.contains("ROAD_FEATURE") || value.contains("ROAD_PROPERTY") || value.contains("STRASSENEIGENSCHAFT") { return .roadFeature }
+        if value.contains("WAZER_NEEDS_HELP") || value.contains("WAZER_HELP") || value.contains("BRAUCHT_HILFE") { return .help }
+        if value.contains("MAP_CHAT") || value.contains("KARTEN_CHAT") { return .mapChat }
+        if value.contains("HAZARD") || value.contains("GEFAHR") || value.contains("OBJECT") || value.contains("POT_HOLE")
+            || value.contains("STOPPED") || value.contains("OBSTACLE") { return .hazard }
+        switch type {
+        case "POLICE", "POLICEMAN": return .police
+        case "ACCIDENT": return .accident
+        case "JAM": return .jam
+        case "CONSTRUCTION", "ROADWORKS": return .roadworks
+        case "ROAD_CLOSED", "CLOSURE": return .closure
+        case "WEATHERHAZARD", "WEATHER": return .weather
+        case "HAZARD": return .hazard
+        default: return .unknown
+        }
+    }
+}
 /** The images Vela's map layers draw: category pins, the red picked pin, the puck, route bubbles. */
 enum MapIcons {
     struct Kind {
@@ -34,7 +127,8 @@ enum MapIcons {
         let key = name == "puck" ? "puck-\(dark)" : name
         if let hit = cache[key] { return hit }
         let img: UIImage?
-        if name == "camera-plate-reader" || name == "cam-plate" { img = plateCamera() }
+        if name.hasPrefix("event-"), let type = RoadEventVisual(rawValue: String(name.dropFirst(6))) { img = colorVisionEvent(type) }
+        else         if name == "camera-plate-reader" || name == "cam-plate" { img = plateCamera() }
         else if let asset = UIImage(named: name) { img = asset.withRenderingMode(.alwaysOriginal) }
         else if let k = kinds.first(where: { $0.name == name }) {
             img = dot(k.symbol, UIColor(hex: k.color))
@@ -104,16 +198,17 @@ enum MapIcons {
     /// Keep the camera tile and three-light signal as one asset so map pins and detail cards match.
     private static let wazeCombinedCamera: UIImage? = {
         let encoded = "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"
-        guard let data = Data(base64Encoded: encoded), let image = UIImage(data: data, scale: 1.5) else { return nil }
+        // The source atlas is high-resolution; render it at 3x so the map footprint stays compact.
+        guard let data = Data(base64Encoded: encoded), let image = UIImage(data: data, scale: 3.0) else { return nil }
         return image.withRenderingMode(.alwaysOriginal)
     }()
 
     static func speedCamera() -> UIImage {
-        wazeCombinedCamera ?? cameraWithTrafficLight(cameraColor: UIColor(hex: 0x087F9B))
+        kiteMarker(color: UIColor(hex: 0xFF9F1C), symbol: "camera.fill")
     }
 
     static func redLightCamera() -> UIImage {
-        wazeCombinedCamera ?? cameraWithTrafficLight(cameraColor: UIColor(hex: 0x087F9B))
+        kiteMarker(color: UIColor(hex: 0xFF9F1C), symbol: "trafficlight.fill")
     }
 
     private static func cameraWithTrafficLight(cameraColor: UIColor) -> UIImage {
@@ -137,44 +232,12 @@ enum MapIcons {
 
     /// Compact fixed-camera marker: no white outer frame, just a small camera glyph.
     private static func compactCamera(_ color: UIColor) -> UIImage {
-        let size = CGSize(width: 24, height: 24)
-        return UIGraphicsImageRenderer(size: size).image { _ in
-            let disc = CGRect(origin: .zero, size: size).insetBy(dx: 0.7, dy: 0.7)
-            color.setFill()
-            UIBezierPath(ovalIn: disc).fill()
-
-            // High-contrast CCTV glyph: large enough to read over streets, without a thick white frame.
-            UIColor.white.setFill()
-            UIBezierPath(roundedRect: CGRect(x: 4.4, y: 8.0, width: 15.2, height: 10.0), cornerRadius: 2.1).fill()
-            UIBezierPath(roundedRect: CGRect(x: 8.7, y: 5.7, width: 6.7, height: 3.3), cornerRadius: 1.0).fill()
-            color.setFill()
-            UIBezierPath(ovalIn: CGRect(x: 10.0, y: 10.3, width: 4.8, height: 4.8)).fill()
-        }
+        kiteMarker(color: color, symbol: "video.fill")
     }
 
     /// Blue tile with a white shield, the mark Apple puts on a reported camera or police.
     static func roadShield() -> UIImage {
-        let s: CGFloat = 30
-        return UIGraphicsImageRenderer(size: CGSize(width: s, height: s)).image { ctx in
-            let rect = CGRect(x: 1, y: 1, width: s - 2, height: s - 2)
-            ctx.cgContext.setShadow(offset: CGSize(width: 0, height: 1.5), blur: 2.5, color: UIColor.black.withAlphaComponent(0.35).cgColor)
-            UIColor.white.setFill()
-            UIBezierPath(roundedRect: rect, cornerRadius: 8).fill()
-            ctx.cgContext.setShadow(offset: .zero, blur: 0, color: nil)
-            UIColor(hex: 0x1A73E8).setFill()
-            UIBezierPath(roundedRect: rect.insetBy(dx: 2.2, dy: 2.2), cornerRadius: 6.5).fill()
-            let x: CGFloat = 8.5, y: CGFloat = 6.5, w: CGFloat = 13, h: CGFloat = 16
-            let sh = UIBezierPath()
-            sh.move(to: CGPoint(x: x + w / 2, y: y))
-            sh.addLine(to: CGPoint(x: x + w, y: y + 2.5))
-            sh.addLine(to: CGPoint(x: x + w, y: y + h * 0.55))
-            sh.addQuadCurve(to: CGPoint(x: x + w / 2, y: y + h), controlPoint: CGPoint(x: x + w - 1, y: y + h - 2))
-            sh.addQuadCurve(to: CGPoint(x: x, y: y + h * 0.55), controlPoint: CGPoint(x: x + 1, y: y + h - 2))
-            sh.addLine(to: CGPoint(x: x, y: y + 2.5))
-            sh.close()
-            UIColor.white.setFill()
-            sh.fill()
-        }
+        kiteMarker(color: UIColor(hex: 0x398BFF), symbol: "shield.fill")
     }
 
     /** A small traffic light, like Waze's: a dark upright box with red, amber and green lamps. */
@@ -199,69 +262,111 @@ enum MapIcons {
      * small; only the white camera silhouette is drawn inside it.
      */
     static func plateCamera() -> UIImage {
-        let size = CGSize(width: 30, height: 30)
-        return UIGraphicsImageRenderer(size: size).image { ctx in
-            let g = ctx.cgContext
-            let tile = CGRect(x: 1, y: 1, width: 28, height: 28)
-            g.setShadow(offset: CGSize(width: 0, height: 1), blur: 2,
-                        color: UIColor.black.withAlphaComponent(0.35).cgColor)
-            UIColor(hex: 0x7B1FA2).setFill()
-            UIBezierPath(roundedRect: tile, cornerRadius: 8).fill()
-            g.setShadow(offset: .zero, blur: 0, color: nil)
-
-            // Filled camera body and lens: remains recognizable when the map scales it down.
-            UIColor.white.setFill()
-            UIBezierPath(roundedRect: CGRect(x: 6.5, y: 10, width: 15, height: 10), cornerRadius: 2.4).fill()
-            let lens = UIBezierPath()
-            lens.move(to: CGPoint(x: 20, y: 12))
-            lens.addLine(to: CGPoint(x: 26.5, y: 9))
-            lens.addLine(to: CGPoint(x: 26.5, y: 21))
-            lens.addLine(to: CGPoint(x: 20, y: 18))
-            lens.close()
-            lens.fill()
-
-            UIColor(hex: 0x7B1FA2).setFill()
-            UIBezierPath(ovalIn: CGRect(x: 15, y: 12.5, width: 5, height: 5)).fill()
-
-            // The downward support bracket is part of the reader symbol, not a generic camera.
-            let mount = UIBezierPath()
-            mount.move(to: CGPoint(x: 11, y: 20))
-            mount.addLine(to: CGPoint(x: 9.5, y: 23.2))
-            mount.addLine(to: CGPoint(x: 6.5, y: 24.2))
-            mount.move(to: CGPoint(x: 6.5, y: 24.2))
-            mount.addLine(to: CGPoint(x: 14, y: 24.2))
-            mount.lineWidth = 2.4
-            mount.lineCapStyle = .round
-            mount.lineJoinStyle = .round
-            UIColor.white.setStroke()
-            mount.stroke()
-        }
+        kiteMarker(color: UIColor(hex: 0xB28AE8), symbol: "camera.metering.center")
     }
 
     /** A plain town camera: slate badge, small so a street of them stays readable. */
     static func watchCamera() -> UIImage { compactCamera(UIColor(hex: 0x475569)) }
 
-    /** One icon name for the map and report cards, including camera subtypes. */
+    /// The one canonical resolver used by map annotations, cards and alerts.
+    static func eventVisual(type: String, subtype: String = "", cameraKind: RoadCamera.Kind? = nil) -> RoadEventVisual {
+        RoadEventVisual.normalize(type: type, subtype: subtype, cameraKind: cameraKind)
+    }
+
+    static func eventIconName(type: String, subtype: String = "", cameraKind: RoadCamera.Kind? = nil) -> String {
+        "event-\(eventVisual(type: type, subtype: subtype, cameraKind: cameraKind).rawValue)"
+    }
+
+    static func eventIconName(for alert: WazeAlert) -> String {
+        eventIconName(type: alert.sourceType ?? alert.kind.rawValue, subtype: alert.subtype, cameraKind: alert.cameraKind)
+    }
+
+    static func eventImage(for alert: WazeAlert) -> UIImage {
+        image(eventIconName(for: alert), dark: true) ?? colorVisionEvent(.unknown)
+    }
+
+    static func cameraIconName(_ kind: RoadCamera.Kind) -> String {
+        eventIconName(type: "CAMERA", subtype: kind.rawValue, cameraKind: kind)
+    }
+
+    /** Same normalized asset for the map, reports and alert cards. */
     static func wazeIconName(_ alert: WazeAlert) -> String {
-        let subtype = alert.subtype.uppercased()
-        // Give fixed cameras their own Waze-style glyphs instead of disguising them as police reports.
-        // Red-light cameras must visibly include the traffic signal; combined cameras include both.
-        switch alert.cameraKind {
-        case .plate: return "camera-plate-reader"
-        case .redLight: return "cam-redlight"
-        case .combined: return "camera-speed-red-light"
-        case .average: return "camera-average-speed"
-        case .speed: return "cam-speed"
-        case .dummy: return "camera-dummy"
-        case .mobilePhone: return "camera-mobile-phone"
-        case .busLane: return "camera-bus-lane"
-        case .seatBelt: return "camera-seat-belt"
-        case .watch: return "camera-monitoring"
-        case nil: break
+        eventIconName(for: alert)
+    }
+
+    static func eventColor(for alert: WazeAlert) -> UIColor {
+        eventVisual(type: alert.sourceType ?? alert.kind.rawValue, subtype: alert.subtype, cameraKind: alert.cameraKind).spec.color
+    }
+    static func roadEventIconName(_ kind: RoadEvent.Kind, delayMinutes: Int?) -> String {
+        let visual: RoadEventVisual
+        switch kind {
+        case .roadworks: visual = .roadworks
+        case .closure: visual = .closure
+        case .warning: visual = (delayMinutes ?? 0) > 0 ? .jam : .hazard
         }
-        if subtype == "HAZARD_ON_ROAD_LANE_CLOSED" { return "waze-lane-closed" }
-        if subtype.contains("CAR_STOPPED") { return "waze-car-shoulder" }
-        return "waze-\(alert.kind.rawValue)"
+        return "event-\(visual.rawValue)"
+    }
+
+    /// Flat Color Vision symbols: no generic tile, heavy ring or map-pin frame.
+    /// Oryginalny zestaw ikon z wcześniejszej działającej wersji Navi Apex.
+    /// Resolver RoadEventVisual pozostaje wspólny; zmieniamy wyłącznie warstwę rysowania.
+    private static func colorVisionEvent(_ type: RoadEventVisual) -> UIImage {
+        switch type {
+        case .police:
+            return roadShield()
+        case .accident:
+            return badge(UIColor(hex: 0xD93025)) { _ in
+                draw("burst.fill", in: CGRect(x: 11, y: 11, width: 24, height: 24), color: .white)
+            }
+        case .jam:
+            return badge(UIColor(hex: 0xF29900)) { _ in
+                draw("car.2.fill", in: CGRect(x: 9, y: 13, width: 28, height: 20), color: .white)
+            }
+        case .roadworks:
+            return badge(UIColor(hex: 0xE8710A)) { _ in
+                draw("wrench.and.screwdriver.fill", in: CGRect(x: 10, y: 10, width: 26, height: 26), color: .white)
+            }
+        case .closure:
+            return noEntrySign()
+        case .laneClosed:
+            return laneClosedBadge()
+        case .hazard, .accidentHotspot:
+            return warningSign()
+        case .weather:
+            return badge(UIColor(hex: 0x00897B)) { _ in
+                draw("cloud.fog.fill", in: CGRect(x: 9, y: 11, width: 28, height: 23), color: .white)
+            }
+        case .speedCamera:
+            return speedCamera()
+        case .redLightCamera:
+            return redLightCamera()
+        case .combinedCamera:
+            return wazeCombinedCamera ?? speedCamera()
+        case .plateReader:
+            return plateCamera()
+        case .shoulderCar:
+            return carShoulderBadge()
+        case .animal:
+            return badge(UIColor(hex: 0x16A36A)) { _ in
+                draw("pawprint.fill", in: CGRect(x: 12, y: 10, width: 22, height: 24), color: .white)
+            }
+        case .cyclist:
+            return badge(UIColor(hex: 0x0D9488)) { _ in
+                draw("bicycle", in: CGRect(x: 9, y: 10, width: 28, height: 26), color: .white)
+            }
+        case .roadFeature, .unknown:
+            return badge(UIColor(hex: 0x64748B)) { _ in
+                draw("road.lanes", in: CGRect(x: 11, y: 10, width: 24, height: 26), color: .white)
+            }
+        case .help:
+            return badge(UIColor(hex: 0x2586E8)) { _ in
+                draw("hand.raised.fill", in: CGRect(x: 12, y: 10, width: 22, height: 26), color: .white)
+            }
+        case .mapChat:
+            return badge(UIColor(hex: 0x0D9488)) { _ in
+                draw("bubble.left.and.bubble.right.fill", in: CGRect(x: 10, y: 11, width: 26, height: 24), color: .white)
+            }
+        }
     }
 
     /** Red roadside badge with a side-on stopped car and a short shoulder marking. */
@@ -299,24 +404,17 @@ enum MapIcons {
     }
 
     static func waze(_ k: WazeAlert.Kind) -> UIImage {
+        let visual: RoadEventVisual
         switch k {
-        case .closure: return noEntrySign()
-        case .hazard: return warningSign()
-        default: break
+        case .police: visual = .police
+        case .accident: visual = .accident
+        case .hazard: visual = .hazard
+        case .weather: visual = .weather
+        case .roadworks: visual = .roadworks
+        case .closure: visual = .closure
+        case .jam: visual = .jam
         }
-        let symbol: String
-        switch k {
-        case .police: return roadShield()
-        case .accident: symbol = "burst.fill"
-        case .hazard: symbol = "exclamationmark.triangle.fill"
-        case .weather: symbol = "cloud.fog.fill"
-        case .roadworks: symbol = "wrench.and.screwdriver.fill"
-        case .closure: symbol = "nosign"
-        case .jam: symbol = "car.2.fill"
-        }
-        return badge(wazeColor(k)) { _ in
-            draw(symbol, in: CGRect(x: 12, y: 12, width: 22, height: 22), color: .white)
-        }
+        return colorVisionEvent(visual)
     }
 
     static func wazeColor(_ k: WazeAlert.Kind) -> UIColor {
@@ -330,14 +428,52 @@ enum MapIcons {
         }
     }
 
-    /** A 46-unit badge drawn at 21 points (sharp when the map scales it up): white rim, colored field, then the glyph. */
-    private static func badge(_ color: UIColor, glyph: (UIColor) -> Void) -> UIImage {
-        UIGraphicsImageRenderer(size: CGSize(width: 21, height: 21)).image { ctx in
-            ctx.cgContext.scaleBy(x: 21.0 / 46.0, y: 21.0 / 46.0)
-            UIColor.white.setFill()
-            UIBezierPath(roundedRect: CGRect(x: 2, y: 2, width: 42, height: 42), cornerRadius: 11).fill()
+    /**
+     * Original compact road pin, inspired by Kite's visual language but drawn independently:
+     * dark slim silhouette, colored ring, white centre and a crisp category glyph.
+     */
+    private static func kiteMarker(color: UIColor, symbol: String) -> UIImage {
+        let size = CGSize(width: 22, height: 28)
+        return UIGraphicsImageRenderer(size: size).image { ctx in
+            let g = ctx.cgContext
+            let center = CGPoint(x: 11, y: 10.5)
+            let pin = UIBezierPath()
+            pin.move(to: CGPoint(x: 5.1, y: 16.2))
+            pin.addLine(to: CGPoint(x: 11, y: 27))
+            pin.addLine(to: CGPoint(x: 16.9, y: 16.2))
+            pin.addArc(withCenter: center, radius: 9.4, startAngle: .pi * 0.03, endAngle: .pi * 0.97, clockwise: false)
+            pin.close()
+            pin.usesEvenOddFillRule = false
+            g.setShadow(offset: CGSize(width: 0, height: 0.8), blur: 1.5,
+                        color: UIColor.black.withAlphaComponent(0.28).cgColor)
+            UIColor(hex: 0x111B2A).setFill()
+            pin.fill()
+            g.setShadow(offset: .zero, blur: 0, color: nil)
+            let outer = UIBezierPath(ovalIn: CGRect(x: 2.9, y: 2.4, width: 16.2, height: 16.2))
             color.setFill()
-            UIBezierPath(roundedRect: CGRect(x: 4.5, y: 4.5, width: 37, height: 37), cornerRadius: 9).fill()
+            outer.fill()
+            let inner = UIBezierPath(ovalIn: CGRect(x: 5.0, y: 4.5, width: 12.0, height: 12.0))
+            UIColor.white.setFill()
+            inner.fill()
+            draw(symbol, in: CGRect(x: 7.0, y: 6.5, width: 8.0, height: 8.0),
+                 color: UIColor(hex: 0x142033))
+        }
+    }
+
+    /** Lightweight Waze-style event badge: smaller colored tile, fine edge and soft shadow. */
+    private static func badge(_ color: UIColor, glyph: (UIColor) -> Void) -> UIImage {
+        UIGraphicsImageRenderer(size: CGSize(width: 18, height: 18)).image { ctx in
+            let g = ctx.cgContext
+            g.scaleBy(x: 18.0 / 46.0, y: 18.0 / 46.0)
+            let tile = UIBezierPath(roundedRect: CGRect(x: 5, y: 5, width: 36, height: 36), cornerRadius: 12)
+            g.setShadow(offset: CGSize(width: 0, height: 1.0), blur: 2.0,
+                        color: UIColor.black.withAlphaComponent(0.24).cgColor)
+            color.setFill()
+            tile.fill()
+            g.setShadow(offset: .zero, blur: 0, color: nil)
+            UIColor.white.withAlphaComponent(0.72).setStroke()
+            tile.lineWidth = 1.15
+            tile.stroke()
             glyph(color)
         }
     }
@@ -360,13 +496,13 @@ enum MapIcons {
             tri.lineJoinStyle = .round
             g.setShadow(offset: CGSize(width: 0, height: 1), blur: 2, color: UIColor.black.withAlphaComponent(0.35).cgColor)
             UIColor(hex: 0xD32F2F).setStroke()
-            tri.lineWidth = 5
+            tri.lineWidth = 2.4
             tri.stroke()
             g.setShadow(offset: .zero, blur: 0, color: nil)
             fill.setFill()
             tri.fill()
             UIColor(hex: 0xD32F2F).setStroke()
-            tri.lineWidth = 3.2
+            tri.lineWidth = 1.7
             tri.stroke()
             glyph(CGRect(x: 8.5, y: 9.5, width: 9, height: 9))
         }
@@ -386,11 +522,13 @@ enum MapIcons {
             let g = ctx.cgContext
             let disc = CGRect(x: 2, y: 2, width: 20, height: 20)
             g.setShadow(offset: CGSize(width: 0, height: 1), blur: 2, color: UIColor.black.withAlphaComponent(0.35).cgColor)
-            UIColor.white.setFill()
-            UIBezierPath(ovalIn: disc).fill()
-            g.setShadow(offset: .zero, blur: 0, color: nil)
             UIColor(hex: 0xD32F2F).setFill()
-            UIBezierPath(ovalIn: disc.insetBy(dx: 2, dy: 2)).fill()
+            UIBezierPath(ovalIn: disc.insetBy(dx: 0.7, dy: 0.7)).fill()
+            UIColor.white.withAlphaComponent(0.86).setStroke()
+            let rim = UIBezierPath(ovalIn: disc.insetBy(dx: 0.7, dy: 0.7))
+            rim.lineWidth = 0.8
+            rim.stroke()
+            g.setShadow(offset: .zero, blur: 0, color: nil)
             UIColor.white.setFill()
             UIBezierPath(roundedRect: CGRect(x: 6.5, y: 10, width: 11, height: 4), cornerRadius: 1).fill()
         }

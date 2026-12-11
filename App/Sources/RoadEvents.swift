@@ -59,13 +59,7 @@ struct RoadEvent: Identifiable, Equatable {
 
     static func == (a: RoadEvent, b: RoadEvent) -> Bool { a.id == b.id }
 
-    var iconName: String {
-        switch kind {
-        case .roadworks: return "road-works"
-        case .closure: return "road-closure"
-        case .warning: return "road-warning"
-        }
-    }
+    var iconName: String { MapIcons.roadEventIconName(kind, delayMinutes: delayMinutes) }
 
     var symbol: String {
         switch kind {
@@ -314,7 +308,7 @@ struct RoadEventCard: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            RoadSign(kind: event.kind, size: 40)
+            RoadSign(kind: event.kind, delayMinutes: event.delayMinutes, size: 40)
                 .frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 3) {
                 Text(event.kindName)
@@ -369,46 +363,25 @@ struct RoadEventCard: View {
 /** The sign itself, as on the road: a closed road is the red disc with the bar, the rest are triangles. */
 struct RoadSign: View {
     let kind: RoadEvent.Kind
+    var delayMinutes: Int? = nil
     var size: CGFloat = 34
 
-    private struct Triangle: Shape {
-        func path(in r: CGRect) -> Path {
-            var p = Path()
-            p.move(to: CGPoint(x: r.midX, y: r.minY))
-            p.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
-            p.addLine(to: CGPoint(x: r.minX, y: r.maxY))
-            p.closeSubpath()
-            return p
-        }
+    var body: some View {
+        let icon = MapIcons.roadEventIconName(kind, delayMinutes: delayMinutes)
+        Image(uiImage: MapIcons.image(icon, dark: true) ?? MapIcons.warningSign())
+            .resizable()
+            .interpolation(.high)
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .accessibilityLabel(accessibilityName)
     }
 
-    var body: some View {
-        Group {
-            if kind == .closure {
-                ZStack {
-                    Circle().fill(Color.white)
-                    Circle().fill(Color(hex: 0xD32F2F)).padding(size * 0.1)
-                    RoundedRectangle(cornerRadius: size * 0.04)
-                        .fill(Color.white)
-                        .frame(width: size * 0.5, height: size * 0.17)
-                }
-            } else {
-                ZStack {
-                    Triangle()
-                        .fill(kind == .roadworks ? Color(hex: 0xFFC400) : Color.white)
-                        .padding(size * 0.12)
-                    Triangle()
-                        .stroke(Color(hex: 0xD32F2F), style: StrokeStyle(lineWidth: size * 0.12, lineJoin: .round))
-                        .padding(size * 0.12)
-                    Image(systemName: kind == .roadworks ? "wrench.and.screwdriver.fill" : "exclamationmark")
-                        .font(.system(size: size * 0.34, weight: .heavy))
-                        .foregroundColor(Color(hex: 0x1F1F1F))
-                        .offset(y: size * 0.14)
-                }
-            }
+    private var accessibilityName: String {
+        switch kind {
+        case .roadworks: return "Roboty drogowe"
+        case .closure: return "Zamknięcie drogi"
+        case .warning: return "Zagrożenie na drodze"
         }
-        .frame(width: size, height: size)
-        .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
     }
 }
 
@@ -444,7 +417,7 @@ struct RoadAheadCard: View {
         let e = ahead.event
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 10) {
-                RoadSign(kind: e.kind, size: 36)
+                RoadSign(kind: e.kind, delayMinutes: e.delayMinutes, size: 36)
                     .scaleEffect(shown ? 1 : 0.2)
                     .rotationEffect(.degrees(shown ? 0 : -25))
                     .animation(KiteMotion.bounce.delay(0.08), value: shown)
