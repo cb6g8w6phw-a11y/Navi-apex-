@@ -47,8 +47,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun NaviMapScreen() {
     val lifecycleOwner = LocalLifecycleOwner.current
-    val mapView = androidx.compose.runtime.remember {
-        MapView(androidx.compose.ui.platform.LocalContext.current).apply {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val mapView = androidx.compose.runtime.remember(context) {
+        MapView(context).apply {
             onCreate(null)
             getMapAsync { map ->
                 map.setStyle(Style.Builder().fromUri("https://demotiles.maplibre.org/style.json"))
